@@ -2,7 +2,7 @@
 
 현재 공개 배포본은 **0.1.19 미서명 개발판 · 백신 검사 미완료**다. WSL 디스크 경로·소유권 판정, 런타임 과거 실패 표시, Docker 서버 실패 응답 처리를 수정했다. 과거 검사 기록은 해당 버전·파일 해시를 유지한다.
 
-동작 안내는 현재 소스가 기준이다. 구현·공개 파일과 남은 검증은 [구현·검증 상태](REQUEST_STATUS.md)에서 확인한다.
+동작 안내는 현재 소스가 기준이다. Docker Desktop 데이터·실행 설정 가져오기는 소스에서 제거됐으며, 기존 공개 0.1.19 파일은 변경하지 않았다. 구현·공개 파일과 남은 검증은 [구현·검증 상태](REQUEST_STATUS.md)에서 확인한다.
 
 ## 현재 안내와 개발 기준
 
@@ -15,7 +15,6 @@
 | [설계 결정](adr/README.md) · [주석 정책](COMMENT_POLICY.md) · [주석별 검토](results/comment-review.json) | 코드에서 옮긴 이유와 주석 추가 방지 검사 |
 | [Node.js 예제](../examples/basic-web/README.md) | 앱에서 선택할 Dockerfile·Compose와 소스 |
 | [Windows CLI 계약](results/windows-cli-contract.md) | 현재 launcher·프로필·엔진 연결과 검증 경계 |
-| [Docker Desktop 데이터 가져오기](MIGRATION.md) | 현재 이미지·컨테이너·볼륨·파일/폴더 복사 절차와 보존·미지원 범위 |
 | [독립 엔진 검사 절차](results/independent-engine-e2e-procedure.md) | 검증 스크립트의 실제 변경 범위·승인 조건 |
 | [작업 지침](../AGENTS.md) | 실행·승인·데이터 보존 경계 |
 

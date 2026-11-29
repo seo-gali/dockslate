@@ -1,0 +1,20 @@
+{
+  "version": "0.1.20",
+  "observedAt": "2026-11-29T10:30:37.211Z",
+  "published": false,
+  "websitePublished": false,
+  "status": "Docker Desktop import removed; fresh Windows delivery build pending",
+  "authorization": {
+    "userAnswer": "배포해",
+    "scope": "Build, verify, commit, push and publish the import removal as an unsigned prerelease with incomplete antivirus disclosed; preserve existing engine data and prior releases"
+  },
+  "checks": {
+    "dependencyVersionsChanged": false
+  },
+  "files": [],
+  "remaining": [
+    "Fresh Windows EXE/ZIP and native UI verification",
+    "Affected other PC Docker Desktop recovery and original data state unverified",
+    "Unsigned; antivirus analysis incomplete"
+  ]
+}

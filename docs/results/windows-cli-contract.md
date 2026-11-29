@@ -13,7 +13,7 @@ PATH 공존 검사·systemd 준비 대기는 공개 0.1.11에 포함됐다. 아�
 - 프로필은 `%LOCALAPPDATA%\DockSlate\cli`다. 기존 `%USERPROFILE%\.docker`나 다른 제품의 설정·인증 정보를 읽거나 복사하지 않는다. launcher와 installer는 `config.json`을 만들거나 수정하지 않는다. 공식 CLI 자체의 로그인·설정 명령은 이 전용 프로필을 사용한다.
 - 플러그인은 완성된 임시 파일을 Windows rename으로 게시한다. 같은 파일이 있으면 재사용한다. 코드에 기록된 이전 공식 플러그인 해시와 일치할 때만 새 공식 파일로 원자 교체하며, 알 수 없는 다른 파일은 보존하고 충돌로 중단한다. 프로필 경로의 reparse point를 거부하고 디렉터리 핸들을 유지한다.
 - 기본 endpoint는 `npipe:////./pipe/dockslate_engine_<현재 사용자 SID>`다. inherited context·TLS·Buildx 선택 변수는 제거한다. 사용자가 명시한 CLI host·context 옵션은 공식 CLI가 처리한다. 직접 CLI 사용에는 Docker daemon 권한이 있으며 앱의 승인 팝업을 거치지 않는다.
-- 후속 소스에서 Docker Desktop 주소를 명시한 이전용 기본 명령은 전용 엔진 프록시와 Compose·Buildx 파일 준비를 생략한다. 명시한 Desktop endpoint·전용 프로필은 유지하며, DockSlate 대상 명령과 플러그인 명령은 기존 준비·소유권 검사를 유지한다. [조회 수정 검사](migration-timeout.json).
+- 현재 소스에는 Docker Desktop 가져오기와 해당 원본 명령의 전용 준비 생략 경로가 없다. CLI는 일반 소유 엔진·플러그인 준비 경로를 사용한다. [과거 조회 수정 검사](migration-timeout.json)는 0.1.19까지의 기록이다.
 - 도움말·클라이언트 버전·플러그인 버전은 엔진 중지 상태에서도 실행할 수 있어야 한다. CLI가 엔진을 자동 설치·시작하지 않는다.
 
 ## 엔진 연결

@@ -907,30 +907,6 @@ pub fn preview(id: String) -> Result<Value, String> {
     selection.built = false;
     Ok(result)
 }
-pub(crate) fn prepare_configuration(client: &crate::docker::Client, config: Value, warnings: Vec<String>) -> Result<Value, String> {
-    if is_busy() { return Err("Compose 작업을 마친 뒤 설정을 가져오세요.".into()); }
-    let mut guard = store().lock().map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
-    if is_busy() { return Err("Compose 작업을 마친 뒤 설정을 가져오세요.".into()); }
-    let id = token()?;
-    let root = std::env::current_exe().ok().and_then(|path| path.parent().map(Path::to_owned)).ok_or("앱 폴더를 확인할 수 없습니다.")?;
-    let mut selection = Selection {
-        project: format!("dockslate-import-{id}"), token: id, file: root.join("Docker Desktop"), root,
-        _pins: Vec::new(), source: Vec::new(), prepared: None, run: None, built: true,
-    };
-    let root = client.transport.build_path(&display(&selection.root)?)?;
-    let bytes = serde_json::to_vec(&config).map_err(|_| "Compose 설정을 준비할 수 없습니다.")?;
-    let config = serde_json::from_slice(&command(client, &root, &selection.project, &bytes, "config")?).map_err(|_| "Compose 정규화 JSON을 읽을 수 없습니다.")?;
-    let mut prepared = normalize(&selection, client, config)?;
-    if prepared.has_build { return Err("컨테이너 설정 가져오기에서는 이미지를 빌드하지 않습니다.".into()); }
-    no_collisions(&prepared, client, &selection.project, false)?;
-    prepared.summary["path"] = json!("Docker Desktop 컨테이너 설정");
-    prepared.summary["contextPath"] = json!("");
-    prepared.summary["warnings"] = json!(warnings);
-    let result = prepared.summary.clone();
-    selection.prepared = Some(prepared);
-    *guard = Some(selection);
-    Ok(result)
-}
 pub(crate) fn literal_values(value: &mut Value) {
     match value {
         Value::String(value) => *value = value.replace('$', "$$"),

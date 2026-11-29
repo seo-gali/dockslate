@@ -5,17 +5,17 @@
     {
       "file": "package-lock.json",
       "normalization": "LF",
-      "sha256": "c0cda5bb97c8d6f3cb9521ad2522f6127097f290fbb449af953b85748c1be1a6"
+      "sha256": "c0dc63a7d8231cc22702b1ce3f4bf4149a0956f1513db40751875f1910b5ca4e"
     },
     {
       "file": "src-tauri/Cargo.lock",
       "normalization": "LF",
-      "sha256": "4311c02b9382c12536cf4181c88380ad0e564930ffd762d37e1a4cc810bf1ddf"
+      "sha256": "301cb748ca34fa7b851f39a42688740a02e92a552548a7f8c8da36010e56a0a2"
     },
     {
       "file": "src-tauri/Cargo.toml",
       "normalization": "LF",
-      "sha256": "a2c3f07ca33428891a4a8c5beb2013024f065c48477d292a58454833dcdecd34"
+      "sha256": "36930ed16d3d408209fa7cf9b41b0dca2920d95e6dcb15f99ddb8919a9b86e2b"
     },
     {
       "file": "scripts/windows-docker.manifest.json",
