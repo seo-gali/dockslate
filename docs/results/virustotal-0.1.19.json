@@ -1,0 +1,84 @@
+{
+  "version": "0.1.19",
+  "status": "blocked",
+  "observedAt": "2026-11-29T09:48:42.044Z",
+  "publicUploadOfFourFilesApproved": false,
+  "files": [
+    {
+      "file": "DockSlate_0.1.19_x64-setup.exe",
+      "bytes": 41246988,
+      "sha256": "DA43E705DCC2D428A5E822544EA41C4EAA60B16D77BFD58F484924F2823354C5",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    },
+    {
+      "file": "DockSlate-0.1.19-windows-x64.zip",
+      "bytes": 56284439,
+      "sha256": "C1FFAAEC9101FB25403710C288208A5FED11C913AE0B2844BA7609D205E51529",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    },
+    {
+      "file": "DockSlate.exe",
+      "bytes": 5572608,
+      "sha256": "1EA4933DEE4C6564BE8FAB5CB76080F2565DB234B14DC484CA63343D6E525E6E",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    },
+    {
+      "file": "bin/docker.exe",
+      "bytes": 326656,
+      "sha256": "93A48F4C2FB1CE6AB980ECDD309714B85084CC5CF2CED9E2EE8FA866F67459BA",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    }
+  ],
+  "publicationApprovals": [],
+  "uploadsAttempted": 0,
+  "blocker": {
+    "service": "VirusTotal",
+    "apiAuthenticationProvided": false,
+    "currentVersionUploadAttempted": false,
+    "previousVersionRecord": "virustotal-0.1.16.json",
+    "reason": "No API credentials supplied; previous browser uploads required human verification. No CAPTCHA bypass or personal browser access attempted."
+  },
+  "limitations": [
+    "No completed 0.1.19 antivirus reports verified; detections are unknown, not zero",
+    "Previous-version scan results and upload approvals are not reused",
+    "Complete multi-file ZIP is not an exhaustive inspection of every inner file"
+  ],
+  "unverifiedPublicationApproval": {
+    "userApproved": true,
+    "version": "0.1.19",
+    "userAnswer": "이 문제들 다 해결해",
+    "followupAnswer": "계속 진행해",
+    "observedAt": "2026-11-29T09:48:42.045Z",
+    "scope": "Unsigned prerelease publication with incomplete antivirus status disclosed, exactly these four files; no new antivirus upload authorization inferred",
+    "files": [
+      {
+        "file": "DockSlate_0.1.19_x64-setup.exe",
+        "bytes": 41246988,
+        "sha256": "DA43E705DCC2D428A5E822544EA41C4EAA60B16D77BFD58F484924F2823354C5"
+      },
+      {
+        "file": "DockSlate-0.1.19-windows-x64.zip",
+        "bytes": 56284439,
+        "sha256": "C1FFAAEC9101FB25403710C288208A5FED11C913AE0B2844BA7609D205E51529"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5572608,
+        "sha256": "1EA4933DEE4C6564BE8FAB5CB76080F2565DB234B14DC484CA63343D6E525E6E"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 326656,
+        "sha256": "93A48F4C2FB1CE6AB980ECDD309714B85084CC5CF2CED9E2EE8FA866F67459BA"
+      }
+    ]
+  }
+}
