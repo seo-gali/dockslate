@@ -1,0 +1,39 @@
+name: Publish approved DockSlate 0.1.21 once
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/release021-publish-input.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-dockslate-021
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'seo-gali/dockslate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node .github/release021-ci-diagnostic.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: DockSlate-0.1.21-ci-diagnostic
+          path: .analysis/release021-ci-diagnostic.json
+          include-hidden-files: true
+          retention-days: 3
+      - run: node .github/publish021-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

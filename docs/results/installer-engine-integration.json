@@ -1,23 +1,24 @@
 {
-  "version": "0.1.20",
-  "observedAt": "2026-11-29T10:39:57.710Z",
-  "sourceCommit": "3682086fb6f9d934735369d06fdca32b4954045c",
-  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/46252786775",
+  "version": "0.1.21",
+  "observedAt": "2026-11-29T15:52:19.545Z",
+  "sourceCommit": "f67d6d2770df0508eebfc18c77021f89e29c302a",
+  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/46279803178",
   "checks": {
     "windowsReleaseBuildExit": 0,
     "rustCheckExit": 0,
     "frontendBuildExit": 0,
-    "rustTests": 20,
+    "rustTests": 26,
     "latestNativeFlowExecuted": true,
     "installerPathFixturesPassed": true,
+    "installerRemovalFixturesPassed": true,
     "nativeFrontend": {
-      "version": "0.1.20",
-      "observedAt": "2026-11-29T10:44:07.773Z",
+      "version": "0.1.21",
+      "observedAt": "2026-11-29T15:58:17.911Z",
       "devServerReachable": false,
       "cases": [
         {
           "kind": "portable",
-          "artifactSha256": "8627CB8474AF3BF41CFF2193F4592CCD76C0587133D2A8110477B6B90D172386",
+          "artifactSha256": "E44FB8282210E642A7EB09A336A3A30A6451A2BBE4B882AE475D117D5FDB3BB5",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -66,6 +67,7 @@
           ],
           "installerMode": true,
           "removedImportCommandRejected": true,
+          "completeRemovalIpcAbsent": true,
           "commands": [
             "builds_snapshot",
             "dashboard_snapshot",
@@ -74,13 +76,14 @@
             "desktop_tray_language",
             "plugin:event|unlisten",
             "installer_setup_mode",
-            "migration_execute"
+            "migration_execute",
+            "installer_uninstall"
           ],
           "engineMutationObserved": false
         },
         {
           "kind": "installer-payload",
-          "artifactSha256": "8627CB8474AF3BF41CFF2193F4592CCD76C0587133D2A8110477B6B90D172386",
+          "artifactSha256": "E44FB8282210E642A7EB09A336A3A30A6451A2BBE4B882AE475D117D5FDB3BB5",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -129,6 +132,7 @@
           ],
           "installerMode": true,
           "removedImportCommandRejected": true,
+          "completeRemovalIpcAbsent": true,
           "commands": [
             "builds_snapshot",
             "dashboard_snapshot",
@@ -137,7 +141,8 @@
             "desktop_tray_language",
             "plugin:event|unlisten",
             "installer_setup_mode",
-            "migration_execute"
+            "migration_execute",
+            "installer_uninstall"
           ],
           "engineMutationObserved": false
         }
@@ -145,98 +150,18 @@
       "actualInstallerExecuted": false,
       "fullInstallationVerified": false,
       "published": false
-    },
-    "offlineCli": {
-      "version": "0.1.20",
-      "observedAt": "2026-11-29T10:43:25.524Z",
-      "artifactSha256": "1EDB1FEBEB9C898C2AF13199DA101F98152B7A49A2E405A72C6D5B80C7A1B641",
-      "checks": [
-        {
-          "args": [
-            "--version"
-          ],
-          "exit": 0,
-          "output": "Docker version 29.10.0, build fdd4b8e"
-        },
-        {
-          "args": [
-            "--debug",
-            "--version"
-          ],
-          "exit": 0,
-          "output": "Docker version 29.10.0, build fdd4b8e"
-        },
-        {
-          "args": [
-            "compose",
-            "version"
-          ],
-          "exit": 0,
-          "output": "Docker Compose version v5.8.0"
-        },
-        {
-          "args": [
-            "buildx",
-            "version"
-          ],
-          "exit": 0,
-          "output": "github.com/docker/buildx v0.39.0 360040a78d6113dc84e5d4dcdf0f438e1be7a41f"
-        },
-        {
-          "name": "prepared plugins match the verified bundled payloads",
-          "passed": true
-        },
-        {
-          "name": "unknown plugin preserved and execution rejected",
-          "passed": true
-        }
-      ],
-      "engineChanged": false,
-      "existingUserProfileUsed": false
-    },
-    "windowsDiskOwnership": {
-      "passed": true,
-      "productionSourceSha256": "315C17F3A1102E4109588459BE562D46810D20CF0AD2AEA38BFEDDDCF79BF784",
-      "functionsExtracted": [
-        "Get-LocalPath",
-        "Assert-PlainPath",
-        "Read-OwnershipJson",
-        "Close-OwnedRuntime",
-        "Get-OwnedRuntimePaths",
-        "Get-OwnedRuntime",
-        "Initialize-FileIdentity",
-        "Get-StreamHash"
-      ],
-      "checks": [
-        "registered path: local drives, users, extended prefix, case and trailing separators; unsupported layouts rejected",
-        "owned metadata and held-lock revalidation: Alice",
-        "wrong owner, registration, installation and disk rejected; failed operation retained in inventory and blocked for compaction: Alice",
-        "duplicate registration and reparse ancestor rejected: Alice",
-        "owned metadata and held-lock revalidation: Bob 한글",
-        "wrong owner, registration, installation and disk rejected; failed operation retained in inventory and blocked for compaction: Bob 한글",
-        "duplicate registration and reparse ancestor rejected: Bob 한글"
-      ],
-      "localDrives": [
-        "C:\\",
-        "D:\\"
-      ],
-      "testRegistryPrefix": "Software\\DockSlateTests\\WslDiskOwnershipVerification\\",
-      "realLxssRegistryRead": false,
-      "realWslCommandsRun": false,
-      "realVhdxChanged": false,
-      "engineChanged": false
     }
   },
   "artifacts": [
     {
       "name": "dockslate.exe",
-      "bytes": 5278720,
-      "sha256": "8627CB8474AF3BF41CFF2193F4592CCD76C0587133D2A8110477B6B90D172386"
+      "bytes": 5317120,
+      "sha256": "E44FB8282210E642A7EB09A336A3A30A6451A2BBE4B882AE475D117D5FDB3BB5"
     },
     {
       "name": "docker.exe",
       "bytes": 325632,
-      "sha256": "1EDB1FEBEB9C898C2AF13199DA101F98152B7A49A2E405A72C6D5B80C7A1B641"
+      "sha256": "134B41658D43D286488E5572978D9B6A1014DC31106221BA9464DE4D11E37F9F"
     }
   ],
   "engineChanged": false,
@@ -254,9 +179,8 @@
     }
   ],
   "remaining": [
-    "Affected other PC Docker Desktop recovery and original data state unverified",
-    "Full installation, upgrade, uninstall, reboot, actual disk compaction and rollback unverified",
-    "Unsigned; antivirus analysis incomplete"
-  ],
-  "previousReleaseRecord": "release-0.1.19.json"
+    "Unsigned; antivirus analysis incomplete",
+    "Real engine full-uninstall, full upgrade, reboot and rollback not executed",
+    "Affected other PC Docker Desktop recovery and original data state unverified"
+  ]
 }
