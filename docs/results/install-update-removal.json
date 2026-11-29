@@ -1,7 +1,7 @@
 {
   "date": "2026-11-30",
   "baseVersion": "0.1.20",
-  "status": "source-verified-not-released",
+  "status": "verified-source-included-in-0.1.21",
   "behavior": {
     "install": "approve owned engine setup; preserve existing data",
     "update": "replace application files; preserve WSL, data, settings and startup registration",
@@ -72,8 +72,6 @@
   "notPerformed": [
     "Real WSL unregistration or VHDX deletion",
     "Full setup/update/uninstall/reboot on a machine with real engine data",
-    "New production installer or ZIP build",
-    "Commit, push or deployment for this source change",
     "Recovery of the other Windows PC"
   ],
   "environmentLimits": [
@@ -111,5 +109,17 @@
       "previous": "Application uninstallation preserved WSL/data and direct VHDX removal was prohibited without this feature boundary.",
       "resolution": "The current user request takes priority for explicitly confirmed complete uninstallation of verified owned data. Update/reinstall preservation and protection of other distributions remain."
     }
+  ],
+  "publication": {
+    "version": "0.1.21",
+    "release": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.21",
+    "record": "release-0.1.21.json"
+  },
+  "notPerformedAtInitialSourceReview": [
+    "Real WSL unregistration or VHDX deletion",
+    "Full setup/update/uninstall/reboot on a machine with real engine data",
+    "New production installer or ZIP build",
+    "Commit, push or deployment for this source change",
+    "Recovery of the other Windows PC"
   ]
 }

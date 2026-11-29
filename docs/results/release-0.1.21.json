@@ -1,9 +1,9 @@
 {
   "version": "0.1.21",
   "observedAt": "2026-11-29T15:59:15.825Z",
-  "published": false,
+  "published": true,
   "websitePublished": false,
-  "status": "Fresh 0.1.21 delivery and native UI verified; unsigned prerelease publication pending",
+  "status": "Unsigned 0.1.21 prerelease published with incomplete antivirus status disclosed under exact approval; public bytes verified; website transition pending",
   "authorization": {
     "userAnswer": "재배포해",
     "scope": "Build, verify, commit, push and publish 0.1.21 as unsigned prerelease with incomplete antivirus disclosed. Do not delete real user engine data."
@@ -463,5 +463,72 @@
         }
       ]
     }
+  },
+  "github": {
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.21",
+    "releaseId": 462473516,
+    "tag": "v0.1.21",
+    "sourceCommit": "59f7c387c4018d4911ca1e8fa9219baf7796fab3",
+    "checksumSourcePath": ".github/release021-SHA256SUMS.txt",
+    "binaryBuildSourceCommit": "f67d6d2770df0508eebfc18c77021f89e29c302a",
+    "prerelease": true,
+    "draft": false,
+    "publisherRunId": 46281578294,
+    "assets": [
+      {
+        "name": "DockSlate_0.1.21_x64-setup.exe",
+        "bytes": 41160312,
+        "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9"
+      },
+      {
+        "name": "DockSlate-0.1.21-windows-x64.zip",
+        "bytes": 56167525,
+        "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9"
+      },
+      {
+        "name": "DockSlate-0.1.21-third-party-licenses.zip",
+        "bytes": 5269083,
+        "sha256": "911CAAEB21259DCE0DBB3DF13F3CAB295F5FD5032CEBD913BBDB82D562E76851"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 304,
+        "sha256": "E678F169295CEE17045192AA241D4100BAB77442FDC30CE451CCDEE75DF78018"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "DockSlate_0.1.21_x64-setup.exe",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/DockSlate_0.1.21_x64-setup.exe",
+        "status": 200,
+        "bytes": 41160312,
+        "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.21-windows-x64.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/DockSlate-0.1.21-windows-x64.zip",
+        "status": 200,
+        "bytes": 56167525,
+        "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.21-third-party-licenses.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/DockSlate-0.1.21-third-party-licenses.zip",
+        "status": 200,
+        "bytes": 5269083,
+        "sha256": "911CAAEB21259DCE0DBB3DF13F3CAB295F5FD5032CEBD913BBDB82D562E76851",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "SHA256SUMS.txt",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/SHA256SUMS.txt",
+        "status": 200,
+        "bytes": 304,
+        "sha256": "E678F169295CEE17045192AA241D4100BAB77442FDC30CE451CCDEE75DF78018",
+        "githubDigestMatches": true
+      }
+    ]
   }
 }

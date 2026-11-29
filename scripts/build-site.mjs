@@ -12,16 +12,10 @@ const releasesUrl = 'https://github.com/seo-gali/dockslate/releases/';
 const assetUrl = releasesUrl + 'download/v' + release.version + '/';
 const values = { VERSION: release.version, SITE_URL: siteUrl, RELEASE_URL: releasesUrl + 'tag/v' + release.version };
 const flagged = published.receipt.virusTotal.files.filter(scan => scan.detections > 0);
-values.SECURITY_NOTE = '미서명 개발 버전';
-values.SECURITY_ALERT_CLASS = '';
+values.SECURITY_BANNER = '';
 if (flagged.length) {
   const escape = value => value.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  values.SECURITY_NOTE += ' · ' + flagged.map(scan => `${escape(scan.detectionVendors[0])}: ${scan.file === release.zip.file ? '포터블 ZIP' : '앱 EXE'} 탐지 ${scan.detections}건 · <a href="https://www.virustotal.com/gui/file/${scan.sha256.toLowerCase()}/detection">검사 결과</a>`).join(' · ') + ' · 오탐 여부 미확인.';
-  values.SECURITY_ALERT_CLASS = 'has-detection';
-}
-if (published.unverifiedAntivirus) {
-  values.SECURITY_NOTE += ' · 백신 검사 미완료';
-  values.SECURITY_ALERT_CLASS = 'has-detection';
+  values.SECURITY_BANNER = '<p class="security-note has-detection">미서명 개발 버전 · ' + flagged.map(scan => `${escape(scan.detectionVendors[0])}: ${scan.file === release.zip.file ? '포터블 ZIP' : '앱 EXE'} 탐지 ${scan.detections}건 · <a href="https://www.virustotal.com/gui/file/${scan.sha256.toLowerCase()}/detection">검사 결과</a>`).join(' · ') + ' · 오탐 여부 미확인.</p>';
 }
 let verifiedDownloads = 0;
 for (const key of ['installer', 'zip', 'licenses']) {

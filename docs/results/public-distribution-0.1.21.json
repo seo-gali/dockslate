@@ -1,0 +1,172 @@
+{
+  "version": "0.1.21",
+  "observedAt": "2026-11-29T16:07:01.296Z",
+  "published": true,
+  "websitePublished": false,
+  "files": [
+    {
+      "file": "DockSlate_0.1.21_x64-setup.exe",
+      "bytes": 41160312,
+      "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9"
+    },
+    {
+      "file": "DockSlate-0.1.21-windows-x64.zip",
+      "bytes": 56167525,
+      "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9"
+    },
+    {
+      "file": "DockSlate-0.1.21-third-party-licenses.zip",
+      "bytes": 5269083,
+      "sha256": "911CAAEB21259DCE0DBB3DF13F3CAB295F5FD5032CEBD913BBDB82D562E76851"
+    }
+  ],
+  "virusTotal": {
+    "version": "0.1.21",
+    "observedAt": "2026-11-29T15:59:15.834Z",
+    "status": "blocked",
+    "reason": "No new public antivirus submission in this release; no API credentials provided and previous browser verification remained unavailable. New file detection status is unknown.",
+    "files": [
+      {
+        "file": "DockSlate_0.1.21_x64-setup.exe",
+        "bytes": 41160312,
+        "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/eb1a81ff5c7075fb57d36b7d67a6d461211a381e04bc3136bbd7d242545c16e9"
+      },
+      {
+        "file": "DockSlate-0.1.21-windows-x64.zip",
+        "bytes": 56167525,
+        "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/41482b6af7297b7f4e70e5d310664d9767e11d52d462b167127437ac0e2c0cf9"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5317120,
+        "sha256": "E44FB8282210E642A7EB09A336A3A30A6451A2BBE4B882AE475D117D5FDB3BB5",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/e44fb8282210e642a7eb09a336a3a30a6451a2bbe4b882ae475d117d5fdb3bb5"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 325632,
+        "sha256": "134B41658D43D286488E5572978D9B6A1014DC31106221BA9464DE4D11E37F9F",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/134b41658d43d286488e5572978d9b6a1014dc31106221ba9464de4d11e37f9f"
+      }
+    ],
+    "publicationApprovals": [],
+    "unverifiedPublicationApproval": {
+      "userApproved": true,
+      "userAnswer": "재배포해",
+      "version": "0.1.21",
+      "scope": "Republish the requested change as an unsigned development prerelease, disclose incomplete antivirus; preserve existing releases and all real user engine data.",
+      "files": [
+        {
+          "file": "DockSlate_0.1.21_x64-setup.exe",
+          "bytes": 41160312,
+          "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9"
+        },
+        {
+          "file": "DockSlate-0.1.21-windows-x64.zip",
+          "bytes": 56167525,
+          "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9"
+        },
+        {
+          "file": "DockSlate.exe",
+          "bytes": 5317120,
+          "sha256": "E44FB8282210E642A7EB09A336A3A30A6451A2BBE4B882AE475D117D5FDB3BB5"
+        },
+        {
+          "file": "bin/docker.exe",
+          "bytes": 325632,
+          "sha256": "134B41658D43D286488E5572978D9B6A1014DC31106221BA9464DE4D11E37F9F"
+        }
+      ]
+    }
+  },
+  "github": {
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.21",
+    "releaseId": 462473516,
+    "tag": "v0.1.21",
+    "sourceCommit": "59f7c387c4018d4911ca1e8fa9219baf7796fab3",
+    "checksumSourcePath": ".github/release021-SHA256SUMS.txt",
+    "binaryBuildSourceCommit": "f67d6d2770df0508eebfc18c77021f89e29c302a",
+    "prerelease": true,
+    "draft": false,
+    "publisherRunId": 46281578294,
+    "assets": [
+      {
+        "name": "DockSlate_0.1.21_x64-setup.exe",
+        "bytes": 41160312,
+        "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9"
+      },
+      {
+        "name": "DockSlate-0.1.21-windows-x64.zip",
+        "bytes": 56167525,
+        "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9"
+      },
+      {
+        "name": "DockSlate-0.1.21-third-party-licenses.zip",
+        "bytes": 5269083,
+        "sha256": "911CAAEB21259DCE0DBB3DF13F3CAB295F5FD5032CEBD913BBDB82D562E76851"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 304,
+        "sha256": "E678F169295CEE17045192AA241D4100BAB77442FDC30CE451CCDEE75DF78018"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "DockSlate_0.1.21_x64-setup.exe",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/DockSlate_0.1.21_x64-setup.exe",
+        "status": 200,
+        "bytes": 41160312,
+        "sha256": "EB1A81FF5C7075FB57D36B7D67A6D461211A381E04BC3136BBD7D242545C16E9",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.21-windows-x64.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/DockSlate-0.1.21-windows-x64.zip",
+        "status": 200,
+        "bytes": 56167525,
+        "sha256": "41482B6AF7297B7F4E70E5D310664D9767E11D52D462B167127437AC0E2C0CF9",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.21-third-party-licenses.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/DockSlate-0.1.21-third-party-licenses.zip",
+        "status": 200,
+        "bytes": 5269083,
+        "sha256": "911CAAEB21259DCE0DBB3DF13F3CAB295F5FD5032CEBD913BBDB82D562E76851",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "SHA256SUMS.txt",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.21/SHA256SUMS.txt",
+        "status": 200,
+        "bytes": 304,
+        "sha256": "E678F169295CEE17045192AA241D4100BAB77442FDC30CE451CCDEE75DF78018",
+        "githubDigestMatches": true
+      }
+    ]
+  },
+  "checks": {
+    "publishedBytesVerified": true,
+    "tagVerified": true,
+    "oldReleasePreserved": true
+  }
+}

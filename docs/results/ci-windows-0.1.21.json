@@ -1,0 +1,55 @@
+{
+  "observedAt": "2026-11-29T16:08:04.836Z",
+  "originalRunId": 46279803132,
+  "failedFixtureTests": 6,
+  "failureLocation": "src-tauri/src/runtime/removal.rs:467",
+  "cause": "fs::create_dir required an existing .analysis parent on a fresh runner",
+  "fix": "fs::create_dir_all creates the isolated fixture and its parent",
+  "fixCommit": "799b2ce6e3963d2474cd22d20e4c583d9f25ecc8",
+  "fixedRuns": [
+    {
+      "id": 46279959577,
+      "conclusion": "success"
+    },
+    {
+      "id": 46281578299,
+      "conclusion": "success"
+    }
+  ],
+  "runnerImageChanged": false,
+  "diagnostic": {
+    "source": "https://api.github.com/repos/seo-gali/dockslate/actions/jobs/141399160972/logs",
+    "originalRunId": 46279803132,
+    "fixedRunId": 46279959577,
+    "fixCommit": "799b2ce6e3963d2474cd22d20e4c583d9f25ecc8",
+    "lines": [
+      "2026-11-29T15:46:35.2534156Z test runtime::removal::tests::ambiguous_unowned_and_unexpected_data_are_rejected_before_mutation ... FAILED\r",
+      "2026-11-29T15:46:35.2538397Z test runtime::removal::tests::changed_registration_and_busy_disk_are_preserved ... FAILED\r",
+      "2026-11-29T15:46:35.2542107Z test runtime::removal::tests::complete_removal_requires_confirmation_and_preserves_other_distributions ... FAILED\r",
+      "2026-11-29T15:46:35.2545046Z test runtime::removal::tests::failed_or_unverified_unregistration_never_falls_back_to_disk_deletion ... FAILED\r",
+      "2026-11-29T15:46:35.2548715Z test runtime::removal::tests::missing_directory_with_live_registration_is_not_silently_ignored ... FAILED\r",
+      "2026-11-29T15:46:35.2551910Z test runtime::removal::tests::orphaned_owned_disk_and_application_profiles_are_removed ... FAILED\r",
+      "2026-11-29T15:46:35.2639422Z ---- runtime::removal::tests::ambiguous_unowned_and_unexpected_data_are_rejected_before_mutation stdout ----\r",
+      "2026-11-29T15:46:35.2641599Z thread 'runtime::removal::tests::ambiguous_unowned_and_unexpected_data_are_rejected_before_mutation' (5860) panicked at src\\runtime\\removal.rs:467:35:\r",
+      "2026-11-29T15:46:35.2646401Z ---- runtime::removal::tests::changed_registration_and_busy_disk_are_preserved stdout ----\r",
+      "2026-11-29T15:46:35.2648168Z thread 'runtime::removal::tests::changed_registration_and_busy_disk_are_preserved' (1436) panicked at src\\runtime\\removal.rs:467:35:\r",
+      "2026-11-29T15:46:35.2652199Z ---- runtime::removal::tests::complete_removal_requires_confirmation_and_preserves_other_distributions stdout ----\r",
+      "2026-11-29T15:46:35.2654614Z thread 'runtime::removal::tests::complete_removal_requires_confirmation_and_preserves_other_distributions' (7468) panicked at src\\runtime\\removal.rs:467:35:\r",
+      "2026-11-29T15:46:35.2658784Z ---- runtime::removal::tests::failed_or_unverified_unregistration_never_falls_back_to_disk_deletion stdout ----\r",
+      "2026-11-29T15:46:35.2660691Z thread 'runtime::removal::tests::failed_or_unverified_unregistration_never_falls_back_to_disk_deletion' (1124) panicked at src\\runtime\\removal.rs:467:35:\r",
+      "2026-11-29T15:46:35.2664073Z ---- runtime::removal::tests::missing_directory_with_live_registration_is_not_silently_ignored stdout ----\r",
+      "2026-11-29T15:46:35.2665920Z thread 'runtime::removal::tests::missing_directory_with_live_registration_is_not_silently_ignored' (5616) panicked at src\\runtime\\removal.rs:467:35:\r",
+      "2026-11-29T15:46:35.2669293Z ---- runtime::removal::tests::orphaned_owned_disk_and_application_profiles_are_removed stdout ----\r",
+      "2026-11-29T15:46:35.2672123Z thread 'runtime::removal::tests::orphaned_owned_disk_and_application_profiles_are_removed' (2776) panicked at src\\runtime\\removal.rs:467:35:\r",
+      "2026-11-29T15:46:35.2675478Z     runtime::removal::tests::ambiguous_unowned_and_unexpected_data_are_rejected_before_mutation\r",
+      "2026-11-29T15:46:35.2676158Z     runtime::removal::tests::changed_registration_and_busy_disk_are_preserved\r",
+      "2026-11-29T15:46:35.2676888Z     runtime::removal::tests::complete_removal_requires_confirmation_and_preserves_other_distributions\r",
+      "2026-11-29T15:46:35.2678097Z     runtime::removal::tests::failed_or_unverified_unregistration_never_falls_back_to_disk_deletion\r",
+      "2026-11-29T15:46:35.2678852Z     runtime::removal::tests::missing_directory_with_live_registration_is_not_silently_ignored\r",
+      "2026-11-29T15:46:35.2679530Z     runtime::removal::tests::orphaned_owned_disk_and_application_profiles_are_removed\r",
+      "2026-11-29T15:46:35.2680305Z test result: FAILED. 19 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\r"
+    ],
+    "status": 200,
+    "sha256": "01865a2501b64b15a7322884ecb8cd17d43f05d51988e6be1e83e222206e4ad4"
+  }
+}

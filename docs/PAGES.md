@@ -6,11 +6,11 @@
 
 웹사이트 원본은 `site/`에 두며, 빌드 결과는 Git에서 제외하는 `site-dist/` 한 곳에 생성합니다. 저장소 루트에는 웹사이트 파일을 생성하지 않습니다.
 
-게시 방식은 **Settings → Pages → Build and deployment → Source: GitHub Actions**입니다. [Pages workflow](../.github/workflows/pages.yml)는 `main`의 `site/`·사이트 빌드 스크립트·공개 영수증·다운로드·고지 관련 경로가 바뀌면 실행하며 수동 실행도 지원합니다. README나 일반 개발 문서만 수정한 푸시는 이 workflow의 실행 조건이 아닙니다. Actions 모드 전환은 저장소 설정 변경이므로 별도 승인을 받아 적용합니다. 현재 공개판 0.1.20의 배포·파일 대조는 [공개 기록](results/public-distribution-0.1.20.json)에 있습니다. 로컬 문서 수정만으로 원격 게시가 갱신되지는 않습니다.
+게시 방식은 **Settings → Pages → Build and deployment → Source: GitHub Actions**입니다. [Pages workflow](../.github/workflows/pages.yml)는 `main`의 `site/`·사이트 빌드 스크립트·공개 영수증·다운로드·고지 관련 경로가 바뀌면 실행하며 수동 실행도 지원합니다. README나 일반 개발 문서만 수정한 푸시는 이 workflow의 실행 조건이 아닙니다. Actions 모드 전환은 저장소 설정 변경이므로 별도 승인을 받아 적용합니다. 현재 공개판 0.1.21의 배포·파일 대조는 [공개 기록](results/public-distribution-0.1.21.json)에 있습니다. 로컬 문서 수정만으로 원격 게시가 갱신되지는 않습니다.
 
 사이트의 공개 버전은 `site/release.json`이 정합니다. 앱 개발 버전과 달라도 공개 영수증 `docs/results/public-distribution-<version>.json`의 게시 상태·파일·해시·백신 검사 결과가 맞으면 빌드할 수 있습니다. 미게시 버전·메타데이터 불일치·승인 없는 미완료 검사를 거부하며 사이트 변경만으로 앱을 새로 공개하지 않습니다. 기본적으로 설치 EXE는 완료된 탐지 0건 결과가 필요합니다. 내부 앱·포터블 ZIP의 탐지는 정확한 파일 해시·업체·개수별 사용자 승인과 prerelease를 기록한 경우만 허용하고, 각 파일의 결과를 홈페이지에 표시합니다. 0.1.12의 앱 승인 기록을 보존하며 0.1.14는 앱과 ZIP의 DeepInstinct 탐지 각 1건, 0.1.15는 ZIP의 DeepInstinct 1건을 해시별로 승인받았습니다. 다른 해시·업체·개수나 설치 EXE에는 이 탐지 승인이 적용되지 않습니다.
 
-0.1.16은 2026-11-28 사용자의 “일단 공개해” 지시에 따라 별도 예외를 기록합니다. 차단 상태인 새 파일 4개의 이름·크기·SHA-256 전체와 `unverifiedPublicationApproval`이 일치하고 prerelease인 경우에만 검사 미완료 공개를 허용합니다. 탐지·분석 수는 `null`, 완료는 `false`로 유지합니다. 홈페이지에 **백신 검사 미완료**를 표시하고 없는 VirusTotal 결과 대신 검사 진행 기록으로 연결합니다. 이 예외는 다른 버전·변경된 파일·확인된 탐지 결과·정식 배포에 적용되지 않습니다.
+0.1.16은 2026-11-28 사용자의 “일단 공개해” 지시에 따라 별도 예외를 기록합니다. 차단 상태인 새 파일 4개의 이름·크기·SHA-256 전체와 `unverifiedPublicationApproval`이 일치하고 prerelease인 경우에만 검사 미완료 공개를 허용합니다. 탐지·분석 수는 `null`, 완료는 `false`로 유지합니다. 각 다운로드 카드에 **백신 검사 미완료**를 표시하고 없는 VirusTotal 결과 대신 검사 진행 기록으로 연결합니다. 이 예외는 다른 버전·변경된 파일·확인된 탐지 결과·정식 배포에 적용되지 않습니다.
 
 0.1.17은 후속 수정에 대한 사용자의 “공개해” 지시에 따라 같은 형식의 별도 승인을 기록합니다. 새 EXE·ZIP·내부 앱·CLI의 이름·크기·해시를 새 승인과 대조하며 0.1.16의 승인 해시를 재사용하지 않습니다. 미서명·검사 미완료를 고지한 prerelease에 한정하고, 이후 버전이나 확인된 탐지에 자동으로 적용하지 않습니다.
 
@@ -40,7 +40,7 @@ npm run build:site
 
 사이트 빌드는 현재 0.1.3~0.1.15 고지 ZIP 13개를 `docs/downloads/` 원본에서 출력의 `downloads/`와 `docs/downloads/` 양쪽으로 복사합니다. 이전 패키지의 공개 URL 26개를 유지하면서 저장소에서는 중복 ZIP을 관리하지 않습니다. 배포 파일이나 라이선스 원문을 다시 압축하지 않습니다.
 
-현재 다운로드 버튼은 [GitHub Release](https://github.com/seo-gali/dockslate/releases/tag/v0.1.20)의 첨부 파일로 연결합니다. Release에는 설치 EXE·포터블 ZIP·고지 ZIP·`SHA256SUMS.txt`를 함께 올립니다. 0.1.20은 백신 검사 미완료를 다운로드 전에 표시하고 [진행·승인 기록](results/virustotal-0.1.20.json)을 연결합니다. 검사 결과가 없는 파일을 탐지 0건으로 표시하지 않습니다. 사이트의 기존 `downloads/` 파일 주소와 체크섬 파일도 유지합니다.
+현재 다운로드 버튼은 [GitHub Release](https://github.com/seo-gali/dockslate/releases/tag/v0.1.21)의 첨부 파일로 연결합니다. Release에는 설치 EXE·포터블 ZIP·고지 ZIP·`SHA256SUMS.txt`를 함께 올립니다. 0.1.21은 백신 검사 미완료를 각 다운로드 카드에 표시하고 [진행·승인 기록](results/virustotal-0.1.21.json)을 연결합니다. 검사 결과가 없는 파일을 탐지 0건으로 표시하지 않습니다. 사이트의 기존 `downloads/` 파일 주소와 체크섬 파일도 유지합니다.
 
 설치 EXE는 `scripts/build-installer.ps1`, 포터블은 `npm run package:local`로 별도 생성합니다. Pages workflow는 앱 설치 파일을 빌드하지 않습니다. `site-dist/`에는 공개 웹 파일과 다운로드만 포함하며 앱 소스·검증 자료·로컬 영상은 게시하지 않습니다.
 
@@ -68,3 +68,7 @@ npm run build:site
 0.1.19는 WSL 디스크 판정·런타임 과거 실패 표시·Docker 서버 오류 처리 수정의 반영 요청에 따라 새 파일 4개의 이름·크기·SHA-256을 별도로 승인 기록과 대조합니다. 미서명·백신 검사 미완료를 고지한 prerelease에 한정하며 이전 파일의 승인이나 검사 완료를 재사용하지 않습니다.
 
 0.1.20은 Docker Desktop 가져오기 제거 후 사용자의 “배포해” 요청에 따라 새 파일 4개의 이름·크기·SHA-256을 별도 승인 기록과 대조합니다. 미서명·백신 검사 미완료를 고지한 prerelease에 한정하며 이전 파일의 승인이나 검사 완료를 재사용하지 않습니다.
+
+0.1.21은 설치·업데이트·완전 삭제 구분의 재배포 요청에 따라 확정 파일 4개의 해시·크기·이름에 검사 미완료 공개 승인을 기록한다. 미서명·백신 검사 미완료를 공개 전 표시하며 prerelease로 한정한다.
+
+사용자 요청으로 상단의 일반적인 미서명·검사 미완료 중복 문구는 생략하고 EXE·ZIP 카드의 검사 상태·진행 기록 링크를 유지한다. 실제 탐지가 확인된 파일의 경고는 별도로 유지하며 미서명 상태는 Release와 검증 문서에 기록한다.
