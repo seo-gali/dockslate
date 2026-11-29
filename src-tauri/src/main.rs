@@ -684,6 +684,15 @@ async fn compose_discard(id: String) -> Result<Value, String> {
 fn main() {
     let mut arguments = std::env::args().skip(1);
     let first = arguments.next();
+    if first.as_deref() == Some("--installer-uninstall") {
+        let korean = match arguments.next().as_deref() { None | Some("ko") => true, Some("en") => false, _ => std::process::exit(2) };
+        if arguments.next().is_some() { std::process::exit(2); }
+        match runtime::installer_uninstall(korean) {
+            Ok(true) => std::process::exit(0),
+            Ok(false) => std::process::exit(2),
+            Err(error) => { eprintln!("DockSlate complete uninstall: {error}"); std::process::exit(1); }
+        }
+    }
     if first.as_deref() == Some("--startup") {
         let mode = arguments.next().unwrap_or_default();
         if arguments.next().is_some() { std::process::exit(2); }

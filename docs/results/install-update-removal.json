@@ -1,0 +1,115 @@
+{
+  "date": "2026-11-30",
+  "baseVersion": "0.1.20",
+  "status": "source-verified-not-released",
+  "behavior": {
+    "install": "approve owned engine setup; preserve existing data",
+    "update": "replace application files; preserve WSL, data, settings and startup registration",
+    "uninstall": "native target confirmation, verified owned WSL unregistration and data removal before application files",
+    "orphanedDisk": "verified ownership plus absent registration plus exclusive file open",
+    "excluded": [
+      "Docker Desktop",
+      "other WSL distributions",
+      "shared kernels and .wslconfig",
+      "user-exported files outside owned paths"
+    ]
+  },
+  "verification": {
+    "node": {
+      "command": "node scripts/check.mjs",
+      "exitCode": 0,
+      "passed": 40
+    },
+    "rust": {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml --locked --offline -- --test-threads=1",
+      "exitCode": 0,
+      "passed": 26,
+      "newRemovalTests": 6
+    },
+    "nsis": {
+      "command": "node scripts/verify-installer-removal.mjs",
+      "exitCode": 0,
+      "checks": [
+        "standalone",
+        "update-argument",
+        "inherited-update",
+        "passive-rejected",
+        "silent-rejected",
+        "cancel-preserves-app",
+        "failure-preserves-app",
+        "installer-child-keeps-data"
+      ],
+      "hookSha256": "933f9f3bbdf7ccfc29e1cd61c60f9ad11663b3bfae39db9556f7eacf580e9b01",
+      "realWslCommands": 0,
+      "realUserDataDeleted": false,
+      "tool": {
+        "version": "NSIS 3.11",
+        "source": "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.11/nsis-3.11.zip",
+        "utilityVersion": "0.5.3",
+        "utilitySource": "https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll",
+        "manifestSha256": "7c7697abdba55d2c3af0c61fefd4fdccc88f20f6cf6bd6985d8a4b890aa27930"
+      }
+    },
+    "powershell": {
+      "check": "AST parse of scripts/check-windows.ps1",
+      "exitCode": 0,
+      "executed": false
+    },
+    "decisionsHtml": {
+      "file": "C:/Users/Public/Documents/ESTsoft/CreatorTemp/DockSlate-uninstall-decisions-20261130.html",
+      "width": 1280,
+      "height": 720,
+      "cards": 8,
+      "redItemsFirst": 2,
+      "overflow": false
+    },
+    "windowsRegistrationCleanup": "Existing PowerShell PATH/startup helper was stubbed in NSIS wiring verification, not executed against real user registration."
+  },
+  "correctedDuringVerification": [
+    "Passive uninstall without confirmation initially remained open; it now exits without removing data or application files.",
+    "Cancellation and backend failure initially left the removal window open; both now exit before application file removal."
+  ],
+  "notPerformed": [
+    "Real WSL unregistration or VHDX deletion",
+    "Full setup/update/uninstall/reboot on a machine with real engine data",
+    "New production installer or ZIP build",
+    "Commit, push or deployment for this source change",
+    "Recovery of the other Windows PC"
+  ],
+  "environmentLimits": [
+    "PowerShell file execution is restricted. check-windows.ps1 was not executed locally; its native Rust suite and separate NSIS verification were run directly without changing execution policy."
+  ],
+  "changedFiles": [
+    "README.md",
+    "docs/CODING_STANDARDS.md",
+    "docs/DESIGN.md",
+    "docs/DEVELOPMENT.md",
+    "docs/REQUEST_STATUS.md",
+    "docs/USER_GUIDE.md",
+    "docs/adr/README.md",
+    "scripts/check-windows.ps1",
+    "src-tauri/installer/hooks.nsh",
+    "src-tauri/src/desktop.rs",
+    "src-tauri/src/main.rs",
+    "src-tauri/src/runtime.rs",
+    "src-tauri/tauri.installer.conf.json",
+    "docs/adr/0007-install-update-and-removal.md",
+    "docs/results/install-update-removal.json",
+    "scripts/verify-installer-removal.mjs",
+    "src-tauri/installer/English.nsh",
+    "src-tauri/installer/Korean.nsh",
+    "src-tauri/src/runtime/removal.rs"
+  ],
+  "deletedRepositoryFiles": [],
+  "documentationConflicts": [
+    {
+      "files": [
+        "README.md",
+        "docs/USER_GUIDE.md",
+        "docs/CODING_STANDARDS.md"
+      ],
+      "previous": "Application uninstallation preserved WSL/data and direct VHDX removal was prohibited without this feature boundary.",
+      "resolution": "The current user request takes priority for explicitly confirmed complete uninstallation of verified owned data. Update/reinstall preservation and protection of other distributions remain."
+    }
+  ]
+}

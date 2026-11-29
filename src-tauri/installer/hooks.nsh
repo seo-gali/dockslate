@@ -5,6 +5,7 @@
 !define DOCKSLATE_INSTALLER_KEY "Software\DockSlate\Installer"
 !define DOCKSLATE_PATH_SCRIPT_SOURCE "${__FILEDIR__}\user-path.ps1"
 !define MUI_CUSTOMFUNCTION_GUIINIT DockSlateRestoreInstallLocation
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.DockSlateRemovalMode
 
 Function DockSlateRestoreInstallLocation
   Push $0
@@ -42,6 +43,7 @@ Function DockSlateRestoreInstallLocation
 restore_install_location_done:
   Pop $1
   Pop $0
+  System::Call 'kernel32::SetEnvironmentVariableW(w "DOCKSLATE_SETUP_MAINTENANCE", w "1")'
 FunctionEnd
 
 Var DockSlatePathMode
@@ -50,6 +52,31 @@ Var DockSlateWslExecutable
 Var DockSlateWslStatus
 Var DockSlateWslMessage
 Var DockSlateSetupResult
+Var DockSlateRemovalInteractive
+
+!macro DockSlateRemovalFunctions
+Function un.DockSlateRemovalMode
+  ReadEnvStr $0 "DOCKSLATE_SETUP_MAINTENANCE"
+  ${If} $0 == "1"
+    StrCpy $UpdateMode 1
+  ${EndIf}
+  StrCpy $DeleteAppDataCheckboxState 0
+  ${If} $UpdateMode == 1
+    StrCpy $PassiveMode 1
+    Return
+  ${EndIf}
+  ${If} $PassiveMode == 1
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+  ${If} $PassiveMode <> 1
+    IfSilent removal_mode_done
+    StrCpy $DockSlateRemovalInteractive 1
+    StrCpy $PassiveMode 1
+  ${EndIf}
+removal_mode_done:
+FunctionEnd
+!macroend
 
 Function DockSlateReadWslStatus
   Push $0
@@ -251,6 +278,7 @@ setup_interactive:
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  System::Call 'kernel32::SetEnvironmentVariableW(w "DOCKSLATE_SETUP_MAINTENANCE", p 0)'
   StrCpy $DockSlatePathMode "install"
   Call DockSlateUpdateUserPath
   ${If} $DockSlatePathExit != "0"
@@ -289,14 +317,47 @@ setup_files_missing:
 setup_complete:
 !macroend
 
-!macro NSIS_HOOK_POSTUNINSTALL
-  StrCpy $DockSlatePathMode "uninstall"
-  Call un.DockSlateUpdateUserPath
-  ${If} $DockSlatePathExit == "0"
-    DeleteRegKey /ifempty HKCU "${DOCKSLATE_INSTALLER_KEY}"
-    Call un.DockSlateNotifyEnvironment
-  ${Else}
-    DetailPrint "The owned PATH entry could not be removed. Other entries were preserved."
+!macro NSIS_HOOK_PREUNINSTALL
+  ${If} $UpdateMode <> 1
+    ${If} $DockSlateRemovalInteractive <> 1
+      SetErrorLevel 2
+      Quit
+    ${EndIf}
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    StrCpy $0 "en"
+    ${If} $LANGUAGE = 1042
+      StrCpy $0 "ko"
+    ${EndIf}
+    ClearErrors
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --installer-uninstall $0' $DockSlateSetupResult
+    ${If} ${Errors}
+      StrCpy $DockSlateSetupResult 1
+      ${If} $LANGUAGE = 1042
+        MessageBox MB_OK|MB_ICONSTOP "완전 삭제를 시작하지 못했습니다. 앱 파일과 엔진 데이터는 유지했습니다."
+      ${Else}
+        MessageBox MB_OK|MB_ICONSTOP "DockSlate removal could not be started. Application files and engine data were preserved."
+      ${EndIf}
+    ${EndIf}
+    ${If} $DockSlateSetupResult <> 0
+      SetErrorLevel 2
+      Quit
+    ${EndIf}
+    StrCpy $DeleteAppDataCheckboxState 1
   ${EndIf}
-  DetailPrint "DockSlate WSL distributions, containers, images, volumes and runtime disks are preserved."
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    StrCpy $DockSlatePathMode "uninstall"
+    Call un.DockSlateUpdateUserPath
+    ${If} $DockSlatePathExit == "0"
+      DeleteRegKey /ifempty HKCU "${DOCKSLATE_INSTALLER_KEY}"
+      Call un.DockSlateNotifyEnvironment
+    ${Else}
+      DetailPrint "The owned PATH entry could not be removed. Other entries were preserved."
+    ${EndIf}
+    DetailPrint "Verified DockSlate WSL registration and owned engine data were removed."
+  ${Else}
+    DetailPrint "Update: DockSlate WSL, engine data, settings and startup registration were preserved."
+  ${EndIf}
 !macroend

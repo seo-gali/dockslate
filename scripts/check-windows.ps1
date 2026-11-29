@@ -10,7 +10,7 @@ try{
  if(Test-Path -LiteralPath $cargo){$env:CARGO_HOME=Join-Path $checkRoot '.tools\cargo';$env:RUSTUP_HOME=Join-Path $checkRoot '.tools\rustup';$env:PATH=[IO.Path]::GetDirectoryName($cargo)+';'+$env:PATH}
  & cargo.exe check --locked $(if($Offline){'--offline'}) --manifest-path src-tauri/Cargo.toml
  if($LASTEXITCODE -ne 0){throw 'Locked Rust source check failed.'}
- & cargo.exe test --locked $(if($Offline){'--offline'}) --manifest-path src-tauri/Cargo.toml security_tests -- --test-threads=1
+ & cargo.exe test --locked $(if($Offline){'--offline'}) --manifest-path src-tauri/Cargo.toml -- --test-threads=1
  if($LASTEXITCODE -ne 0){throw 'Native security boundary checks failed.'}
  & (Join-Path $checkRoot 'scripts\verify-installer-path.ps1')
  if($LASTEXITCODE -ne 0){throw 'Installer PATH verification failed.'}

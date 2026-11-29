@@ -67,6 +67,8 @@ npm ci
 
 ## 검사 경계
 
-`npm run check`는 주석 ratchet, workflow SHA, IPC 명령 등록, 값 비노출 시크릿 패턴 검사, 문서 링크, 엄격한 TypeScript와 Node 내장 검사를 실행합니다. `npm run check:windows -- -Offline`는 잠긴 Rust check·보안 검사, 격리 레지스트리의 PATH 검사, 실제 Windows 입출력·시간 제한 검사를 실행합니다. 사용자·시스템 PATH나 엔진을 변경하지 않습니다. 소스 CI는 npm 검사·Git 이력 패턴 검사·`npm audit --audit-level=high`·프런트엔드 빌드·Windows 검사를 실행합니다. 추가 Rust·Go 의존성 권고 조회는 주간·수동 job입니다. 소스 CI는 엔진 설치·시작·변경·설치 파일 제작·공개 Release 게시를 수행하지 않으며, Pages 게시 workflow는 별개입니다. 네이티브 GUI 검사는 실제 WebView 포트 파일이 필요하고, 변경을 수행하는 E2E는 지정한 fixture 승인을 별도로 받습니다.
+`npm run check`는 주석 ratchet, workflow SHA, IPC 명령 등록, 값 비노출 시크릿 패턴 검사, 문서 링크, 엄격한 TypeScript와 Node 내장 검사를 실행합니다. `npm run check:windows -- -Offline`는 잠긴 Rust check·전체 단위 검사, 격리 레지스트리의 PATH 검사, 실제 Windows 입출력·시간 제한 검사를 실행합니다. 사용자·시스템 PATH나 엔진을 변경하지 않습니다. 소스 CI는 npm 검사·Git 이력 패턴 검사·`npm audit --audit-level=high`·프런트엔드 빌드·Windows 검사를 실행합니다. 추가 Rust·Go 의존성 권고 조회는 주간·수동 job입니다. 소스 CI는 엔진 설치·시작·변경·설치 파일 제작·공개 Release 게시를 수행하지 않으며, Pages 게시 workflow는 별개입니다. 네이티브 GUI 검사는 실제 WebView 포트 파일이 필요하고, 변경을 수행하는 E2E는 지정한 fixture 승인을 별도로 받습니다.
+
+검증한 NSIS 3.11 캐시가 있으면 `node scripts/verify-installer-removal.mjs`로 설치기 자식 실행·독립 제거·무인 거절·취소·실패의 8개 경로를 별도로 검사합니다. 도구 442개 파일의 해시 목록을 하나의 SHA-256으로 대조한 뒤 격리된 실행 파일만 사용하며 실제 WSL 등록·사용자 데이터·PATH는 변경하지 않습니다. 캐시가 다르면 다운로드하거나 해시를 자동 갱신하지 않고 중단합니다. 결과는 `.analysis/installer-removal-verification.json`에 기록합니다.
 
 `src/api.ts`는 호환 진입점이며 명령별 타입은 `src/ipc/`, 공유 조회 수명은 `src/queries.ts`에 있습니다. Rust `runtime.rs`는 소유권과 수명, `transport.rs`는 기존 연결의 전송을 담당합니다. 전송 분리 후에도 소유권 lease·승인 토큰·작업 잠금을 유지합니다.

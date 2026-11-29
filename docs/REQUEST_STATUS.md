@@ -7,6 +7,7 @@
 | 영역 | 구현 범위와 근거 |
 | --- | --- |
 | 엔진 | 전용 WSL 2 Moby 설치·시작·중지, 실제 경로·소유권·엔진 ID 확인. 앱 실행 시 엔진 시작은 기본 활성화하며 사용자가 해제할 수 있다. Windows 로그인 시 엔진·앱 시작은 각각 선택한다. `src/runtime.tsx`, `src/startup.tsx`, `src-tauri/src/runtime.rs`, `startup.rs` |
+| 설치·업데이트·제거 | 업데이트·재설치에서는 데이터를 유지한다. 독립 제거기에서 실제 경로·복구 불가를 확인해 승인하면 소유한 전용 WSL·디스크·앱 데이터를 제거한다. 취소·실패는 앱 파일 삭제 전에 종료하며 소유권 미확인·사용 중인 디스크는 차단한다. `installer/hooks.nsh`, `runtime/removal.rs`. 공개 0.1.20에는 미포함 |
 | 컨테이너 | 개별·최대 256개 일괄 시작·중지·재시작, 자동 시작 정책, 상세·로그·터미널·파일·설정 수정. 삭제 선택은 최대 100개다. `src/pages/Containers.tsx`, `src-tauri/src/docker.rs`, `container_edit.rs` |
 | Compose 프로젝트 | 프로젝트 버튼은 현재 페이지·검색 결과에 한정하지 않고 전체 구성원을 처리한다. 시작은 의존 순서, 중지는 역순, 재시작은 역순 중지 후 순서대로 시작한다. 명시된 healthcheck·성공 종료 조건을 확인하고 선행 실패 뒤 후속 작업을 중단한다. `docker.rs`의 `container_project_action` |
 | 작업 대기 | 컨테이너 작업은 행별로 실행·대기를 표시하고 서로 다른 대상은 화면의 대기열에 추가해 순서대로 처리한다. 조회·검색·선택을 유지하며, 수정·삭제 같은 충돌 작업은 별도로 차단한다. 백엔드의 공통 변경 잠금과 상태·승인 검사는 유지한다. `src/container-action-queue.ts`, `src-tauri/src/main.rs` |
@@ -15,6 +16,8 @@
 | 이벤트·트레이 | Docker 이벤트로 외부 변경을 반영한다. 창 닫기는 트레이 숨김이며 완전 종료는 트레이 메뉴에서 수행한다. `src/queries.ts`, `src-tauri/src/engine_events.rs`, `tray.rs` |
 
 자세한 사용 절차는 [사용 안내](USER_GUIDE.md)에 있다. Docker Desktop 데이터·실행 설정 가져오기는 사용자 요청으로 현재 소스에서 제거했다. 설정 탭·화면·IPC·백엔드·CLI 전용 예외와 전용 검사를 삭제했으며 일반 Dockerfile·Compose 파일 빌드는 유지한다. 기존 엔진 데이터·이전 기록·공개 0.1.19 파일은 변경하지 않았다.
+
+완전 삭제 변경은 Node 40개·Rust 26개와 격리된 Windows 제거기 8개 경로를 확인했다. 가짜 디스크·등록 목록을 사용했으며 실제 WSL 등록 해제·사용자 데이터 삭제와 새 설치 EXE 제작·재배포는 수행하지 않았다. [설치·업데이트·제거 검사](results/install-update-removal.json)에 근거와 제한을 기록한다.
 
 제거 후 Node 40개·Rust 20개, strict TypeScript·IPC·주석·문서 검사와 앱 프런트엔드·사이트 빌드를 통과했다. 실제 Settings 컴포넌트의 탭 4개·이전 IPC 0개와 새 배포 앱의 제거된 명령 거절을 확인했다. ZIP 434개·고지 410개·설치 공통 431개를 대조했다. 오류 PC 복구·전체 설치·재부팅은 미검증이다.
 

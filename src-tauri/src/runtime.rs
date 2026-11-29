@@ -18,6 +18,8 @@ const SETUP: &str = include_str!("../scripts/runtime-setup.sh");
 const READY: &str = include_str!("../scripts/runtime-ready.sh");
 const OUTPUT_LIMIT: usize = 262_144;
 const APPROVAL_LIFETIME: Duration = Duration::from_secs(120);
+#[cfg(windows)]
+mod removal;
 static STATE: OnceLock<Mutex<RuntimeState>> = OnceLock::new();
 static MUTATION: Mutex<()> = Mutex::new(());
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -488,6 +490,23 @@ pub fn stop(approved: bool) -> Result<Value, String> {
     change_state("stop", "running", "stopping", approved)
 }
 
+pub(crate) fn installer_uninstall(korean: bool) -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        let _guard = MUTATION.try_lock().map_err(|_| "A runtime operation is running.")?;
+        let _disk_guard = crate::wsl::runtime_mutation_guard()?;
+        require_idle()?;
+        let result = removal::run(korean);
+        if let Err(error) = &result { removal::show_error(error, korean); }
+        result
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = korean;
+        Err("Complete uninstallation requires Windows.".into())
+    }
+}
+
 pub(crate) struct ReadGuard {
     #[cfg(windows)]
     lease: native_guard::Lease,
@@ -627,7 +646,7 @@ mod native_guard {
             .trim_end_matches('\\')
             .to_lowercase())
     }
-    fn plain_path(path: &Path) -> Result<(), String> {
+    pub(super) fn plain_path(path: &Path) -> Result<(), String> {
         for ancestor in path.ancestors() {
             let attributes = unsafe { GetFileAttributesW(wide(ancestor).as_ptr()) };
             if attributes == u32::MAX || attributes & 0x400 != 0 {
@@ -636,7 +655,7 @@ mod native_guard {
         }
         Ok(())
     }
-    fn pin(path: &Path, directory: bool) -> Result<File, String> {
+    pub(super) fn pin(path: &Path, directory: bool) -> Result<File, String> {
         plain_path(path)?;
         let mut options = OpenOptions::new();
         options
@@ -649,7 +668,7 @@ mod native_guard {
         }
         Ok(file)
     }
-    fn pinned_json(file: &mut File) -> Result<Value, String> {
+    pub(super) fn pinned_json(file: &mut File) -> Result<Value, String> {
         let size = file.metadata().map_err(|_| changed())?.len();
         if size == 0 || size > 131072 {
             return Err(changed());
@@ -739,6 +758,25 @@ mod native_guard {
             Ok(u32::from_le_bytes(bytes.try_into().map_err(|_| changed())?))
         }
     }
+    pub(super) fn removal_registrations() -> Result<Vec<Value>, String> {
+        let mut key = std::ptr::null_mut();
+        let status = unsafe { RegOpenKeyExW(-2147483647isize as Handle, wide("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss").as_ptr(), 0, 0x20019, &mut key) };
+        if status == 2 { return Ok(Vec::new()); }
+        if status != 0 { return Err("WSL registrations cannot be read; no data was deleted.".into()); }
+        let registry = Registry(key);
+        let mut entries = Vec::new();
+        for index in 0..1024 {
+            let mut name = [0u16; 256];
+            let mut size = name.len() as u32;
+            let status = unsafe { RegEnumKeyExW(registry.0, index, name.as_mut_ptr(), &mut size, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) };
+            if status == 259 { return Ok(entries); }
+            if status != 0 || size as usize > name.len() { return Err(changed()); }
+            let name = String::from_utf16(&name[..size as usize]).map_err(|_| changed())?;
+            let entry = Registry::open(registry.0, &name)?;
+            entries.push(json!({"id":name,"name":entry.string("DistributionName", None)?,"basePath":entry.string("BasePath", None)?,"version":entry.number("Version")?,"vhdFileName":entry.string("VhdFileName", Some("ext4.vhdx"))?}));
+        }
+        Err("WSL registration inventory exceeds its validation limit.".into())
+    }
     fn registration(owner: &str, fingerprint: &Value) -> Result<(), String> {
         let registry = Registry::open(
             -2147483647isize as Handle,
@@ -788,7 +826,7 @@ mod native_guard {
         Err("WSL registration inventory exceeds its validation limit.".into())
     }
 
-    fn valid_guid(value: &Value) -> bool {
+    pub(super) fn valid_guid(value: &Value) -> bool {
         let text = value.as_str().unwrap_or("");
         let text = text.strip_prefix('{').and_then(|text| text.strip_suffix('}')).unwrap_or(text);
         text.len() == 36

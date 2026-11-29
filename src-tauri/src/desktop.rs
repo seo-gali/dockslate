@@ -1,5 +1,10 @@
 use serde_json::{json, Value};
 
+#[cfg(windows)]
+pub(crate) fn app_data_directory(roaming: bool) -> Result<std::path::PathBuf, String> {
+    windows::app_data_directory(roaming)
+}
+
 pub fn prepare_elevated_startup() -> Result<(), String> {
     for (key, _) in std::env::vars_os() {
         if key
@@ -131,18 +136,23 @@ mod windows {
     fn wide(value: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
         value.as_ref().encode_wide().chain(Some(0)).collect()
     }
-    pub fn configure_elevated_profile() -> Result<(), String> {
-        let local_app_data = Guid {
+    pub fn app_data_directory(roaming: bool) -> Result<PathBuf, String> {
+        let app_data = if roaming { Guid {
+            a: 0x3eb685db,
+            b: 0x65f9,
+            c: 0x4cf6,
+            d: [0xa0, 0x3a, 0xe3, 0xef, 0x65, 0x72, 0x9f, 0x3d],
+        } } else { Guid {
             a: 0xf1b32785,
             b: 0x6fba,
             c: 0x4fcf,
             d: [0x9d, 0x55, 0x7b, 0x8e, 0x7f, 0x15, 0x70, 0x91],
-        };
+        } };
         let mut path = std::ptr::null_mut();
-        if unsafe { SHGetKnownFolderPath(&local_app_data, 0, std::ptr::null_mut(), &mut path) } < 0
+        if unsafe { SHGetKnownFolderPath(&app_data, 0, std::ptr::null_mut(), &mut path) } < 0
             || path.is_null()
         {
-            return Err("관리자 창의 앱 데이터 폴더를 확인할 수 없습니다.".into());
+            return Err("현재 사용자의 앱 데이터 폴더를 확인할 수 없습니다.".into());
         }
         let mut length = 0usize;
         while length < 32768 && unsafe { *path.add(length) } != 0 {
@@ -156,7 +166,10 @@ mod windows {
             None
         };
         unsafe { CoTaskMemFree(path.cast()) };
-        let directory = directory.ok_or("관리자 창의 앱 데이터 경로가 너무 깁니다.")?;
+        directory.ok_or_else(|| "현재 사용자의 앱 데이터 경로가 너무 깁니다.".into())
+    }
+    pub fn configure_elevated_profile() -> Result<(), String> {
+        let directory = app_data_directory(false)?;
         std::env::set_var(
             "WEBVIEW2_USER_DATA_FOLDER",
             directory.join("DockSlate").join("WebView2-admin"),

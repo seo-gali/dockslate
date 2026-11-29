@@ -1,0 +1,20 @@
+{
+  "version": "0.1.21",
+  "observedAt": "2026-11-29T15:38:43.624Z",
+  "published": false,
+  "websitePublished": false,
+  "status": "Fresh Windows build pending; install/update/full-uninstall separated",
+  "authorization": {
+    "userAnswer": "재배포해",
+    "scope": "Build, verify, commit, push and publish 0.1.21 as unsigned prerelease with incomplete antivirus disclosed. Do not delete real user engine data."
+  },
+  "checks": {
+    "dependencyVersionsChanged": false
+  },
+  "files": [],
+  "remaining": [
+    "Fresh EXE/ZIP and payload/native frontend verification",
+    "Real full-uninstall, update, reboot and affected other-PC recovery unverified",
+    "Unsigned; antivirus analysis incomplete"
+  ]
+}

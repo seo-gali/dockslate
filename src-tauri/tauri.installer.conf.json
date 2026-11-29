@@ -34,6 +34,10 @@
           "English"
         ],
         "displayLanguageSelector": true,
+        "customLanguageFiles": {
+          "Korean": "installer/Korean.nsh",
+          "English": "installer/English.nsh"
+        },
         "startMenuFolder": "DockSlate",
         "installerHooks": "installer/hooks.nsh",
         "compression": "lzma"
