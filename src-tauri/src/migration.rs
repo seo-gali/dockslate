@@ -167,13 +167,25 @@ fn command_error(host: &str, args: &[String], timeout: Duration, error: &str) ->
         format!("{engine} · {operation} {action}: {error}")
     }
 }
-fn query(host: &str, args: &[&str]) -> Result<Value, String> {
-    serde_json::from_slice(&command(
+fn engine_info(host: &str) -> Result<Value, String> {
+    let output = command(
         host,
-        &args.iter().map(|v| (*v).into()).collect::<Vec<_>>(),
+        &["info".into(), "--format".into(), "{{json .}}".into()],
         if host == SOURCE { SOURCE_QUERY_TIMEOUT } else { TARGET_QUERY_TIMEOUT },
-    )?)
-    .map_err(|_| "Docker 응답을 읽을 수 없습니다.".into())
+    )?;
+    engine_info_response(host, &output)
+}
+fn engine_info_response(host: &str, output: &[u8]) -> Result<Value, String> {
+    let info: Value = serde_json::from_slice(output).map_err(|_| "Docker 엔진 응답을 읽을 수 없습니다.")?;
+    if let Some(errors) = info.get("ServerErrors").filter(|value| !value.is_null()) {
+        let errors = errors.as_array().ok_or("Docker 엔진 오류 응답의 형식이 올바르지 않습니다.")?;
+        if !errors.is_empty() {
+            let engine = if host == SOURCE { "Docker Desktop" } else { "DockSlate" };
+            let message = errors.iter().find_map(Value::as_str).unwrap_or("");
+            return Err(format!("{engine} 엔진 조회가 실패했습니다. {}", daemon_error_reason(message.as_bytes())));
+        }
+    }
+    Ok(info)
 }
 fn inspect(host: &str, kind: &str, value: &str) -> Result<Value, String> {
     if host != SOURCE {
@@ -251,7 +263,7 @@ fn inspection_progress(kind: &str, completed: usize, total: usize) {
     }
 }
 fn source_identity() -> Result<String, String> {
-    let info = query(SOURCE, &["info", "--format", "{{json .}}"])?;
+    let info = engine_info(SOURCE)?;
     source_info_identity(&info)
 }
 fn source_info_identity(info: &Value) -> Result<String, String> {
@@ -1088,7 +1100,7 @@ fn remove_helper(
     token: &str,
     expected_engine: &str,
 ) -> Result<(), String> {
-    if query(host, &["info", "--format", "{{json .}}"])?["ID"] != expected_engine {
+    if engine_info(host)?["ID"] != expected_engine {
         return Err(format!(
             "엔진 변경으로 임시 컨테이너 {helper} 정리를 중단했습니다."
         ));
@@ -1493,6 +1505,25 @@ fn transfer(mut current: Plan, target: &Client) -> Result<(), String> {
 #[cfg(test)]
 mod security_tests {
     use super::*;
+
+    #[test]
+    fn engine_info_rejects_cli_server_errors_before_using_partial_server_fields() {
+        let failed = json!({"OSType":"", "ID":"", "ServerErrors":["Error response from daemon: fixture backend unavailable example-secret-value"]});
+        let error = engine_info_response(SOURCE, &serde_json::to_vec(&failed).unwrap()).unwrap_err();
+        assert!(error.contains("Docker Desktop 엔진 조회가 실패"));
+        assert!(!error.contains("운영체제") && !error.contains("example-secret-value"));
+        let partial = json!({"OSType":"linux", "ID":"old-engine-id", "ServerErrors":["fixture failure"]});
+        assert!(engine_info_response("owned", &serde_json::to_vec(&partial).unwrap()).unwrap_err().contains("DockSlate 엔진 조회가 실패"));
+        for errors in [json!("invalid"), json!({"message":"invalid"})] {
+            assert!(engine_info_response(SOURCE, &serde_json::to_vec(&json!({"ServerErrors":errors})).unwrap()).is_err());
+        }
+        assert!(engine_info_response(SOURCE, b"not-json").is_err());
+        for errors in [Value::Null, json!([])] {
+            let valid = json!({"OSType":"linux", "ID":"source-engine-id", "ServerErrors":errors});
+            let parsed = engine_info_response(SOURCE, &serde_json::to_vec(&valid).unwrap()).unwrap();
+            assert_eq!(source_info_identity(&parsed).unwrap(), "source-engine-id");
+        }
+    }
 
     #[test]
     fn desktop_source_identity_does_not_depend_on_operating_system_description() {

@@ -14,6 +14,8 @@ try{
  if($LASTEXITCODE -ne 0){throw 'Native security boundary checks failed.'}
  & (Join-Path $checkRoot 'scripts\verify-installer-path.ps1')
  if($LASTEXITCODE -ne 0){throw 'Installer PATH verification failed.'}
+ & (Join-Path $checkRoot 'scripts\verify-wsl-disk-ownership.ps1')
+ if($LASTEXITCODE -ne 0){throw 'WSL disk ownership verification failed.'}
  $null=New-Item -ItemType Directory -Path $fixture
  $exe=Join-Path $fixture 'verify-process.exe'
  & rustc.exe --edition=2021 scripts/verify-process.rs -o $exe

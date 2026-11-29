@@ -476,6 +476,7 @@ export const english: Readonly<Record<string, string>> = {
   "진단": "Diagnostics",
   "원본 런타임 진단": "Original runtime diagnostics",
   "최근 작업": "Last operation",
+  "이전 작업 실패": "Previous operation failed",
   "테마": "Theme",
   "테마 선택": "Choose theme",
   "다크": "Dark",

@@ -93,6 +93,13 @@ function Close-OwnedRuntime($owner) {
     foreach ($handle in $owner.metadataParents) { $handle.Dispose() }
 }
 
+function Get-OwnedRuntimePaths([string]$basePath) {
+    $registeredPath = ((Get-LocalPath $basePath) -replace '^\\\\\?\\', '').TrimEnd('\')
+    if ([IO.Path]::GetFileName($registeredPath) -ine 'wsl') { throw 'The registered DockSlate data location is not an owned runtime layout.' }
+    $runtimeRoot = Get-LocalPath ([IO.Path]::GetDirectoryName($registeredPath))
+    return [pscustomobject]@{ runtimeRoot = $runtimeRoot; installPath = (Get-LocalPath (Join-Path $runtimeRoot 'wsl')) }
+}
+
 function Get-OwnedRuntime($entry, [bool]$hold = $false, $heldOwner = $null) {
     $markerStream = $null
     $operationStream = $null
@@ -102,10 +109,9 @@ function Get-OwnedRuntime($entry, [bool]$hold = $false, $heldOwner = $null) {
     $borrowedMutation = $false
     try {
         if (!$entry -or $entry.distribution -cne 'DockSlate' -or $entry.version -ne 2 -or $entry.vhdFileName -cne 'ext4.vhdx') { throw 'The registration is not the fixed DockSlate WSL 2 distribution and disk.' }
-        $runtimeRoot = Get-LocalPath 'D:\Program Files\DockSlate\runtime'
-        $installPath = Get-LocalPath (Join-Path $runtimeRoot 'wsl')
-        $registeredPath = (Get-LocalPath $entry.basePath) -replace '^\\\\\?\\', ''
-        if (!$registeredPath.TrimEnd('\').Equals($installPath.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) { throw 'The WSL BasePath does not match the dedicated DockSlate runtime directory.' }
+        $paths = Get-OwnedRuntimePaths $entry.basePath
+        $runtimeRoot = $paths.runtimeRoot
+        $installPath = $paths.installPath
         $expectedDisk = Get-LocalPath (Join-Path $installPath 'ext4.vhdx')
         if (!$entry.path -or !(($entry.path -replace '^\\\\\?\\', '').Equals($expectedDisk, [StringComparison]::OrdinalIgnoreCase))) { throw 'The registered disk is outside the verified DockSlate runtime directory.' }
         $registrationRoot = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($registryPath, $false)
@@ -152,7 +158,7 @@ function Get-OwnedRuntime($entry, [bool]$hold = $false, $heldOwner = $null) {
         $markedPath = (Get-LocalPath ([string]$marker.installPath)) -replace '^\\\\\?\\', ''
         if (!$markedPath.TrimEnd('\').Equals($installPath.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) { throw 'DockSlate ownership metadata identifies a different installation directory.' }
         if ($marker.rootfsSha256 -cne 'bb415d824822c4b878125729af451a5d18fb13d1cf5cbed9a7393ad64ac6039e' -or $marker.engineVersion -cne '5:29.8.2-1~ubuntu.24.04~noble') { throw 'The owned runtime image or engine version does not match the verified DockSlate installation contract.' }
-        if ($operation.state -cne 'completed') { throw 'The owned runtime operation is active, failed, or unverified. Compaction requires a completed operation and stopped WSL distribution.' }
+        if ($hold -and $operation.state -cne 'completed') { throw 'The owned runtime operation is active, failed, or unverified. Compaction requires a completed operation and stopped WSL distribution.' }
         $owner = [pscustomobject]@{ owner = 'DockSlate'; path = $installPath; ownerId = $installId.ToString('D'); markerPath = $markerPath; markerIdentity = [DockSlateFileIdentity]::Get($markerStream); markerSha256 = Get-StreamHash $markerStream; operationIdentity = [DockSlateFileIdentity]::Get($operationStream); operationSha256 = Get-StreamHash $operationStream; mutationIdentity = [DockSlateFileIdentity]::Get($mutationStream); markerStream = $(if ($hold) { $markerStream } else { $null }); operationStream = $(if ($hold) { $operationStream } else { $null }); mutationStream = $(if ($hold) { $mutationStream } else { $null }); metadataParents = $(if ($hold) { @($metadataParents.ToArray()) } else { @() }) }
         $retained = $hold
         return $owner

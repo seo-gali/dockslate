@@ -1,0 +1,24 @@
+{
+  "version": "0.1.19",
+  "observedAt": "2026-11-29T09:28:49.992Z",
+  "published": false,
+  "websitePublished": false,
+  "status": "WSL ownership, runtime history and Docker server error fixes; Windows ownership fixture pending",
+  "authorization": {
+    "userAnswer": "이 문제들 다 해결해",
+    "followup": "계속 진행해",
+    "scope": "Verify and ship corrected installer and ZIP; preserve user engine data and prior public files; unsigned prerelease with incomplete antivirus disclosed"
+  },
+  "checks": {
+    "localNodeTests": 42,
+    "migrationSecurityTests": 19,
+    "dependencyVersionsChanged": false
+  },
+  "files": [],
+  "remaining": [
+    "Actual Windows PowerShell ownership fixture",
+    "Fresh package and native frontend verification",
+    "Affected external PC and real Docker Desktop transfer unverified",
+    "Unsigned; antivirus analysis incomplete"
+  ]
+}

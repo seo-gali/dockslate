@@ -7,7 +7,7 @@ export interface RuntimeStatus {
   message: string;
   blockedReasons: string[];
   retryableInstallation: boolean;
-  operation?: { state: string; message: string; processId?: number; startedAt?: number } | null;
+  operation?: { state: string; message: string; processId?: number; startedAt?: number; updatedAt?: number; completedAt?: number } | null;
 }
 
 export interface RuntimeInstallPreview {

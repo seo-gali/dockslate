@@ -185,6 +185,8 @@ export function useDockSlateRuntime(externalBusy = false) {
 export function RuntimePanel({ runtime }: { runtime: ReturnType<typeof useDockSlateRuntime> }) {
   const { query, preview } = runtime;
   const status = query.data;
+  const operationTime = status?.operation?.completedAt ?? status?.operation?.updatedAt ?? status?.operation?.startedAt;
+  const operationDate = operationTime == null ? null : new Date(operationTime);
   const blockers = preview && !preview.eligible && (status?.state === 'not_installed' || status?.retryableInstallation) ? preview.blockedReasons : status?.blockedReasons ?? [];
   return <section className="settings-panel" style={{ marginBottom: 18 }} aria-busy={runtime.busy || runtime.preparing}>
     <h2>{t("DockSlate 런타임")}</h2>
@@ -197,9 +199,10 @@ export function RuntimePanel({ runtime }: { runtime: ReturnType<typeof useDockSl
           <dt>{t("WSL 배포판")}</dt><dd>{status.distribution}</dd>
           <dt>{t("설치 위치")}</dt><dd className="mono">{status.installPath ?? (status.state === 'not_installed' ? t("설치 전") : t("미확인"))}</dd>
           <dt>{t("상태 안내")}</dt><dd>{runtimeMessage(status.state) ?? status.message}</dd>
-          {status.operation && (status.operation.state === 'failed' || isWorking(status.state)) && <><dt>{t("최근 작업")}</dt><dd>{status.operation.message}</dd></>}
+          {status.operation && isWorking(status.state) && <><dt>{t("최근 작업")}</dt><dd>{status.operation.message}</dd></>}
         </dl>
-        {statusMessages[status.state] && <details className="runtime-diagnostics"><summary>{t("원본 런타임 진단")}</summary><p>{status.message}</p>{status.operation && <p>{status.operation.message}</p>}</details>}
+        {status.operation?.state === 'failed' && <details className="runtime-diagnostics"><summary>{t("이전 작업 실패")}{operationDate && Number.isFinite(operationDate.getTime()) && <> · <time dateTime={operationDate.toISOString()}>{operationDate.toLocaleString(getLocale())}</time></>}</summary><p>{status.operation.message}</p></details>}
+        {statusMessages[status.state] && <details className="runtime-diagnostics"><summary>{t("원본 런타임 진단")}</summary><p>{status.message}</p>{status.operation && status.operation.state !== 'failed' && <p>{status.operation.message}</p>}</details>}
         {blockers.length > 0 && <div><p><strong>{t("작업 차단 사유")}</strong></p><ul className="disk-blockers" style={{ marginTop: 8 }}>{blockers.map((reason, index) => <li key={index}><Icon name="warning" size={14} /><span>{reason}</span></li>)}</ul></div>}
         <div className="detail-actions" style={{ marginTop: 0 }}>
           {(status.state === 'not_installed' || status.retryableInstallation) && <button className="button primary" disabled={runtime.controlsDisabled} onClick={() => void runtime.prepareInstall()}><Icon name="download" size={16} />{runtime.preparing ? t("설치 조건 확인 중…") : status.retryableInstallation ? t("다운로드 다시 시도…") : t("Docker Engine 설치…")}</button>}

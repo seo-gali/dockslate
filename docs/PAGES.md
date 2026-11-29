@@ -64,3 +64,5 @@ npm run build:site
 [사이트 화면](assets/site-desktop.png) · [모바일](assets/site-mobile.png) · [404](assets/site-404-mobile.png) · [안내서](assets/guide-desktop.png)
 
 0.1.18은 Docker Desktop 원본 판별 수정의 설치 파일 반영 요청에 따라 별도의 정확한 파일 4개 승인을 기록합니다. 미서명·백신 검사 미완료 고지를 유지한 prerelease에 한정하며, 이전 버전의 해시·완료 결과를 재사용하지 않습니다.
+
+0.1.19는 WSL 디스크 판정·런타임 과거 실패 표시·Docker 서버 오류 처리 수정의 반영 요청에 따라 새 파일 4개의 이름·크기·SHA-256을 별도로 승인 기록과 대조합니다. 미서명·백신 검사 미완료를 고지한 prerelease에 한정하며 이전 파일의 승인이나 검사 완료를 재사용하지 않습니다.
