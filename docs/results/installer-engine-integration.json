@@ -1,24 +1,23 @@
 {
-  "version": "0.1.19",
-  "observedAt": "2026-11-29T09:41:31.358Z",
-  "sourceCommit": "84ab8cac922d388cc020fab5f56bb58cc449e802",
-  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/46247790927",
+  "version": "0.1.20",
+  "observedAt": "2026-11-29T10:39:57.710Z",
+  "sourceCommit": "3682086fb6f9d934735369d06fdca32b4954045c",
+  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/46252786775",
   "checks": {
     "windowsReleaseBuildExit": 0,
     "rustCheckExit": 0,
     "frontendBuildExit": 0,
-    "rustTests": 50,
+    "rustTests": 20,
     "latestNativeFlowExecuted": true,
-    "offlineComposeConfigurationPassed": true,
     "installerPathFixturesPassed": true,
     "nativeFrontend": {
-      "version": "0.1.19",
-      "observedAt": "2026-11-29T09:48:08.489Z",
+      "version": "0.1.20",
+      "observedAt": "2026-11-29T10:44:07.773Z",
       "devServerReachable": false,
       "cases": [
         {
           "kind": "portable",
-          "artifactSha256": "1EA4933DEE4C6564BE8FAB5CB76080F2565DB234B14DC484CA63343D6E525E6E",
+          "artifactSha256": "8627CB8474AF3BF41CFF2193F4592CCD76C0587133D2A8110477B6B90D172386",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -35,12 +34,12 @@
               "type": "Document"
             },
             {
-              "url": "http://tauri.localhost/assets/index-DbiRl3pF.css",
+              "url": "http://tauri.localhost/assets/index-Frn9AFHb.css",
               "status": 200,
               "type": "Stylesheet"
             },
             {
-              "url": "http://tauri.localhost/assets/index-TpxYYl06.js",
+              "url": "http://tauri.localhost/assets/index-dn1iIypg.js",
               "status": 200,
               "type": "Script"
             },
@@ -50,7 +49,7 @@
               "type": "Other"
             },
             {
-              "url": "http://tauri.localhost/assets/Overview-C4gO7waX.js",
+              "url": "http://tauri.localhost/assets/Overview-BJ4Drniq.js",
               "status": 200,
               "type": "Script"
             },
@@ -60,12 +59,13 @@
               "type": "Stylesheet"
             },
             {
-              "url": "http://tauri.localhost/assets/EngineSetup-Hsw67jHT.js",
+              "url": "http://tauri.localhost/assets/EngineSetup-HwwvHZqG.js",
               "status": 200,
               "type": "Script"
             }
           ],
           "installerMode": true,
+          "removedImportCommandRejected": true,
           "commands": [
             "builds_snapshot",
             "dashboard_snapshot",
@@ -73,13 +73,14 @@
             "plugin:event|listen",
             "desktop_tray_language",
             "plugin:event|unlisten",
-            "installer_setup_mode"
+            "installer_setup_mode",
+            "migration_execute"
           ],
           "engineMutationObserved": false
         },
         {
           "kind": "installer-payload",
-          "artifactSha256": "1EA4933DEE4C6564BE8FAB5CB76080F2565DB234B14DC484CA63343D6E525E6E",
+          "artifactSha256": "8627CB8474AF3BF41CFF2193F4592CCD76C0587133D2A8110477B6B90D172386",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -96,12 +97,12 @@
               "type": "Document"
             },
             {
-              "url": "http://tauri.localhost/assets/index-DbiRl3pF.css",
+              "url": "http://tauri.localhost/assets/index-Frn9AFHb.css",
               "status": 200,
               "type": "Stylesheet"
             },
             {
-              "url": "http://tauri.localhost/assets/index-TpxYYl06.js",
+              "url": "http://tauri.localhost/assets/index-dn1iIypg.js",
               "status": 200,
               "type": "Script"
             },
@@ -111,7 +112,7 @@
               "type": "Other"
             },
             {
-              "url": "http://tauri.localhost/assets/Overview-C4gO7waX.js",
+              "url": "http://tauri.localhost/assets/Overview-BJ4Drniq.js",
               "status": 200,
               "type": "Script"
             },
@@ -121,12 +122,13 @@
               "type": "Stylesheet"
             },
             {
-              "url": "http://tauri.localhost/assets/EngineSetup-Hsw67jHT.js",
+              "url": "http://tauri.localhost/assets/EngineSetup-HwwvHZqG.js",
               "status": 200,
               "type": "Script"
             }
           ],
           "installerMode": true,
+          "removedImportCommandRejected": true,
           "commands": [
             "builds_snapshot",
             "dashboard_snapshot",
@@ -134,7 +136,8 @@
             "plugin:event|listen",
             "desktop_tray_language",
             "plugin:event|unlisten",
-            "installer_setup_mode"
+            "installer_setup_mode",
+            "migration_execute"
           ],
           "engineMutationObserved": false
         }
@@ -144,9 +147,9 @@
       "published": false
     },
     "offlineCli": {
-      "version": "0.1.19",
-      "observedAt": "2026-11-29T09:45:23.810Z",
-      "artifactSha256": "93A48F4C2FB1CE6AB980ECDD309714B85084CC5CF2CED9E2EE8FA866F67459BA",
+      "version": "0.1.20",
+      "observedAt": "2026-11-29T10:43:25.524Z",
+      "artifactSha256": "1EDB1FEBEB9C898C2AF13199DA101F98152B7A49A2E405A72C6D5B80C7A1B641",
       "checks": [
         {
           "args": [
@@ -222,31 +225,18 @@
       "realWslCommandsRun": false,
       "realVhdxChanged": false,
       "engineChanged": false
-    },
-    "runtimeHistoryScenarios": 5,
-    "bundledCliInfoServerErrorFixture": true,
-    "powerShellEncodingVerification": {
-      "utf8SourceParseExit": 0,
-      "files": 4,
-      "initialLegacyEncodingParseFailed": true
-    },
-    "ciCorrection": {
-      "runId": 46247790863,
-      "cause": "Get-FileHash unavailable in the Windows verification host; all ownership assertions ran before report generation failed",
-      "fixedBy": "Reuse production .NET stream hashing; no product or validation conditions changed"
-    },
-    "verificationCommit": "2790c3b71c34adae241eac26904747daa796b770"
+    }
   },
   "artifacts": [
     {
       "name": "dockslate.exe",
-      "bytes": 5572608,
-      "sha256": "1EA4933DEE4C6564BE8FAB5CB76080F2565DB234B14DC484CA63343D6E525E6E"
+      "bytes": 5278720,
+      "sha256": "8627CB8474AF3BF41CFF2193F4592CCD76C0587133D2A8110477B6B90D172386"
     },
     {
       "name": "docker.exe",
-      "bytes": 326656,
-      "sha256": "93A48F4C2FB1CE6AB980ECDD309714B85084CC5CF2CED9E2EE8FA866F67459BA"
+      "bytes": 325632,
+      "sha256": "1EDB1FEBEB9C898C2AF13199DA101F98152B7A49A2E405A72C6D5B80C7A1B641"
     }
   ],
   "engineChanged": false,
@@ -264,10 +254,9 @@
     }
   ],
   "remaining": [
-    "Affected external Windows PC and full Docker Desktop transfer unverified",
-    "Fresh systemd bus failure not reproduced; current readiness gate retained",
-    "Full installation, upgrade, uninstall, reboot, actual compaction and rollback unverified",
+    "Affected other PC Docker Desktop recovery and original data state unverified",
+    "Full installation, upgrade, uninstall, reboot, actual disk compaction and rollback unverified",
     "Unsigned; antivirus analysis incomplete"
   ],
-  "previousReleaseRecord": "release-0.1.18.json"
+  "previousReleaseRecord": "release-0.1.19.json"
 }
