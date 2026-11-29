@@ -126,7 +126,9 @@ try {
             $checks.Add('duplicate registration and reparse ancestor rejected: ' + $user)
         } finally { $registry.DeleteSubKeyTree($fixture.entry.id, $false) }
     }
-    $result = [ordered]@{passed=$true; productionSourceSha256=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash; functionsExtracted=$functions; checks=$checks.ToArray(); localDrives=$drives.Name; testRegistryPrefix=$registryPrefix; realLxssRegistryRead=$false; realWslCommandsRun=$false; realVhdxChanged=$false; engineChanged=$false}
+    $sourceStream = [IO.File]::OpenRead($source)
+    try { $sourceHash = (Get-StreamHash $sourceStream).ToUpperInvariant() } finally { $sourceStream.Dispose() }
+    $result = [ordered]@{passed=$true; productionSourceSha256=$sourceHash; functionsExtracted=$functions; checks=$checks.ToArray(); localDrives=$drives.Name; testRegistryPrefix=$registryPrefix; realLxssRegistryRead=$false; realWslCommandsRun=$false; realVhdxChanged=$false; engineChanged=$false}
     $json = $result | ConvertTo-Json -Depth 5
     [IO.File]::WriteAllText((Join-Path $analysisRoot 'wsl-disk-ownership-result.json'), $json, [Text.UTF8Encoding]::new($false))
     $json
