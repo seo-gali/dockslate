@@ -1,4 +1,7 @@
 export const korean: Readonly<Record<string, string>> = {
+  "Built-in networks cannot be deleted": "기본 네트워크는 삭제할 수 없습니다.",
+  "Network is referenced by containers; remove its container references first": "컨테이너가 참조하는 네트워크입니다. 중지된 컨테이너의 참조도 해제해야 합니다.",
+  "Only verified local, non-ingress, non-config networks can be deleted": "삭제 조건을 확인한 로컬 네트워크만 삭제할 수 있습니다. Swarm·설정 전용 네트워크는 제외합니다.",
   "Container no longer exists": "컨테이너가 이미 삭제되었습니다. 목록을 새로고친 뒤 남은 항목을 선택하세요.",
   "Container is already active": "이미 실행 중이거나 일시정지된 컨테이너입니다.",
   "Container is already stopped": "이미 중지된 컨테이너입니다.",

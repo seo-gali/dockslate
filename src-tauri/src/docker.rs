@@ -36,6 +36,7 @@ struct Preview {
     ids: Vec<String>,
     image_ids: Vec<String>,
     images: Vec<Value>,
+    resources: Vec<Value>,
     cache_ids: Vec<String>,
     expires: u64,
     identity: String,
@@ -1893,22 +1894,59 @@ fn random_token() -> Result<String, String> {
     }
     Ok(buffer.iter().map(|byte| format!("{byte:02x}")).collect())
 }
+fn resource_snapshot(client: &Client, kind: &str, id: &str, containers: &[Value]) -> Result<Value, String> {
+    match kind {
+        "volume_delete" => crate::volumes::deletion_snapshot(client, id, containers),
+        "network_delete" => crate::resources::deletion_snapshot(client, id, containers),
+        _ => Err("지원하지 않는 리소스 삭제입니다.".into()),
+    }
+}
+
+#[cfg(test)]
+mod resource_deletion_security_tests {
+    use super::*;
+    #[test]
+    fn invalid_resource_selection_stops_before_engine_access() {
+        for kind in ["volume_delete", "network_delete"] {
+            let id = if kind == "volume_delete" { "db-data".to_owned() } else { "a".repeat(64) };
+            for ids in [vec![], vec![id.clone(),id.clone()], vec![id.clone();101], vec!["bad/name".into()]] {
+                let error = destructive_preview(json!({"kind":kind,"ids":ids})).unwrap_err();
+                assert!(error.contains("empty") || error.contains("duplicate") || error.contains("maximum"), "{error}");
+            }
+            let error = destructive_preview(json!({"kind":kind,"ids":[id],"imageIds":[format!("sha256:{}","b".repeat(64))]})).unwrap_err();
+            assert!(error.contains("Unsupported"));
+        }
+    }
+    #[test]
+    fn expired_resource_approval_is_consumed_without_engine_access() {
+        for kind in ["volume_delete", "network_delete"] {
+            let token = random_token().unwrap();
+            PREVIEWS.get_or_init(||Mutex::new(HashMap::new())).lock().unwrap().insert(token.clone(),Preview {
+                kind:kind.into(),ids:vec![],resources:vec![],image_ids:vec![],images:vec![],cache_ids:vec![],expires:now_ms()-1,identity:String::new(),owner:String::new(),context:String::new(),
+            });
+            assert!(destructive_execute(token.clone(), false, |_| panic!("unapproved progress")).unwrap_err().contains("approval"));
+            assert!(destructive_execute(token.clone(), true, |_| panic!("expired progress")).unwrap_err().contains("expired"));
+            assert!(destructive_execute(token, true, |_| panic!("consumed progress")).unwrap_err().contains("consumed"));
+        }
+    }
+}
+
 pub fn destructive_preview(request: Value) -> Result<Value, String> {
     let _lock = MUTATION.lock().map_err(|_| "Operation lock unavailable")?;
     let kind = request["kind"].as_str().ok_or("Operation kind required")?;
     let ids = request_ids(
         &request,
         "ids",
-        if kind == "container_delete" {
-            container_id
-        } else {
-            image_id
+        match kind {
+            "container_delete" | "network_delete" => container_id,
+            "volume_delete" => |value| crate::volumes::name(value).is_ok(),
+            _ => image_id,
         },
     )?;
     let mut image_ids = request_ids(&request, "imageIds", image_id)?;
     let cache_ids = request_ids(&request, "buildCacheIds", cache_id)?;
     match kind {
-        "container_delete" if !ids.is_empty() && image_ids.is_empty() && cache_ids.is_empty() => {}
+        "container_delete" | "volume_delete" | "network_delete" if !ids.is_empty() && image_ids.is_empty() && cache_ids.is_empty() => {}
         "image_delete" if !ids.is_empty() && image_ids.is_empty() && cache_ids.is_empty() => {
             image_ids = ids.clone();
         }
@@ -1917,15 +1955,16 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
     }
     let client = connected()?;
     let images = image_ids.iter().map(|id| crate::image_removal::inspect_image(&client, id)).collect::<Result<Vec<_>, _>>()?;
-    let preview = Preview {
+    let mut preview = Preview {
         kind: kind.into(),
-        ids: if kind == "container_delete" {
+        ids: if matches!(kind, "container_delete" | "volume_delete" | "network_delete") {
             ids
         } else {
             Vec::new()
         },
         image_ids,
         images,
+        resources: Vec::new(),
         cache_ids,
         expires: now_ms() + 120000,
         identity: client.identity.clone(),
@@ -1939,7 +1978,26 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
             return Ok(json!({"token":null,"kind":kind,"targets":preview.ids,"blocked":blocked,"impact":[],"recoverable":false,"expiresAt":preview.expires,"estimatedBytes":null}));
         }
     }
-    let estimated = validate_selection(&client, &preview)?;
+    let resource = matches!(kind, "volume_delete" | "network_delete");
+    if resource {
+        let containers = client.containers()?;
+        let mut blocked = Vec::new();
+        for chunk in preview.ids.chunks(4) {
+            let inspected = std::thread::scope(|scope| {
+                let workers: Vec<_> = chunk.iter().map(|id| { let containers = &containers; let client = &client; scope.spawn(move || resource_snapshot(client, kind, id, containers)) }).collect();
+                workers.into_iter().map(|worker| worker.join().unwrap_or_else(|_| Err("리소스 검사 작업이 실패했습니다.".into()))).collect::<Vec<_>>()
+            });
+            for (id, result) in chunk.iter().zip(inspected) {
+                match result {
+                    Ok(value) => preview.resources.push(value),
+                    Err(error) => blocked.push(json!({"id":id,"error":error})),
+                }
+            }
+        }
+        if !blocked.is_empty() { return Ok(json!({"token":null,"kind":kind,"targets":preview.ids,"blocked":blocked,"impact":[],"recoverable":false,"expiresAt":now_ms()+120000,"estimatedBytes":null})); }
+        preview.expires = now_ms() + 120000;
+    }
+    let estimated = if resource { None } else { validate_selection(&client, &preview)? };
     let targets = preview
         .ids
         .iter()
@@ -1952,6 +2010,9 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
         "Existing volumes are retained. Force deletion and system-wide prune are excluded."
             .to_owned(),
     ];
+    if resource {
+        impact = vec![if kind == "volume_delete" { "선택한 미참조 볼륨과 저장된 파일을 영구 삭제합니다. 컨테이너와 이미지는 유지합니다." } else { "선택한 미사용 네트워크의 설정만 삭제합니다. 다시 만들면 ID와 IP 대역이 달라질 수 있습니다." }.to_owned()];
+    }
     if kind == "container_delete" {
         impact.push("The stopped container writable layer and configuration will be removed; its image and named/anonymous volumes are retained.".into());
     }
@@ -2001,9 +2062,29 @@ pub fn destructive_execute(token: String, approved: bool, progress: impl Fn(Valu
     }
     let total = preview.ids.len() + preview.image_ids.len() + preview.cache_ids.len();
     progress(json!({"phase":"validating","completed":0,"total":total}));
-    validate_selection(&client, &preview)?;
+    let resource = matches!(preview.kind.as_str(), "volume_delete" | "network_delete");
+    if resource {
+        if preview.ids.len() != preview.resources.len() { return Err("리소스 승인 정보가 불완전합니다.".into()); }
+    } else { validate_selection(&client, &preview)?; }
     let mut deleted = Vec::new();
     let mut failed = Vec::new();
+    if resource {
+        for (id, expected) in preview.ids.iter().zip(&preview.resources) {
+            progress(json!({"phase":"deleting","completed":deleted.len()+failed.len(),"total":total,"target":id}));
+            let path = if preview.kind == "volume_delete" { format!("/volumes/{id}?force=false") } else { format!("/networks/{id}") };
+            let result = (|| {
+                if text(&client.json("GET", "/info")?, "ID") != client.identity { return Err("Engine identity changed; create a new approval preview".into()); }
+                if resource_snapshot(&client, &preview.kind, id, &client.containers()?)? != *expected { return Err("선택한 리소스의 설정이 변경되었습니다. 다시 검사하세요.".into()); }
+                client.json("DELETE", &path)
+            })();
+            match result {
+                Ok(_) => deleted.push(id.clone()),
+                Err(error) => failed.push(json!({"id":id,"error":error})),
+            }
+            progress(json!({"phase":"deleting","completed":deleted.len()+failed.len(),"total":total}));
+        }
+        return Ok(json!({"message":"Selected resources processed","deleted":deleted,"failed":failed}));
+    }
     for id in &preview.ids {
         progress(json!({"phase":"deleting","completed":deleted.len()+failed.len(),"total":total,"target":id}));
         let selected = Preview {

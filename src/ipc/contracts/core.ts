@@ -62,7 +62,7 @@ export interface DiskUsage {
   warnings: string[];
 }
 export type DestructiveRequest = {
-  kind: 'container_delete' | 'image_delete' | 'cleanup';
+    kind: 'container_delete' | 'image_delete' | 'volume_delete' | 'network_delete' | 'cleanup';
   ids?: string[];
   imageIds?: string[];
   buildCacheIds?: string[];

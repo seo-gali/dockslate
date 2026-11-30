@@ -24,6 +24,7 @@ struct Target {
     root: PathBuf,
     marker: Value,
     registered: bool,
+    root_present: bool,
     marker_pin: Option<File>,
     mutation: Option<File>,
     root_pin: Option<File>,
@@ -99,6 +100,53 @@ fn registered(root: &Path, marker: &Value, entries: &[Value]) -> Result<bool, St
     Ok(found)
 }
 
+fn metadata_name(value: &std::ffi::OsStr) -> bool {
+    let Some(value) = value.to_str() else {
+        return false;
+    };
+    let value = value.to_ascii_lowercase();
+    if METADATA.contains(&value.as_str()) {
+        return true;
+    }
+    ["ownership.json.", "operation.json.", "keeper.json."]
+        .iter()
+        .any(|prefix| {
+            value
+                .strip_prefix(prefix)
+                .and_then(|suffix| suffix.strip_suffix(".tmp"))
+                .is_some_and(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        })
+}
+
+fn validate_layout(root: &Path) -> Result<(), String> {
+    validate_tree(root)?;
+    for entry in fs::read_dir(root).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let kind = entry.file_type().map_err(|error| error.to_string())?;
+        if entry.file_name().eq_ignore_ascii_case("wsl") && kind.is_dir() {
+            for file in fs::read_dir(entry.path()).map_err(|error| error.to_string())? {
+                let file = file.map_err(|error| error.to_string())?;
+                if !file.file_name().eq_ignore_ascii_case("ext4.vhdx")
+                    || !file
+                        .file_type()
+                        .map_err(|error| error.to_string())?
+                        .is_file()
+                {
+                    return Err(
+                        "Unexpected files in the runtime disk directory; reset is blocked.".into(),
+                    );
+                }
+            }
+        } else if !metadata_name(&entry.file_name()) || !kind.is_file() {
+            return Err(format!(
+                "Unexpected runtime data entry: {}",
+                entry.path().display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn target(root: PathBuf, entries: &[Value]) -> Result<Target, String> {
     plain_path(&root)?;
     let root_pin = pin(&root, true)?;
@@ -135,52 +183,111 @@ fn target(root: PathBuf, entries: &[Value]) -> Result<Target, String> {
     {
         return Err("Incomplete registration ownership; data was preserved.".into());
     }
-    validate_tree(&root)?;
-    for entry in fs::read_dir(&root).map_err(|error| error.to_string())? {
-        let entry = entry.map_err(|error| error.to_string())?;
-        let name = entry.file_name();
-        if name == "wsl" {
-            if !entry
-                .file_type()
-                .map_err(|error| error.to_string())?
-                .is_dir()
-            {
-                return Err("The owned WSL path is not a directory.".into());
-            }
-            for file in fs::read_dir(entry.path()).map_err(|error| error.to_string())? {
-                let file = file.map_err(|error| error.to_string())?;
-                if file.file_name() != "ext4.vhdx"
-                    || !file
-                        .file_type()
-                        .map_err(|error| error.to_string())?
-                        .is_file()
-                {
-                    return Err(
-                        "Unexpected files in the owned WSL disk directory; removal is blocked."
-                            .into(),
-                    );
-                }
-            }
-        } else if !METADATA.iter().any(|expected| name == *expected)
-            || !entry
-                .file_type()
-                .map_err(|error| error.to_string())?
-                .is_file()
-        {
-            return Err(format!(
-                "Unexpected runtime data entry: {}",
-                entry.path().display()
-            ));
-        }
-    }
+    validate_layout(&root)?;
     let registered = registered(&root, &marker, entries)?;
     Ok(Target {
         root,
         marker,
         registered,
+        root_present: true,
         marker_pin: Some(marker_pin),
         mutation: Some(mutation),
         root_pin: Some(root_pin),
+    })
+}
+
+fn recovery_plan(root: PathBuf, entries: &[Value]) -> Result<Plan, String> {
+    let matches: Vec<_> = entries
+        .iter()
+        .filter(|entry| {
+            entry["name"]
+                .as_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case("DockSlate"))
+        })
+        .collect();
+    if matches.len() > 1 {
+        return Err("여러 DockSlate 등록이 있어 초기화 대상을 확정할 수 없습니다.".into());
+    }
+    let install = root.join("wsl");
+    let marker = serde_json::json!({"installPath":install,"registrationId":matches.first().map(|entry| &entry["id"])});
+    if let Some(entry) = matches.first() {
+        if entry["name"] != "DockSlate"
+            || entry["version"] != 2
+            || entry["vhdFileName"] != "ext4.vhdx"
+            || !valid_guid(&entry["id"])
+            || normalize(
+                entry["basePath"]
+                    .as_str()
+                    .ok_or("WSL 등록 경로가 없습니다.")?,
+            )? != normalize(path_text(&install)?)?
+        {
+            return Err("소유권 기록 없이 기본 DockSlate 전용 폴더 밖의 WSL을 초기화할 수 없습니다. 기존 데이터는 유지했습니다.".into());
+        }
+    }
+    let registered = registered(&root, &marker, entries)?;
+    let root_present = root.try_exists().map_err(|error| error.to_string())?;
+    let parent = root
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| ancestor.is_dir())
+        .ok_or("전용 데이터의 상위 폴더를 확인할 수 없습니다.")?;
+    plain_path(parent)?;
+    let parents = vec![pin(parent, true)?];
+    if !root_present && !registered {
+        return Ok(Plan {
+            targets: vec![],
+            extras: vec![],
+            _extra_parents: parents,
+        });
+    }
+    let (root_pin, marker_pin, mutation) = if root_present {
+        plain_path(&root)?;
+        validate_layout(&root)?;
+        let root_pin = pin(&root, true)?;
+        let ownership = root.join("ownership.json");
+        let mut marker_pin = if ownership.exists() {
+            Some(pin(&ownership, false)?)
+        } else {
+            None
+        };
+        if let Some(file) = &mut marker_pin {
+            if file.metadata().map_err(|error| error.to_string())?.len() > 131072 {
+                return Err("설치 기록의 크기가 비정상적이어서 초기화하지 않았습니다.".into());
+            }
+            if let Ok(value) = pinned_json(file) {
+                if value["owner"]
+                    .as_str()
+                    .is_some_and(|owner| owner != "DockSlate")
+                    || value["distribution"]
+                        .as_str()
+                        .is_some_and(|name| name != "DockSlate")
+                {
+                    return Err("다른 소유자가 표시된 런타임은 초기화할 수 없습니다.".into());
+                }
+            }
+        }
+        let lock = root.join("mutation.lock");
+        let mutation = if lock.exists() {
+            Some(OpenOptions::new().read(true).write(true).share_mode(0).custom_flags(0x00200000).open(lock).map_err(|_| "전용 엔진 데이터가 사용 중입니다. DockSlate의 다른 창과 Docker CLI를 닫은 뒤 다시 시도하세요.")?)
+        } else {
+            None
+        };
+        (Some(root_pin), marker_pin, mutation)
+    } else {
+        (None, None, None)
+    };
+    Ok(Plan {
+        targets: vec![Target {
+            root,
+            marker,
+            registered,
+            root_present,
+            root_pin,
+            marker_pin,
+            mutation,
+        }],
+        extras: vec![],
+        _extra_parents: parents,
     })
 }
 
@@ -261,7 +368,32 @@ fn remove_data(
         if registered(&target.root, &target.marker, &current)? != target.registered {
             return Err("WSL ownership changed after confirmation. Removal stopped.".into());
         }
-        validate_tree(&target.root)?;
+        if target
+            .root
+            .try_exists()
+            .map_err(|error| error.to_string())?
+            != target.root_present
+        {
+            return Err("초기화 대상 폴더의 상태가 변경되었습니다. 다시 시도하세요.".into());
+        }
+        if target.root_present {
+            plain_path(&target.root)?;
+            validate_layout(&target.root)?;
+            if target.mutation.is_none() {
+                target.mutation = Some(
+                    OpenOptions::new()
+                        .read(true)
+                        .write(true)
+                        .create_new(true)
+                        .share_mode(0)
+                        .custom_flags(0x00200000)
+                        .open(target.root.join("mutation.lock"))
+                        .map_err(|_| {
+                            "전용 데이터가 사용 중이거나 변경되었습니다. 다시 시도하세요."
+                        })?,
+                );
+            }
+        }
         if target.registered {
             unregister()?;
             let remaining = registrations()?;
@@ -276,6 +408,9 @@ fn remove_data(
                         .into(),
                 );
             }
+        }
+        if !target.root_present {
+            continue;
         }
         let install = target.root.join("wsl");
         let disk = install.join("ext4.vhdx");
@@ -301,10 +436,12 @@ fn remove_data(
             fs::remove_dir(&install).map_err(|error| error.to_string())?;
         }
         target.marker_pin.take();
-        for name in METADATA.iter().filter(|name| **name != "mutation.lock") {
-            let file = target.root.join(name);
-            if file.exists() {
-                fs::remove_file(file).map_err(|error| error.to_string())?;
+        for entry in fs::read_dir(&target.root).map_err(|error| error.to_string())? {
+            let entry = entry.map_err(|error| error.to_string())?;
+            if metadata_name(&entry.file_name())
+                && !entry.file_name().eq_ignore_ascii_case("mutation.lock")
+            {
+                fs::remove_file(entry.path()).map_err(|error| error.to_string())?;
             }
         }
         target.mutation.take();
@@ -348,6 +485,72 @@ fn message(text: &str, title: &str, flags: u32) -> i32 {
             flags | 0x10000,
         )
     }
+}
+
+fn unregister_runtime() -> Result<(), String> {
+    let output = crate::process::execute(
+        &super::system_directory()?.join("wsl.exe"),
+        &["--unregister".into(), "DockSlate".into()],
+        None,
+        Duration::from_secs(120),
+        262_144,
+    )?;
+    if !output.status.success() {
+        return Err("DockSlate WSL 등록 해제에 실패했습니다. 남아 있는 디스크를 강제로 삭제하지 않았습니다. WSL 상태를 확인한 뒤 다시 시도하세요.".into());
+    }
+    Ok(())
+}
+
+pub(super) fn reset(korean: bool) -> Result<bool, String> {
+    let root = crate::desktop::app_data_directory(false)?.join("DockSlateData/runtime");
+    let entries = removal_registrations()?;
+    let named: Vec<_> = entries
+        .iter()
+        .filter(|entry| {
+            entry["name"]
+                .as_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case("DockSlate"))
+        })
+        .collect();
+    let mut removal = if let [entry] = named.as_slice() {
+        let install = PathBuf::from(
+            entry["basePath"]
+                .as_str()
+                .ok_or("WSL 등록 경로가 없습니다.")?,
+        );
+        let registered_root = install
+            .parent()
+            .ok_or("전용 런타임의 상위 경로를 확인할 수 없습니다.")?;
+        if normalize(path_text(registered_root)?)? != normalize(path_text(&root)?)? {
+            plan(vec![registered_root.to_owned()], vec![], &entries)?
+        } else {
+            recovery_plan(root, &entries)?
+        }
+    } else {
+        recovery_plan(root, &entries)?
+    };
+    if removal.targets.is_empty() {
+        return Ok(true);
+    }
+    let paths = removal
+        .targets
+        .iter()
+        .map(|target| target.root.display().to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let text = if korean {
+        format!("기존 DockSlate 전용 엔진을 초기화한 뒤 설치를 다시 준비합니다. 아래 경로의 컨테이너·이미지·볼륨·ext4.vhdx와 설치 기록을 영구 삭제합니다. 복구할 수 없습니다.\n\nWSL: DockSlate\n전용 데이터:\n{paths}\n\n설치 기록이 없거나 손상된 기본 전용 경로도 포함합니다. 앱 설정·Docker Desktop·다른 WSL 배포판·공유 커널은 유지합니다. 초기화 후 새 엔진의 설치·시작을 별도로 승인합니다.\n\n이 전용 엔진 데이터를 모두 삭제하고 다시 설치할까요?")
+    } else {
+        format!("Reset the existing DockSlate engine, then prepare installation again. Permanently delete containers, images, volumes, ext4.vhdx and installation records under the listed path. This cannot be undone.\n\nWSL: DockSlate\nDedicated data:\n{paths}\n\nThis includes the default dedicated path with missing or damaged installation records. Application settings, Docker Desktop, other WSL distributions and shared kernels are retained. New engine installation and startup require a separate approval.\n\nDelete this dedicated engine data and prepare reinstallation?")
+    };
+    if message(&text, "DockSlate", 0x31 | 0x100) != 1 {
+        return Ok(false);
+    }
+    remove_data(&mut removal, true, removal_registrations, unregister_runtime).map_err(|error| {
+        if korean { format!("초기화를 완료하지 못했습니다. 일부 전용 데이터는 이미 삭제됐을 수 있습니다. 새 설치는 시작하지 않았습니다.\n{error}") }
+        else { format!("Reset failed. Some dedicated data may already have been removed. New installation was not started.\n{error}") }
+    })?;
+    Ok(true)
 }
 
 pub(super) fn show_error(error: &str, korean: bool) {
@@ -428,19 +631,7 @@ pub(super) fn run(korean: bool) -> Result<bool, String> {
     if message(&text, "DockSlate", 0x31 | 0x100) != 1 {
         return Ok(false);
     }
-    remove_data(&mut plan, true, removal_registrations, || {
-        let output = crate::process::execute(
-            &super::system_directory()?.join("wsl.exe"),
-            &["--unregister".into(), "DockSlate".into()],
-            None,
-            Duration::from_secs(120),
-            262_144,
-        )?;
-        if !output.status.success() {
-            return Err("DockSlate WSL unregistration failed. Remaining files were preserved; check WSL before trying again.".into());
-        }
-        Ok(())
-    })?;
+    remove_data(&mut plan, true, removal_registrations, unregister_runtime)?;
     Ok(true)
 }
 
@@ -637,5 +828,199 @@ mod tests {
         let (_, entry) = fixture.owned();
         assert!(plan(vec![fixture.0.join("absent")], vec![], &[entry]).is_err());
         assert!(plan(vec![fixture.0.join("absent")], vec![], &[]).is_ok());
+    }
+
+    #[test]
+    fn recovery_handles_damaged_records_only_after_approval_and_retains_other_data() {
+        for contents in [None, Some(b"not json".as_slice()), Some(b"{}".as_slice())] {
+            let fixture = Fixture::new();
+            let (root, mut entry) = fixture.owned();
+            entry["basePath"] = json!(format!("\\\\?\\{}", root.join("wsl").display()));
+            entry["id"] = json!("{22222222-2222-4222-8222-222222222222}");
+            fs::remove_file(root.join("ownership.json")).unwrap();
+            if let Some(contents) = contents {
+                fs::write(root.join("ownership.json"), contents).unwrap();
+            }
+            fs::remove_file(root.join("mutation.lock")).unwrap();
+            fs::write(
+                root.join("operation.json.0123456789abcdef0123456789abcdef.tmp"),
+                b"partial",
+            )
+            .unwrap();
+            let other = json!({"id":"33333333-3333-4333-8333-333333333333","name":"docker-desktop","basePath":fixture.0.join("desktop"),"version":2,"vhdFileName":"ext4.vhdx"});
+            fs::create_dir(fixture.0.join("desktop")).unwrap();
+            fs::write(fixture.0.join("desktop/ext4.vhdx"), b"desktop data").unwrap();
+            fs::write(fixture.0.join("settings.json"), b"application settings").unwrap();
+            let entries = RefCell::new(vec![entry, other.clone()]);
+            let mut recovery = recovery_plan(root.clone(), &entries.borrow()).unwrap();
+            assert!(!root.join("mutation.lock").exists());
+            assert!(remove_data(
+                &mut recovery,
+                false,
+                || panic!("not approved"),
+                || panic!("not approved")
+            )
+            .is_err());
+            assert!(root.join("wsl/ext4.vhdx").is_file());
+            remove_data(
+                &mut recovery,
+                true,
+                || Ok(entries.borrow().clone()),
+                || {
+                    entries.borrow_mut().remove(0);
+                    fs::remove_file(root.join("wsl/ext4.vhdx")).unwrap();
+                    Ok(())
+                },
+            )
+            .unwrap();
+            assert!(!root.exists());
+            assert_eq!(*entries.borrow(), vec![other]);
+            assert_eq!(
+                fs::read(fixture.0.join("desktop/ext4.vhdx")).unwrap(),
+                b"desktop data"
+            );
+            assert_eq!(
+                fs::read(fixture.0.join("settings.json")).unwrap(),
+                b"application settings"
+            );
+        }
+    }
+
+    #[test]
+    fn recovery_handles_orphaned_disk_partial_install_and_missing_registered_directory() {
+        for scenario in 0..3 {
+            let fixture = Fixture::new();
+            let (root, entry) = fixture.owned();
+            fs::remove_file(root.join("ownership.json")).unwrap();
+            let entries = RefCell::new(if scenario == 2 { vec![entry] } else { vec![] });
+            if scenario > 0 {
+                fs::remove_file(root.join("wsl/ext4.vhdx")).unwrap();
+            }
+            if scenario == 2 {
+                fs::remove_file(root.join("mutation.lock")).unwrap();
+                fs::remove_dir(root.join("wsl")).unwrap();
+                fs::remove_dir(&root).unwrap();
+            }
+            let mut recovery = recovery_plan(root.clone(), &entries.borrow()).unwrap();
+            let calls = Cell::new(0);
+            remove_data(
+                &mut recovery,
+                true,
+                || Ok(entries.borrow().clone()),
+                || {
+                    calls.set(calls.get() + 1);
+                    entries.borrow_mut().clear();
+                    Ok(())
+                },
+            )
+            .unwrap();
+            assert_eq!(calls.get(), usize::from(scenario == 2));
+            assert!(!root.exists());
+        }
+    }
+
+    #[test]
+    fn recovery_blocks_foreign_paths_owners_shared_registrations_and_unexpected_files() {
+        for scenario in 0..9 {
+            let fixture = Fixture::new();
+            let (root, mut entry) = fixture.owned();
+            fs::remove_file(root.join("ownership.json")).unwrap();
+            let mut extra = None;
+            match scenario {
+                0 => entry["basePath"] = json!(fixture.0.join("foreign/wsl")),
+                1 => entry["name"] = json!("dockslate"),
+                2 => entry["version"] = json!(1),
+                3 => entry["vhdFileName"] = json!("other.vhdx"),
+                4 => {
+                    fs::write(root.join("ownership.json"), br#"{"owner":"OtherApp"}"#).unwrap();
+                }
+                5 => {
+                    let mut shared = entry.clone();
+                    shared["name"] = json!("Ubuntu");
+                    shared["id"] = json!("33333333-3333-4333-8333-333333333333");
+                    extra = Some(shared);
+                }
+                6 => {
+                    fs::write(root.join("do-not-delete.txt"), b"unknown").unwrap();
+                }
+                7 => {
+                    fs::write(root.join("wsl/other.vhdx"), b"unknown disk").unwrap();
+                }
+                _ => {
+                    fs::write(root.join("operation.json.invalid.tmp"), b"unknown").unwrap();
+                }
+            }
+            let mut entries = vec![entry];
+            if let Some(extra) = extra {
+                entries.push(extra);
+            }
+            assert!(
+                recovery_plan(root.clone(), &entries).is_err(),
+                "scenario {scenario}"
+            );
+            assert!(root.join("wsl/ext4.vhdx").is_file());
+        }
+    }
+
+    #[test]
+    fn recovery_revalidates_registration_and_never_deletes_disk_after_unregister_failure() {
+        for scenario in 0..3 {
+            let fixture = Fixture::new();
+            let (root, entry) = fixture.owned();
+            fs::remove_file(root.join("ownership.json")).unwrap();
+            let mut recovery = recovery_plan(root.clone(), &[entry.clone()]).unwrap();
+            let mut current = entry;
+            if scenario == 0 {
+                current["id"] = json!("33333333-3333-4333-8333-333333333333");
+            }
+            let calls = Cell::new(0);
+            assert!(remove_data(
+                &mut recovery,
+                true,
+                || Ok(vec![current.clone()]),
+                || {
+                    calls.set(calls.get() + 1);
+                    if scenario == 1 {
+                        Err("WSL timeout".into())
+                    } else {
+                        Ok(())
+                    }
+                }
+            )
+            .is_err());
+            assert_eq!(calls.get(), usize::from(scenario > 0));
+            assert!(root.join("wsl/ext4.vhdx").is_file());
+        }
+    }
+
+    #[test]
+    fn recovery_preserves_busy_disks_and_locks() {
+        let fixture = Fixture::new();
+        let (root, _) = fixture.owned();
+        fs::remove_file(root.join("ownership.json")).unwrap();
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(0)
+            .open(root.join("mutation.lock"))
+            .unwrap();
+        assert!(recovery_plan(root.clone(), &[]).is_err());
+        drop(lock);
+        let mut recovery = recovery_plan(root.clone(), &[]).unwrap();
+        let disk = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(0)
+            .open(root.join("wsl/ext4.vhdx"))
+            .unwrap();
+        assert!(remove_data(
+            &mut recovery,
+            true,
+            || Ok(vec![]),
+            || panic!("orphaned disk")
+        )
+        .is_err());
+        assert!(root.join("wsl/ext4.vhdx").is_file());
+        drop(disk);
     }
 }

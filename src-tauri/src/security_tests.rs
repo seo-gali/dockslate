@@ -89,6 +89,7 @@ fn unapproved_operations_stop_before_system_changes() {
     approval_denied(runtime::install("invalid".into(), false, false));
     approval_denied(runtime::start(false));
     approval_denied(runtime::stop(false));
+    approval_denied(runtime::reinstall(false, true));
     approval_denied(desktop::restart_elevated(false));
     approval_denied(wsl::compact("invalid".into(), false));
     approval_denied(docker::destructive_execute("invalid".into(), false, |_| {}));

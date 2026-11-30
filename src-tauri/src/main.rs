@@ -565,6 +565,17 @@ async fn runtime_start(approved: bool) -> Result<Value, String> {
     mutate(move || runtime::start(approved)).await
 }
 #[tauri::command]
+async fn runtime_reinstall(approved: bool, korean: bool) -> Result<Value, String> {
+    mutate(move || {
+        if approved {
+            engine_events::close_all()?;
+            container_tools::close_all();
+            live_logs::close_all();
+        }
+        runtime::reinstall(approved, korean)
+    }).await
+}
+#[tauri::command]
 async fn runtime_stop(approved: bool) -> Result<Value, String> {
     mutate(move || {
         if approved {
@@ -787,6 +798,7 @@ fn main() {
             wsl_shutdown,
             wsl_compact,
             runtime_status,
+            runtime_reinstall,
             runtime_install_preview,
             runtime_install,
             runtime_start,

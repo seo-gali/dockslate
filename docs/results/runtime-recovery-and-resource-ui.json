@@ -1,0 +1,229 @@
+{
+  "recordedAt": "2026-11-30T11:05:40.814Z",
+  "baseCommit": "015fe8e27d220cdde54f7a518d2b5bb6913a79d8",
+  "publication": {
+    "currentPublicVersion": "0.1.21",
+    "changesPublished": false,
+    "packageVersionChanged": false,
+    "newExeOrZipBuilt": false,
+    "gitPushPerformed": false
+  },
+  "changes": [
+    "Native confirmation for reset and reinstallation of a damaged dedicated runtime; default Windows Known Folder recovery and strict ownership for custom paths",
+    "Volume and network selection deletion up to 100 targets with blocked target exclusion, one approval and fresh per-target checks",
+    "Compose group actions on the right, stable scrollbar space, no full-row table measurements on routine renders, lazy first network tab mount"
+  ],
+  "verification": {
+    "source": {
+      "command": "node scripts/check.mjs",
+      "exitCode": 0,
+      "nodeTests": 41,
+      "typescript": "passed",
+      "ipc": "88 typed contracts, 91 native commands, 0 unknown",
+      "comments": "8 existing directives/comments, no additions",
+      "workflowPins": "passed",
+      "secrets": "pattern scan passed; no credential values read",
+      "documentationLinks": "passed"
+    },
+    "rust": {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml --locked --offline",
+      "exitCode": 0,
+      "applicationTests": 34,
+      "cliTests": 1,
+      "totalTests": 35,
+      "engineDataTouched": false,
+      "followup": {
+        "command": "cargo test --manifest-path src-tauri/Cargo.toml --locked --offline runtime::removal::tests::recovery_handles_damaged_records_only_after_approval_and_retains_other_data",
+        "exitCode": 0,
+        "tests": 1,
+        "scope": "Extended Windows path prefix and braced registration ID added to the already passing damaged-marker recovery test"
+      }
+    },
+    "frontendBuild": {
+      "command": "node node_modules/vite/bin/vite.js build --outDir .analysis/runtime-ui-production-build",
+      "exitCode": 0
+    },
+    "recoveryUi": {
+      "passed": true,
+      "checks": [
+        {
+          "scenario": "cancel",
+          "passed": true
+        },
+        {
+          "scenario": "fail",
+          "passed": true
+        },
+        {
+          "scenario": "success",
+          "passed": true
+        }
+      ],
+      "rendererExceptions": 0,
+      "scope": "Actual React components in Chrome with fake backend only; no WSL or user data touched"
+    },
+    "resourceAndLayoutUi": {
+      "passed": true,
+      "checks": [
+        "network tab mounts on first visit",
+        "볼륨 bulk preview, blocked exclusion and approved fake deletion",
+        "네트워크 bulk preview, blocked exclusion and approved fake deletion",
+        "before Compose actions right-aligned beside count",
+        "after Compose actions right-aligned beside count",
+        "columns stable across 30 status/metric refreshes",
+        "main scrollbar does not change content width",
+        "font changes still remeasure columns",
+        "hidden tables defer font measurement until shown"
+      ],
+      "benchmarks": [
+        {
+          "variant": "before",
+          "refreshes": 30,
+          "canvasMeasurements": 60,
+          "widthsStable": true
+        },
+        {
+          "variant": "after",
+          "refreshes": 30,
+          "canvasMeasurements": 0,
+          "widthsStable": true
+        }
+      ],
+      "rendererExceptions": 0,
+      "scope": "Actual React components and CSS in pinned Chrome; fake API only, no real engine or resource deletion; canvas counts measure table layout work, not total process CPU or RAM"
+    },
+    "whitespace": {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "resolvedCheckIssue": "A one-off core.autocrlf=false check treated existing Windows CRLF endings as whitespace. The normal repository command passed; no Git configuration or source line endings were changed to suppress it."
+    }
+  },
+  "unchecked": [
+    "Actual Windows WSL unregistration, engine data deletion and reinstallation on the affected separate PC",
+    "Actual Docker volume/network deletion and production DB changes",
+    "Full application CPU and RAM measurements",
+    "New installer/portable package, native embedded WebView verification and publication for these source changes"
+  ],
+  "policyConflictsResolved": [
+    "The old design text rejected recovery after an imported-runtime install failure; it now describes explicit native-confirmed reset and fresh installation",
+    "Data-preserving application reinstall remains distinct from engine reset and reinstall",
+    "Resource deletion can explicitly remove selected unreferenced volumes; image/container deletion still retains volumes"
+  ],
+  "files": {
+    "src-tauri/src/docker.rs": "494396f8ac8db6d4463cb70b1f36e71dd49443e7bd0060f585da575cf0ddc84e",
+    "src-tauri/src/main.rs": "c2608e3bd18337d9dc65628284b825dfd1a95d8020c11f40b011d020c58d4501",
+    "src-tauri/src/resources.rs": "b19f15395720fd3649ecf477e0efe6945e0ee026b72b1a6d8978cf441cb48396",
+    "src-tauri/src/runtime.rs": "f7f3238e7a00b26539e83dfdd6fdb593c58d856c8b64d47ca5556640c16ec5b5",
+    "src-tauri/src/runtime/removal.rs": "fec3a657657e2bf9782e0013928853aa7dd40e47e4d1ae68a0fdb63ee2128855",
+    "src-tauri/src/security_tests.rs": "3e0b677773c76a32b6c0a2fb8d1e130bc0902de27ebb39cd47e25ec450997ed7",
+    "src-tauri/src/volumes.rs": "1de1ad2943f5a533c0ada7221dfcba294bd7cb7a50f776d38ef6c3a5d980248b",
+    "src/EngineSetup.tsx": "c933a96661c1d9ef95e98961c3c93083790c87939ec44e6ae1a70407f8795fba",
+    "src/Networks.tsx": "4f7bd41e6311191573650d570f6707ffbd3bd58311e779c1f79d70a82e25631e",
+    "src/ResizableColumns.tsx": "d42d29749c1c5ff7316fff481c425d67123c80d6b644478707bbd82592cac427",
+    "src/actions.tsx": "025cda83ebc7a159541de3aafb225fc7d91c383e183c64a216736647d2d9f3ea",
+    "src/ipc/commands.ts": "f17965cbe2eed084d19247f4b92c4dd4856ed8252ad52e8c6956d2559da42ae2",
+    "src/ipc/contracts/core.ts": "758b386215134d820ebdfcbce7155ec4b63c52b26d4e1dcb2759c8a370b3c4e7",
+    "src/locales.en.ts": "42cd5cc22f8c5f1f5243293880e54cc75301f44f73ecea439e8a7b02f83b33d6",
+    "src/locales.ts": "f63e43b80ca611bc04d7c535e9aed2fba8bc3493c46e37f79189e6623db45d50",
+    "src/pages/Containers.tsx": "8e54479162cf58b40b28919cfb88b9b9304f194f87492cbd9fc478a835ed2517",
+    "src/pages/Resources.tsx": "f3e1caf3c9decbae995a82996dac601930513b422c6f76199f6e72e75cb66d63",
+    "src/pages/Volumes.tsx": "eb2ec2fddbcb43110f883e7dd292d2fb0ae7b52f64943c13acaabe6d4a762b49",
+    "src/runtime.tsx": "1a068f8c13c3a1e22cc408de7d3b8688899df184fe4af2fbfc07cf678656e8a1",
+    "src/styles.css": "693a288b8e77d76e7f8a4186b6eebdac4ed139077a9a27abbf98e3c629669581"
+  },
+  "evidence": {
+    "recoveryScript": ".analysis/verify-runtime-recovery-ui.mjs",
+    "layoutScript": ".analysis/verify-resource-layout.mjs",
+    "layoutScreenshot": ".analysis/resource-layout-after.png",
+    "sourceLog": ".analysis/runtime-ui-final-check.log",
+    "buildLog": ".analysis/runtime-ui-build.log",
+    "decisionsHtml": "C:/Users/Public/Documents/ESTsoft/CreatorTemp/DockSlate-recovery-and-screen-decisions.html"
+  },
+  "decisionsSha256": "0eb0e028e11532762f85f8f8d218272ecd73fb8585430f372cdafc7f6d02c2fc",
+  "changedFiles": [
+    "README.md",
+    "docs/CODING_STANDARDS.md",
+    "docs/DESIGN.md",
+    "docs/REQUEST_STATUS.md",
+    "docs/USER_GUIDE.md",
+    "docs/adr/README.md",
+    "scripts/tests/runtime-operation.test.mjs",
+    "src-tauri/src/docker.rs",
+    "src-tauri/src/main.rs",
+    "src-tauri/src/resources.rs",
+    "src-tauri/src/runtime.rs",
+    "src-tauri/src/runtime/removal.rs",
+    "src-tauri/src/security_tests.rs",
+    "src-tauri/src/volumes.rs",
+    "src/EngineSetup.tsx",
+    "src/Networks.tsx",
+    "src/ResizableColumns.tsx",
+    "src/actions.tsx",
+    "src/ipc/commands.ts",
+    "src/ipc/contracts/core.ts",
+    "src/locales.en.ts",
+    "src/locales.ts",
+    "src/pages/Containers.tsx",
+    "src/pages/Resources.tsx",
+    "src/pages/Volumes.tsx",
+    "src/runtime.tsx",
+    "src/styles.css",
+    "docs/adr/0008-runtime-reinstallation.md",
+    "docs/adr/0009-resource-selection-and-table-layout.md",
+    "docs/results/runtime-recovery-and-resource-ui.json"
+  ],
+  "deletedSourceFiles": [],
+  "decisionsLayout": {
+    "passed": true,
+    "file": "C:/Users/Public/Documents/ESTsoft/CreatorTemp/DockSlate-recovery-and-screen-decisions.html",
+    "width": 1280,
+    "height": 720,
+    "scrollWidth": 1280,
+    "scrollHeight": 720,
+    "cards": 8,
+    "red": 2,
+    "redFirst": true
+  },
+  "temporaryCleanup": {
+    "scope": "Only private browser profiles and fake UI bundles generated for the current recovery/layout checks",
+    "items": [
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\recovery-decisions-g0yrtM",
+        "bytes": 5262654,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\recovery-ui-Ct85PU",
+        "bytes": 5859173,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\recovery-ui-gnXuNV",
+        "bytes": 6428035,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\resource-layout-jt4nE1",
+        "bytes": 6847842,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\resource-layout-jXw8jS",
+        "bytes": 6847837,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\resource-layout-XKzU62",
+        "bytes": 6953007,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\resource-layout-XqIlKr",
+        "bytes": 6953112,
+        "removed": true
+      }
+    ],
+    "count": 7,
+    "bytes": 45151660
+  }
+}

@@ -490,6 +490,23 @@ pub fn stop(approved: bool) -> Result<Value, String> {
     change_state("stop", "running", "stopping", approved)
 }
 
+pub fn reinstall(approved: bool, korean: bool) -> Result<Value, String> {
+    if !approved { return Err("엔진 초기화에는 명시적인 승인이 필요합니다.".into()); }
+    #[cfg(windows)]
+    {
+        let _guard = MUTATION.try_lock().map_err(|_| "다른 런타임 작업이 진행 중입니다.")?;
+        let _disk_guard = crate::wsl::runtime_mutation_guard()?;
+        require_idle()?;
+        if let Ok(current) = inspect("status") {
+            if matches!(current["state"].as_str(), Some("running" | "stopped")) { return Err("현재 엔진은 정상 등록되어 있습니다. 기존 데이터를 유지하려면 앱 설치 파일로 업데이트하세요.".into()); }
+        }
+        let completed = removal::reset(korean)?;
+        Ok(serde_json::json!({"cancelled":!completed}))
+    }
+    #[cfg(not(windows))]
+    { let _ = korean; Err("런타임 재설치는 Windows에서만 지원합니다.".into()) }
+}
+
 pub(crate) fn installer_uninstall(korean: bool) -> Result<bool, String> {
     #[cfg(windows)]
     {

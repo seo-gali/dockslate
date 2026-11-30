@@ -91,6 +91,7 @@ export interface Commands {
   runtime_install: Call<Approved & { startEngine: boolean }, Runtime.RuntimeResult>;
   runtime_start: Call<{ approved: boolean }, Runtime.RuntimeResult>;
   runtime_stop: Call<{ approved: boolean }, Runtime.RuntimeResult>;
+  runtime_reinstall: Call<{ approved: boolean; korean: boolean }, { cancelled: boolean }>;
   startup_settings: Call<undefined, Runtime.StartupSettings>;
   startup_set: Call<{ startEngine: boolean; startApp: boolean }, Runtime.StartupSettings>;
   desktop_restart_elevated: Call<{ approved: boolean }, unknown>;

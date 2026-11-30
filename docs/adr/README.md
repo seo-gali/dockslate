@@ -11,5 +11,7 @@
 | [0005](0005-packaging-and-workflow-pins.md) | 동봉 문서·고지 주소·CI의 정확한 실행 SHA |
 | [0006](0006-migration-progress-and-image-references.md) | 가져오기 분할 처리·완료 기록·다중 태그 삭제 |
 | [0007](0007-install-update-and-removal.md) | 설치·업데이트의 데이터 유지와 승인된 완전 삭제 |
+| [0008](0008-runtime-reinstallation.md) | 손상된 전용 엔진의 승인된 초기화와 재설치 |
+| [0009](0009-resource-selection-and-table-layout.md) | 볼륨·네트워크 선택 삭제와 표 갱신 비용 감소 |
 
 [주석 정책](../COMMENT_POLICY.md) · [원문별 분류](../results/comment-review.json) · [열린 구현 이슈](../issues/tray-probe-private-messages.md)

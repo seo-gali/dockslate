@@ -32,6 +32,7 @@ const runtimeMessage = (state: RuntimeState) => { const message = statusMessages
 export function useDockSlateRuntime(externalBusy = false) {
   const query = useBackendQuery('runtime_status');
   const [preparing, setPreparing] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [pending, setPending] = useState<RuntimeAction | null>(null);
   const [tracking, setTracking] = useState<RuntimeAction | null>(null);
   const [confirmation, setConfirmation] = useState<RuntimeAction | null>(null);
@@ -42,7 +43,7 @@ export function useDockSlateRuntime(externalBusy = false) {
   const requestInFlight = useRef(false);
   const previousState = useRef<RuntimeState | undefined>(undefined);
   const previousRevision = useRef(query.revision);
-  const busy = pending !== null || tracking !== null || isWorking(query.data?.state);
+  const busy = resetting || pending !== null || tracking !== null || isWorking(query.data?.state);
   const controlsDisabled = externalBusy || busy || preparing || query.loading || !query.data || confirmation !== null;
 
   useEffect(() => {
@@ -53,10 +54,10 @@ export function useDockSlateRuntime(externalBusy = false) {
     previousRevision.current = query.revision;
   }, [query.data?.state, query.revision]);
   useEffect(() => {
-    if (query.loading || !busy) return;
+    if (query.loading || !busy || resetting) return;
     const timer = window.setTimeout(() => void query.poll(), 1000);
     return () => window.clearTimeout(timer);
-  }, [busy, query.loading, query.poll]);
+  }, [busy, resetting, query.loading, query.poll]);
   useEffect(() => {
     if (!tracking || pending || query.loading || !query.data || isWorking(query.data.state)) return;
     const failed = query.data.state === 'failed' || query.data.state === 'unsupported' || query.data.state === 'not_installed' || query.data.operation?.state === 'failed';
@@ -64,9 +65,7 @@ export function useDockSlateRuntime(externalBusy = false) {
     setTracking(null);
   }, [tracking, pending, query.loading, query.data]);
 
-  const prepareInstall = useCallback(async () => {
-    if (requestInFlight.current || controlsDisabled || (query.data?.state !== 'not_installed' && !query.data?.retryableInstallation)) return;
-    requestInFlight.current = true;
+  const loadInstallPreview = useCallback(async () => {
     setPreparing(true);
     setPreview(null);
     setDialogError(null);
@@ -85,9 +84,36 @@ export function useDockSlateRuntime(externalBusy = false) {
       setOperation({ tone: 'danger', message: t("설치 조건 확인 실패: {p1}", { p1: errorMessage(failure) }) });
     } finally {
       setPreparing(false);
-      requestInFlight.current = false;
     }
-  }, [controlsDisabled, query.data?.state, query.data?.retryableInstallation]);
+  }, []);
+
+  const prepareInstall = useCallback(async () => {
+    if (requestInFlight.current || controlsDisabled || (query.data?.state !== 'not_installed' && !query.data?.retryableInstallation)) return;
+    requestInFlight.current = true;
+    try { await loadInstallPreview(); }
+    finally { requestInFlight.current = false; }
+  }, [controlsDisabled, query.data?.state, query.data?.retryableInstallation, loadInstallPreview]);
+
+  const prepareReinstall = useCallback(async () => {
+    if (requestInFlight.current || controlsDisabled || !['failed', 'unsupported'].includes(query.data?.state ?? '')) return;
+    requestInFlight.current = true;
+    setResetting(true);
+    setPreview(null);
+    setOperation({ tone: 'accent', message: t('전용 엔진의 초기화 대상을 확인합니다. 별도 확인창에서 데이터 삭제를 승인하세요.') });
+    try {
+      const result = await backend('runtime_reinstall', { approved: true, korean: getLocale() === 'ko-KR' });
+      setOperation(null);
+      if (!result.cancelled) {
+        await query.reload();
+        await loadInstallPreview();
+      }
+    } catch (failure) {
+      setOperation({ tone: 'danger', message: t('엔진 초기화 실패: {p1}', { p1: errorMessage(failure) }) });
+    } finally {
+      try { await refreshDashboardAfterMutation(); }
+      finally { setResetting(false); requestInFlight.current = false; }
+    }
+  }, [controlsDisabled, query.data?.state, query.reload, loadInstallPreview]);
 
   const requestAction = useCallback((action: 'start' | 'stop') => {
     if (requestInFlight.current || controlsDisabled || query.data?.blockedReasons.length) return;
@@ -179,7 +205,7 @@ export function useDockSlateRuntime(externalBusy = false) {
     </>}
   </ConfirmDialog>;
 
-  return ({ query, preparing, busy, controlsDisabled, preview, operation, setOperation, prepareInstall, requestAction, startAutomatically, dialog });
+  return ({ query, preparing, busy, controlsDisabled, preview, operation, setOperation, prepareInstall, prepareReinstall, requestAction, startAutomatically, dialog });
 }
 
 export function RuntimePanel({ runtime }: { runtime: ReturnType<typeof useDockSlateRuntime> }) {
@@ -208,9 +234,10 @@ export function RuntimePanel({ runtime }: { runtime: ReturnType<typeof useDockSl
           {(status.state === 'not_installed' || status.retryableInstallation) && <button className="button primary" disabled={runtime.controlsDisabled} onClick={() => void runtime.prepareInstall()}><Icon name="download" size={16} />{runtime.preparing ? t("설치 조건 확인 중…") : status.retryableInstallation ? t("다운로드 다시 시도…") : t("Docker Engine 설치…")}</button>}
           {status.state === 'stopped' && <button className="button primary" disabled={runtime.controlsDisabled || blockers.length > 0} onClick={() => runtime.requestAction('start')}><Icon name="play" size={16} />{t("런타임 시작…")}</button>}
           {status.state === 'running' && <button className="button" disabled={runtime.controlsDisabled || blockers.length > 0} onClick={() => runtime.requestAction('stop')}><Icon name="stop" size={16} />{t("런타임 중지…")}</button>}
+          {(status.state === 'unsupported' || (status.state === 'failed' && !status.retryableInstallation)) && <button className="button" disabled={runtime.controlsDisabled} onClick={() => void runtime.prepareReinstall()}><Icon name="download" size={16} />{t('엔진 초기화 후 다시 설치…')}</button>}
           {isWorking(status.state) && <span className="muted" role="status">{t(stateLabels[status.state])}{t("… 완료 상태를 확인하고 있습니다.")}</span>}
-          {status.state === 'failed' && <span className="muted">{status.retryableInstallation ? t("다운로드 실패 원인을 해결한 뒤 새로 승인하여 다시 시도할 수 있습니다.") : t("실패 원인을 해결한 뒤 상태를 새로고침하세요.")}</span>}
-          {status.state === 'unsupported' && <span className="muted">{t("필요한 환경을 확인한 뒤 상태를 새로고침하세요.")}</span>}
+          {status.retryableInstallation && <span className="muted">{t("다운로드 실패 원인을 해결한 뒤 새로 승인하여 다시 시도할 수 있습니다.")}</span>}
+          {(status.state === 'unsupported' || (status.state === 'failed' && !status.retryableInstallation)) && <span className="muted">{t('초기화하면 전용 엔진의 컨테이너·이미지·볼륨이 삭제됩니다. 삭제할 경로는 확인창에 표시됩니다.')}</span>}
           {(status.state === 'running' || status.state === 'stopped') && <span className="muted" style={{ fontSize: '0.923077rem' }}>{status.state === 'running' ? t("중지하면 이 엔진의 컨테이너와 서비스가 중단됩니다. 저장된 데이터는 유지됩니다.") : t("저장된 컨테이너·이미지·볼륨은 다음 시작 시 다시 사용할 수 있습니다.")}</span>}
         </div>
       </>}

@@ -20,6 +20,7 @@ export default function EngineSetup({ runtime, engine, onContinue, onSettings, i
   const requestedCompletion = useRef(false);
   const connected = engine?.state === 'connected' && runtime.query.data?.state === 'running';
   useEffect(() => {
+    if (runtime.preparing || runtime.preview) requestedPreparation.current = true;
     if (!installerMode || requestedPreparation.current || runtime.controlsDisabled) return;
     const status = runtime.query.data;
     if (status?.state === 'not_installed') {
@@ -29,7 +30,7 @@ export default function EngineSetup({ runtime, engine, onContinue, onSettings, i
       requestedPreparation.current = true;
       runtime.requestAction('start');
     }
-  }, [installerMode, runtime.controlsDisabled, runtime.query.data, runtime.prepareInstall, runtime.requestAction]);
+  }, [installerMode, runtime.preparing, runtime.preview, runtime.controlsDisabled, runtime.query.data, runtime.prepareInstall, runtime.requestAction]);
   useEffect(() => {
     if (!connected || runtime.busy || runtime.preparing || finishing || finishError || requestedCompletion.current) return;
     requestedCompletion.current = true;

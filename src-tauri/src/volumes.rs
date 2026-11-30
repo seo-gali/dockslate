@@ -117,7 +117,7 @@ fn token() -> Result<String, String> {
     Err("Windows에서 지원하는 기능입니다.".into())
 }
 
-fn name(value: &str) -> Result<(), String> {
+pub(crate) fn name(value: &str) -> Result<(), String> {
     if !(2..=128).contains(&value.len())
         || !value.as_bytes()[0].is_ascii_alphanumeric()
         || !value
@@ -234,6 +234,23 @@ fn volume_and_references(client: &Client, value: &str) -> Result<(Value, Vec<Val
         (volume.join().unwrap_or_else(|_| Err("Volume inspect worker failed.".into())), containers)
     });
     Ok((volume?, refs(&containers?, value)))
+}
+pub(crate) fn deletion_snapshot(client: &Client, value: &str, containers: &[Value]) -> Result<Value, String> {
+    if is_busy() { return Err("다른 볼륨 작업이 진행 중입니다.".into()); }
+    let volume = get(client, value)?;
+    deletion_state(&volume, value, containers)
+}
+fn deletion_state(volume: &Value, value: &str, containers: &[Value]) -> Result<Value, String> {
+    if volume["Name"].as_str() != Some(value) || volume["Driver"].as_str().is_none_or(str::is_empty) || volume["Scope"].as_str().is_none_or(str::is_empty) {
+        return Err("볼륨의 이름·드라이버·범위를 확인하지 못했습니다. 다시 조회하세요.".into());
+    }
+    if containers.iter().any(|container| !container["Mounts"].is_array()) {
+        return Err("컨테이너의 볼륨 참조를 확인하지 못했습니다. 다시 조회하세요.".into());
+    }
+    if !refs(containers, value).is_empty() {
+        return Err("컨테이너가 참조하는 볼륨입니다. 중지된 컨테이너의 참조도 해제해야 합니다.".into());
+    }
+    Ok(fingerprint(volume))
 }
 pub fn inspect(value: String) -> Result<Value, String> {
     let client = docker::connected()?;
@@ -604,6 +621,21 @@ fn local_file(path: &str, purpose: &str) -> Result<Archive, String> {
 mod security_tests {
     use super::local_file;
     #[test]
+    fn resource_deletion_rejects_stopped_references_missing_mounts_and_identity_changes() {
+        use super::{deletion_state, json, Value};
+        let volume = json!({"Name":"db-data","Driver":"local","Scope":"local","Labels":{"project":"test"}});
+        let approved = deletion_state(&volume, "db-data", &[]).unwrap();
+        let container = json!({"Id":"a".repeat(64),"Names":["/stopped-db"],"State":"exited","Mounts":[{"Type":"volume","Name":"db-data"}]});
+        assert!(deletion_state(&volume, "db-data", &[container]).is_err());
+        assert!(deletion_state(&volume, "db-data", &[json!({"Mounts":null})]).is_err());
+        assert!(deletion_state(&volume, "other-data", &[]).is_err());
+        let mut changed = volume.clone();
+        changed["Labels"]["project"] = json!("changed");
+        assert_ne!(deletion_state(&changed, "db-data", &[]).unwrap(), approved);
+        changed["Driver"] = Value::Null;
+        assert!(deletion_state(&changed, "db-data", &[]).is_err());
+    }
+    #[test]
     fn archive_selection_rejects_remote_paths_streams_and_wrong_types() {
         for path in ["relative.tar", r"\\server\share\volume.tar", r"C:\folder\volume.tar:stream", "C:\\folder\\bad\n.tar"] {
             let error = local_file(path, "import").err().expect("Unsafe archive path accepted");
@@ -804,7 +836,10 @@ pub fn execute(id: String, approved: bool) -> Result<Value, String> {
     if fingerprint(&volume) != approval.volume {
         return Err("볼륨 정보가 변경되었습니다. 다시 검사하세요.".into());
     }
-    if !refs(&client.containers()?, &approval.name).is_empty() {
+    let containers = client.containers()?;
+    if approval.kind == "delete" {
+        deletion_state(&volume, &approval.name, &containers)?;
+    } else if !refs(&containers, &approval.name).is_empty() {
         return Err("컨테이너가 볼륨을 참조하고 있어 작업을 중단했습니다.".into());
     }
     if approval.kind == "delete" {

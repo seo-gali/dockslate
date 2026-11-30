@@ -38,4 +38,12 @@ test('runtime keeps finished failures in dated history while active and fresh fa
   assert.match(legacy, /이전 작업 실패/);
   assert(!legacy.includes('<time'));
   assert.doesNotThrow(() => render('running', { ...failure, completedAt: 1e99 }));
+  for (const state of ['failed', 'unsupported']) {
+    const blocked = render(state, null);
+    assert.match(blocked, /<button[^>]*>.*?엔진 초기화 후 다시 설치…<\/button>/);
+    assert.match(blocked, /컨테이너·이미지·볼륨이 삭제됩니다/);
+  }
+  for (const state of ['running', 'stopped', 'not_installed', 'installing']) {
+    assert(!render(state, null).includes('엔진 초기화 후 다시 설치…'));
+  }
 });

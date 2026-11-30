@@ -213,6 +213,15 @@ fn deletion_block(network: &Value, references: &Value) -> Option<&'static str> {
         None
     }
 }
+pub(crate) fn deletion_snapshot(client: &Client, id: &str, containers: &[Value]) -> Result<Value, String> {
+    let network = inspect_network(client, id)?;
+    deletion_state(&network, containers)
+}
+fn deletion_state(network: &Value, containers: &[Value]) -> Result<Value, String> {
+    let references = references(network, containers, true)?;
+    if let Some(reason) = deletion_block(network, &references) { return Err(reason.into()); }
+    Ok(fingerprint(network))
+}
 fn row(network: &Value, references: &Value) -> Value {
     let reason = deletion_block(network, references);
     json!({
@@ -335,6 +344,25 @@ pub fn network_delete_execute(token: String, approved: bool) -> Result<Value, St
 #[cfg(test)]
 mod security_tests {
     use super::*;
+    #[test]
+    fn resource_deletion_rejects_builtin_referenced_and_unverified_networks() {
+        let network = json!({"Id":"a".repeat(64),"Name":"project_default","Driver":"bridge","Scope":"local","ConfigOnly":false,"Ingress":false,"Internal":false,"IPAM":{},"Containers":{}});
+        let approved = deletion_state(&network, &[]).unwrap();
+        let container = json!({"Id":"b".repeat(64),"Names":["/stopped-db"],"State":"exited","HostConfig":{"NetworkMode":"project_default"},"NetworkSettings":{"Networks":{"project_default":{"NetworkID":"a".repeat(64)}}}});
+        assert!(deletion_state(&network, &[container]).is_err());
+        assert!(deletion_state(&network, &[json!({"Id":"b".repeat(64)})]).is_err());
+        let mut changed = network.clone();
+        changed["Internal"] = json!(true);
+        assert_ne!(deletion_state(&changed, &[]).unwrap(), approved);
+        changed["Name"] = json!("bridge");
+        assert!(deletion_state(&changed, &[]).is_err());
+        changed["Name"] = json!("custom");
+        changed["Scope"] = json!("swarm");
+        assert!(deletion_state(&changed, &[]).is_err());
+        changed["Scope"] = json!("local");
+        changed["Containers"] = Value::Null;
+        assert!(deletion_state(&changed, &[]).is_err());
+    }
     #[test]
     fn expired_network_approval_is_consumed_without_contacting_engine() {
         let token = approval_token().unwrap();

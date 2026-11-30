@@ -78,7 +78,7 @@ export function useDestructiveAction(onComplete: (result: DestructiveResult) => 
       setRequest(null); setPreview(null);
       setAcknowledged(false);
       const failures = result.failed.map(item => ({ ...item, label: targets.find(label => label.endsWith(` · ${item.id}`))?.slice(0, -(` · ${item.id}`).length) ?? item.id }));
-      const action = result.deleted.length || result.failed.length ? t("{p1}: {p2}개 완료, {p3}개 실패", { p1: preview.kind === 'cleanup' ? t("선택한 데이터 정리") : preview.kind === 'image_delete' ? t("이미지 삭제") : t("컨테이너 삭제"), p2: result.deleted.length, p3: result.failed.length }) : result.message;
+      const action = result.deleted.length || result.failed.length ? t("{p1}: {p2}개 완료, {p3}개 실패", { p1: t(({ cleanup: '선택한 데이터 정리', image_delete: '이미지 삭제', container_delete: '컨테이너 삭제', volume_delete: '볼륨 삭제', network_delete: '네트워크 삭제' })[preview.kind]), p2: result.deleted.length, p3: result.failed.length }) : result.message;
       setOperation({ tone: failures.length ? result.deleted.length ? 'warning' : 'danger' : 'success', message: action, failures });
       await onComplete(result);
     } catch (failure) {
@@ -92,7 +92,7 @@ export function useDestructiveAction(onComplete: (result: DestructiveResult) => 
     }
   };
 
-  const title = request?.kind === 'container_delete' ? t("컨테이너 삭제 확인") : request?.kind === 'image_delete' ? t("이미지 삭제 확인") : t("선택한 데이터 정리 확인");
+  const title = t(request ? ({container_delete:'컨테이너 삭제 확인',image_delete:'이미지 삭제 확인',volume_delete:'볼륨 삭제 확인',network_delete:'네트워크 삭제 확인',cleanup:'선택한 데이터 정리 확인'})[request.kind] : '선택한 데이터 정리 확인');
   const targetIds = preview?.targets ?? [...(request?.ids ?? []), ...(request?.imageIds ?? []), ...(request?.buildCacheIds ?? [])];
   const exclude = (id: string) => {
     if (!request || executing || validating) return;
@@ -105,7 +105,7 @@ export function useDestructiveAction(onComplete: (result: DestructiveResult) => 
     setTargets(current => current.filter(label => label !== id && !label.endsWith(` · ${id}`)));
     void validate(next);
   };
-  const dialog = request && <ConfirmDialog title={title} label={request.kind === 'cleanup' ? t("선택한 데이터 정리") : t("삭제 실행")} busy={executing} progress={{ label: t(progress?.phase === 'deleting' ? '선택한 대상 삭제 중…' : '대상 상태 재확인 중…'), completed: progress?.completed, total: progress?.total, detail: progress?.target }} ready={!!preview?.token && !validating} error={error} acknowledged={acknowledged} onAcknowledge={setAcknowledged} onCancel={cancel} onConfirm={() => void execute()}><ul className="dialog-target-list">{targetIds.map(id => <li key={id}>{targets.find(label => label === id || label.endsWith(` · ${id}`)) ?? id}{preview?.blocked?.filter(item => item.id === id).map(item => <p className="danger" key={id}>{failureText(item.error)}</p>)}<button className="button small" disabled={validating || executing} onClick={() => exclude(id)}>{t("삭제 대상에서 제외")}</button></li>)}</ul>{validating && <p className="loading-line" role="status">{t("대상과 현재 참조 상태를 검사하고 있습니다. 검사 후에 승인할 수 있습니다.")}</p>}{preview && <>{preview.impact.map(impactText).filter(Boolean).map((impact, index) => <p key={index}>{impact}</p>)}{preview.estimatedBytes !== null && <p>{t("Docker 정리 가능 추정치:") + " "}<strong>{formatBytes(preview.estimatedBytes)}</strong></p>}<p>{t("승인 정보 만료:") + " "}{new Date(preview.expiresAt).toLocaleTimeString(getLocale())}</p></>}<p className="danger">{t("선택한 대상만 삭제하며 볼륨은 유지합니다. 삭제한 데이터는 복구할 수 없습니다.")}</p>{!validating && !preview && <button className="button small" disabled={executing} onClick={() => void validate(request)}>{t("대상 다시 검사")}</button>}</ConfirmDialog>;
+  const dialog = request && <ConfirmDialog title={title} label={request.kind === 'cleanup' ? t("선택한 데이터 정리") : t("삭제 실행")} busy={executing} progress={{ label: t(progress?.phase === 'deleting' ? '선택한 대상 삭제 중…' : '대상 상태 재확인 중…'), completed: progress?.completed, total: progress?.total, detail: progress?.target }} ready={!!preview?.token && !validating} error={error} acknowledged={acknowledged} onAcknowledge={setAcknowledged} onCancel={cancel} onConfirm={() => void execute()}><ul className="dialog-target-list">{targetIds.map(id => <li key={id}>{targets.find(label => label === id || label.endsWith(` · ${id}`)) ?? id}{preview?.blocked?.filter(item => item.id === id).map(item => <p className="danger" key={id}>{failureText(item.error)}</p>)}<button className="button small" disabled={validating || executing} onClick={() => exclude(id)}>{t("삭제 대상에서 제외")}</button></li>)}</ul>{validating && <p className="loading-line" role="status">{t("대상과 현재 참조 상태를 검사하고 있습니다. 검사 후에 승인할 수 있습니다.")}</p>}{preview && <>{preview.impact.map(impactText).filter(Boolean).map((impact, index) => <p key={index}>{impact}</p>)}{preview.estimatedBytes !== null && <p>{t("Docker 정리 가능 추정치:") + " "}<strong>{formatBytes(preview.estimatedBytes)}</strong></p>}<p>{t("승인 정보 만료:") + " "}{new Date(preview.expiresAt).toLocaleTimeString(getLocale())}</p></>}<p className="danger">{t(request.kind === 'volume_delete' ? '선택한 볼륨과 저장된 파일을 영구 삭제합니다. 복구할 수 없습니다.' : '선택한 대상만 삭제하며 볼륨은 유지합니다. 삭제한 데이터는 복구할 수 없습니다.')}</p>{!validating && !preview && <button className="button small" disabled={executing} onClick={() => void validate(request)}>{t("대상 다시 검사")}</button>}</ConfirmDialog>;
   return { busy: executing || request !== null, prepare, dialog, operation, setOperation };
 }
 
@@ -114,5 +114,5 @@ function impactText(value: string): string | null {
   if (value.startsWith('Only selected images are requested for deletion;')) return t("이미지와 미참조 레이어를 삭제합니다. 다시 받으려면 원본 레지스트리에 접근할 수 있어야 합니다.");
   if (value.startsWith('The stopped container writable layer and configuration')) return t("선택한 중지된 컨테이너의 쓰기 가능한 레이어와 설정을 삭제합니다. 이미지와 이름 있는 볼륨·익명 볼륨은 유지됩니다.");
   if (value.startsWith('Only exact selected unused, unshared build cache IDs')) return t("선택한 빌드 캐시를 삭제합니다. 다음 빌드가 더 오래 걸릴 수 있습니다.");
-  return value;
+  return t(value);
 }

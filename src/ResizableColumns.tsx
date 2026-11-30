@@ -42,6 +42,7 @@ function createController({ storageKey, columns }: Options) {
   let frame: number | null = null;
   let pending: number[] | null = null;
   let observer: ResizeObserver | null = null;
+  let appearanceObserver: MutationObserver | null = null;
   let fittedWidth = 0;
   const listeners = new Set<() => void>();
   const indexOf = (id: string) => {
@@ -131,12 +132,17 @@ function createController({ storageKey, columns }: Options) {
     apply(next);
   };
   const activate = () => {
+    fittedWidth = 0;
     measureMinimums();
     paint();
     fit();
     if (!observer && table?.parentElement && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(fit);
+      observer = new ResizeObserver(() => { if (!fittedWidth) measureMinimums(); fit(); });
       observer.observe(table.parentElement);
+    }
+    if (!appearanceObserver && typeof MutationObserver !== 'undefined') {
+      appearanceObserver = new MutationObserver(() => { fittedWidth = 0; measureMinimums(); fit(); });
+      appearanceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     }
   };
   const finish = (save: boolean) => {
@@ -195,10 +201,9 @@ function createController({ storageKey, columns }: Options) {
       observer?.disconnect();
       observer = null;
       table = node;
-      if (table) activate();
     }) satisfies RefCallback<HTMLTableElement>,
     activate,
-    dispose: () => { finish(false); cancelFrame(); observer?.disconnect(); observer = null; },
+    dispose: () => { finish(false); cancelFrame(); observer?.disconnect(); observer = null; appearanceObserver?.disconnect(); appearanceObserver = null; },
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     getWidth: (id: string) => widths[indexOf(id)],
     getColumn: (id: string) => specs[indexOf(id)],
@@ -244,13 +249,13 @@ function createController({ storageKey, columns }: Options) {
   };
 }
 
-export function useResizableColumns(options: Options): ResizableColumnsController {
+export function useResizableColumns(options: Options, headings: string): ResizableColumnsController {
   const signature = JSON.stringify(options.columns);
   const [instance, setInstance] = useState(() => ({ storageKey: options.storageKey, signature, controller: createController(options) }));
   if (instance.storageKey !== options.storageKey || instance.signature !== signature) setInstance({ storageKey: options.storageKey, signature, controller: createController(options) });
   const controller = instance.controller;
   useLayoutEffect(() => controller.dispose, [controller]);
-  useLayoutEffect(() => controller.activate());
+  useLayoutEffect(() => controller.activate(), [controller, headings]);
   return controller;
 }
 
@@ -269,7 +274,7 @@ export function ResizableTable({ storageKey, widths, columnSpecs, controls, chil
   const columns = useResizableColumns({ storageKey: `dockslate.${storageKey}.columns.v1`, columns: columnSpecs ?? cells.map((cell, index) => {
     const width = widths?.[index] ?? (typeof cell.props.style?.width === 'number' ? cell.props.style.width : 200);
     return { id: String(index), width, minWidth: typeof cell.props.style?.minWidth === 'number' ? cell.props.style.minWidth : width <= 50 ? width : Math.min(width, index === 0 ? 140 : 76), maxWidth: width <= 50 ? width : Math.max(700, width * 3) };
-  }) });
+  }) }, cells.map(cell => partText(cell.props.children)).join('\0'));
   return <table {...props} className={`data-table resizable-table ${className}`} style={{ ...style, minWidth: undefined }} ref={columns.tableRef}><ResizableColumnGroup controller={columns} />{parts.map(child => child === head ? cloneElement(head, {}, cloneElement(row, {}, cells.map((cell, index) => cloneElement(cell, { key: index, 'aria-sort': controls?.direction(index), style: { ...cell.props.style, width: undefined } } as Partial<TablePart['props']>, controls?.heading(index, cell.props.children) ?? cell.props.children, <ColumnResizeHandle key="resize" controller={columns} column={columns.columns[index].id} label={t('{column} 열 너비 조절', { column: partText(cell.props.children) || cell.props['aria-label'] || t('선택') })} />)))) : isValidElement(child) && child.type === 'tbody' && Children.toArray((child as TablePart).props.children).length === 0 ? cloneElement(child as TablePart, {}, <tr><td colSpan={cells.length}>{t('검색 결과가 없습니다')}</td></tr>) : child)}</table>;
 }
 
