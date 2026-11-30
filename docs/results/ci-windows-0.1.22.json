@@ -122,5 +122,11 @@
     }
   ],
   "scope": "Fresh source checks for the exact binary build commit; application source unchanged in release metadata and website commits",
-  "actualUserDataDeletionPerformed": false
+  "actualUserDataDeletionPerformed": false,
+  "websiteCommitVerification": {
+    "runId": 46410839784,
+    "status": "completed",
+    "conclusion": "success",
+    "sourceCommit": "a3f5c3b9762a808fdcfb8227beb84dfe72bf4e01"
+  }
 }

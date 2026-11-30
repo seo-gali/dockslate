@@ -40,7 +40,7 @@ npm run build:site
 
 사이트 빌드는 현재 0.1.3~0.1.15 고지 ZIP 13개를 `docs/downloads/` 원본에서 출력의 `downloads/`와 `docs/downloads/` 양쪽으로 복사합니다. 이전 패키지의 공개 URL 26개를 유지하면서 저장소에서는 중복 ZIP을 관리하지 않습니다. 배포 파일이나 라이선스 원문을 다시 압축하지 않습니다.
 
-현재 다운로드 버튼은 [GitHub Release](https://github.com/seo-gali/dockslate/releases/tag/v0.1.22)의 첨부 파일로 연결합니다. Release에는 설치 EXE·포터블 ZIP·고지 ZIP·`SHA256SUMS.txt`를 함께 올립니다. 0.1.21은 백신 검사 미완료를 각 다운로드 카드에 표시하고 [진행·승인 기록](results/virustotal-0.1.21.json)을 연결합니다. 검사 결과가 없는 파일을 탐지 0건으로 표시하지 않습니다. 사이트의 기존 `downloads/` 파일 주소와 체크섬 파일도 유지합니다.
+현재 다운로드 버튼은 [GitHub Release](https://github.com/seo-gali/dockslate/releases/tag/v0.1.22)의 첨부 파일로 연결합니다. Release에는 설치 EXE·포터블 ZIP·고지 ZIP·`SHA256SUMS.txt`를 함께 올립니다. 0.1.22은 백신 검사 미완료를 각 다운로드 카드에 표시하고 [진행·승인 기록](results/virustotal-0.1.22.json)을 연결합니다. 검사 결과가 없는 파일을 탐지 0건으로 표시하지 않습니다. 사이트의 기존 `downloads/` 파일 주소와 체크섬 파일도 유지합니다.
 
 설치 EXE는 `scripts/build-installer.ps1`, 포터블은 `npm run package:local`로 별도 생성합니다. Pages workflow는 앱 설치 파일을 빌드하지 않습니다. `site-dist/`에는 공개 웹 파일과 다운로드만 포함하며 앱 소스·검증 자료·로컬 영상은 게시하지 않습니다.
 

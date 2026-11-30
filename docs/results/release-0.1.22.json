@@ -1,9 +1,9 @@
 {
   "version": "0.1.22",
-  "observedAt": "2026-11-30T11:25:32.846Z",
+  "observedAt": "2026-11-30T11:45:23.648Z",
   "published": true,
-  "websitePublished": false,
-  "status": "Unsigned 0.1.22 prerelease published with incomplete antivirus status disclosed under exact approval; public bytes verified; website transition pending",
+  "websitePublished": true,
+  "status": "Unsigned 0.1.22 prerelease and website published; incomplete antivirus status disclosed under exact approval; public files verified.",
   "authorization": {
     "userAnswer": "배포해.",
     "scope": "Build, verify, commit, push and publish 0.1.22 as unsigned prerelease with incomplete antivirus disclosed, as for 0.1.21. No real engine data deletion or new public antivirus upload authorized by this build."
@@ -333,6 +333,66 @@
       "status": "completed",
       "conclusion": "success",
       "sourceCommit": "b1f8d5e76477f0e99195e297b735e021890f5092"
+    },
+    "websiteSourceCi": {
+      "runId": 46410839784,
+      "status": "completed",
+      "conclusion": "success",
+      "sourceCommit": "a3f5c3b9762a808fdcfb8227beb84dfe72bf4e01"
+    },
+    "websiteBrowser": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "home-desktop",
+          "width": 1366,
+          "height": 900,
+          "scrollWidth": 1351,
+          "scrollHeight": 1896,
+          "choices": 5,
+          "redItems": 0,
+          "firstThreeRed": false,
+          "passed": true
+        },
+        {
+          "name": "home-mobile",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 375,
+          "scrollHeight": 2477,
+          "choices": 5,
+          "redItems": 0,
+          "firstThreeRed": false,
+          "passed": true
+        },
+        {
+          "name": "guide-mobile",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 375,
+          "scrollHeight": 1532,
+          "choices": 0,
+          "redItems": 0,
+          "firstThreeRed": true,
+          "passed": true
+        },
+        {
+          "name": "decisions",
+          "width": 1280,
+          "height": 720,
+          "scrollWidth": 1280,
+          "scrollHeight": 720,
+          "choices": 8,
+          "redItems": 2,
+          "firstThreeRed": true,
+          "passed": true
+        }
+      ],
+      "profile": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\public022-live-layout-BZF9rT",
+      "pid": 24100,
+      "decisionsFile": "C:\\Users\\Public\\Documents\\ESTsoft\\CreatorTemp\\DockSlate-0.1.22-release-decisions.html",
+      "decisionsSha256": "9ee4763d2917f7ba403d382bfabba045059205cd684e5b4720f8c7d29224ba2f",
+      "rendererExceptions": 0
     }
   },
   "files": [
@@ -355,7 +415,9 @@
   "remaining": [
     "Unsigned; antivirus analysis incomplete",
     "Real engine reset/reinstallation, full-uninstall, full upgrade, reboot and rollback not executed",
-    "Affected other PC recovery and original data state unverified; GitHub Secrets/deploy-key inventories require authenticated read access"
+    "Affected other PC recovery and original data state unverified; GitHub Secrets/deploy-key inventories require authenticated read access",
+    "Whole application CPU and memory changes were not measured; only bounded table refresh work was compared",
+    "Dependency advisory version matches remain; full target/code-path reachability and fixes are outside this release"
   ],
   "artifacts": [
     {
@@ -672,7 +734,12 @@
     "record": "github-key-storage-audit-20261130.json",
     "privateKeyPatternsFound": 0,
     "githubSettingsVerified": false,
-    "reason": "Repository/environment Secrets and deploy-key inventory returned HTTP 401; no authenticated read access available."
+    "reason": "Repository/environment Secrets and deploy-key inventory returned HTTP 401; no authenticated read access available.",
+    "browserFollowup": {
+      "httpStatus": 404,
+      "authenticated": false,
+      "secretListAccessible": false
+    }
   },
   "github": {
     "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.22",
@@ -740,5 +807,318 @@
         "githubDigestMatches": true
       }
     ]
+  },
+  "websiteVerification": {
+    "htmlSha256": "2C0D068F5174DE348C915F68CE25822A4208CABB69407C4B1263EEEC47518673",
+    "observedAt": "2026-11-30T11:40:07.584Z",
+    "url": "https://seo-gali.github.io/dockslate/",
+    "status": 200,
+    "version": "0.1.22",
+    "downloadLinksVerified": 3,
+    "publicGithubFilesPreviouslyHashed": 4,
+    "unverifiedAntivirusDisclosed": true,
+    "scanDisclosureWithinDownloadCards": true,
+    "duplicateHeaderRemoved": true,
+    "missingScanResultsNotLinked": true,
+    "staticFiles": [
+      {
+        "file": "styles.css",
+        "status": 200,
+        "bytes": 8122,
+        "sha256": "47C09EA21EBCE1A799C1EF87AA26C5E4DF45D0156011399879BA84271CD4A73E",
+        "matchesDeployedGitBlob": true
+      },
+      {
+        "file": "main.js",
+        "status": 200,
+        "bytes": 1667,
+        "sha256": "6175863061971231A7E2C8C0502E031EB9DAFB2C5004928C190959B2AB740831",
+        "matchesDeployedGitBlob": true
+      },
+      {
+        "file": "guide.html",
+        "status": 200,
+        "bytes": 7561,
+        "sha256": "8DD4016AB2D14C7F08C70E6B66FD77894E328670A99DD7EC40D10A3BC5102E72",
+        "matchesDeployedGitBlob": true
+      }
+    ],
+    "checksumMatches": true,
+    "legacyLegalRoutes": [
+      {
+        "path": "downloads/DockSlate-0.1.10-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.10-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.11-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.11-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.12-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.12-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.13-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.13-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.14-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.14-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.15-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.15-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.16-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.16-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.17-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.17-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.18-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.18-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.19-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.19-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.20-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.20-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.21-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": true
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.21-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": true
+      },
+      {
+        "path": "downloads/DockSlate-0.1.3-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.3-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.4-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.4-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.5-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.5-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.6-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.6-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.7-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.7-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.8-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.8-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.9-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.9-third-party-licenses.zip",
+        "status": 200,
+        "previous021HashVerified": false
+      }
+    ],
+    "firstVerifiedDeployment": {
+      "runId": 46410839839,
+      "status": "completed",
+      "conclusion": "success",
+      "sourceCommit": "a3f5c3b9762a808fdcfb8227beb84dfe72bf4e01"
+    },
+    "deployed": true
+  },
+  "temporaryCleanup": {
+    "scope": "Verified delivery archives/extracts, private test profiles, expected docs and generated site output only; canonical 0.1.21/0.1.22 assets, metadata receipts and security investigation originals retained",
+    "canonicalFilesReverified": 6,
+    "recordsAndOriginalSecurityInvestigationsPreserved": true,
+    "count": 9,
+    "bytes": 837905119,
+    "items": [
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release022-delivery.zip",
+        "bytes": 102340287,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release022-delivery",
+        "bytes": 102634504,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release022-portable",
+        "bytes": 154299567,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release022-expected-docs",
+        "bytes": 50511,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\public022-layout-NUIEEi",
+        "bytes": 5177995,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release022-installer-extracted-KiQ60j",
+        "bytes": 154759265,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release022-ui-XApBXI",
+        "bytes": 8767822,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\public022-live-layout-BZF9rT",
+        "bytes": 9374867,
+        "removed": true
+      },
+      {
+        "path": "D:\\01_Programming\\08_AI\\REA\\dockslate\\site-dist",
+        "bytes": 300500301,
+        "removed": true
+      }
+    ]
+  },
+  "temporaryWorkflowCleanup": {
+    "temporaryFilesRemoved": [
+      ".github/publish022-release.mjs",
+      ".github/release022-SHA256SUMS.txt",
+      ".github/release022-publish-input.json",
+      ".github/release022-build.ps1",
+      ".github/release022-record-build.mjs",
+      ".github/workflows/publish022-release.yml",
+      ".github/workflows/release022-build.yml"
+    ],
+    "realUserDataChanged": false
+  },
+  "decisionRecord": {
+    "file": "C:\\Users\\Public\\Documents\\ESTsoft\\CreatorTemp\\DockSlate-0.1.22-release-decisions.html",
+    "sha256": "9ee4763d2917f7ba403d382bfabba045059205cd684e5b4720f8c7d29224ba2f",
+    "screen": {
+      "width": 1280,
+      "height": 720
+    },
+    "cards": 8,
+    "unresolvedCardsFirst": 2,
+    "oneScreenVerified": true
   }
 }
