@@ -1,9 +1,9 @@
 {
   "version": "0.1.22",
   "observedAt": "2026-11-30T11:25:32.846Z",
-  "published": false,
+  "published": true,
   "websitePublished": false,
-  "status": "Fresh 0.1.22 delivery and native UI verified; unsigned prerelease publication pending",
+  "status": "Unsigned 0.1.22 prerelease published with incomplete antivirus status disclosed under exact approval; public bytes verified; website transition pending",
   "authorization": {
     "userAnswer": "배포해.",
     "scope": "Build, verify, commit, push and publish 0.1.22 as unsigned prerelease with incomplete antivirus disclosed, as for 0.1.21. No real engine data deletion or new public antivirus upload authorized by this build."
@@ -673,5 +673,72 @@
     "privateKeyPatternsFound": 0,
     "githubSettingsVerified": false,
     "reason": "Repository/environment Secrets and deploy-key inventory returned HTTP 401; no authenticated read access available."
+  },
+  "github": {
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.22",
+    "releaseId": 463278815,
+    "tag": "v0.1.22",
+    "sourceCommit": "9289a404f0f091446571ad7c8b005483732c3c98",
+    "checksumSourcePath": ".github/release022-SHA256SUMS.txt",
+    "binaryBuildSourceCommit": "b1f8d5e76477f0e99195e297b735e021890f5092",
+    "prerelease": true,
+    "draft": false,
+    "publisherRunId": 46409714363,
+    "assets": [
+      {
+        "name": "DockSlate_0.1.22_x64-setup.exe",
+        "bytes": 41177378,
+        "sha256": "29D37FEBB736C558DCCE8108E403550904EA783F2DB4D28F836B7BA18A28F5FE"
+      },
+      {
+        "name": "DockSlate-0.1.22-windows-x64.zip",
+        "bytes": 56183646,
+        "sha256": "B47570C7556BD26374B41B188980353361DD87B12BC0E3E4E0CF3FF1341DEFD0"
+      },
+      {
+        "name": "DockSlate-0.1.22-third-party-licenses.zip",
+        "bytes": 5269091,
+        "sha256": "17E7214B2F80372C9EB86C3917C14AC58123DA0600929075FCFEB23697B7FFF7"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 304,
+        "sha256": "CE845CAA54C3D063601DCD01DCED3FB1D10BCCF2D52F909DFA297E5237DCEDEC"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "DockSlate_0.1.22_x64-setup.exe",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.22/DockSlate_0.1.22_x64-setup.exe",
+        "status": 200,
+        "bytes": 41177378,
+        "sha256": "29D37FEBB736C558DCCE8108E403550904EA783F2DB4D28F836B7BA18A28F5FE",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.22-windows-x64.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.22/DockSlate-0.1.22-windows-x64.zip",
+        "status": 200,
+        "bytes": 56183646,
+        "sha256": "B47570C7556BD26374B41B188980353361DD87B12BC0E3E4E0CF3FF1341DEFD0",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.22-third-party-licenses.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.22/DockSlate-0.1.22-third-party-licenses.zip",
+        "status": 200,
+        "bytes": 5269091,
+        "sha256": "17E7214B2F80372C9EB86C3917C14AC58123DA0600929075FCFEB23697B7FFF7",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "SHA256SUMS.txt",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.22/SHA256SUMS.txt",
+        "status": 200,
+        "bytes": 304,
+        "sha256": "CE845CAA54C3D063601DCD01DCED3FB1D10BCCF2D52F909DFA297E5237DCEDEC",
+        "githubDigestMatches": true
+      }
+    ]
   }
 }

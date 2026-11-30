@@ -2,11 +2,14 @@
   "recordedAt": "2026-11-30T11:05:40.814Z",
   "baseCommit": "015fe8e27d220cdde54f7a518d2b5bb6913a79d8",
   "publication": {
-    "currentPublicVersion": "0.1.21",
-    "changesPublished": false,
-    "packageVersionChanged": false,
-    "newExeOrZipBuilt": false,
-    "gitPushPerformed": false
+    "currentPublicVersion": "0.1.22",
+    "changesPublished": true,
+    "packageVersionChanged": true,
+    "newExeOrZipBuilt": true,
+    "gitPushPerformed": true,
+    "release": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.22",
+    "buildRecord": "release-0.1.22.json",
+    "binaryBuildSourceCommit": "b1f8d5e76477f0e99195e297b735e021890f5092"
   },
   "changes": [
     "Native confirmation for reset and reinstallation of a damaged dedicated runtime; default Windows Known Folder recovery and strict ownership for custom paths",
@@ -101,8 +104,7 @@
   "unchecked": [
     "Actual Windows WSL unregistration, engine data deletion and reinstallation on the affected separate PC",
     "Actual Docker volume/network deletion and production DB changes",
-    "Full application CPU and RAM measurements",
-    "New installer/portable package, native embedded WebView verification and publication for these source changes"
+    "Full application CPU and RAM measurements"
   ],
   "policyConflictsResolved": [
     "The old design text rejected recovery after an imported-runtime install failure; it now describes explicit native-confirmed reset and fresh installation",
@@ -225,5 +227,18 @@
     ],
     "count": 7,
     "bytes": 45151660
-  }
+  },
+  "initialValidationPublication": {
+    "currentPublicVersion": "0.1.21",
+    "changesPublished": false,
+    "packageVersionChanged": false,
+    "newExeOrZipBuilt": false,
+    "gitPushPerformed": false
+  },
+  "uncheckedAtInitialReview": [
+    "Actual Windows WSL unregistration, engine data deletion and reinstallation on the affected separate PC",
+    "Actual Docker volume/network deletion and production DB changes",
+    "Full application CPU and RAM measurements",
+    "New installer/portable package, native embedded WebView verification and publication for these source changes"
+  ]
 }
