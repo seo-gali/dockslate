@@ -1,0 +1,84 @@
+{
+  "observedAt": "2026-11-30T11:15:38.843Z",
+  "scope": "seo-gali/dockslate repository and available local Git refs only; not all repositories or all external servers",
+  "privateValuesRead": false,
+  "credentialsExtracted": false,
+  "remoteWritesPerformed": false,
+  "secretOrKeyDeleted": false,
+  "codeAndHistory": {
+    "checkedFiles": 545,
+    "history": true,
+    "addedHistoryLines": 134667,
+    "rules": 9,
+    "findings": [],
+    "valuesPrinted": false,
+    "limitations": [
+      "Pattern-based first-party text scan; binaries and third-party sources excluded; runtime environment values not read."
+    ],
+    "scanCommand": "node scripts/check-secrets.mjs --history",
+    "scanExitCode": 0,
+    "logSha256": "d3b9ce7f24d8dbeba4c7ef1cc6a8f67157ccbf8ebb5a223ad9f50bc680ee37ac"
+  },
+  "currentWorkflowReferences": [],
+  "workflowFiles": [
+    ".github/release022-build.ps1",
+    ".github/release022-record-build.mjs",
+    ".github/workflows/pages.yml",
+    ".github/workflows/release022-build.yml",
+    ".github/workflows/workflow-pins.yml"
+  ],
+  "githubMetadata": [
+    {
+      "scope": "repository-metadata",
+      "url": "https://api.github.com/repos/seo-gali/dockslate",
+      "httpStatus": 200,
+      "responseSha256": "42e141e2091679c94190c8db3fad6b827876650b05ca0f8271ef898b47a19f65",
+      "ownerType": "User"
+    },
+    {
+      "scope": "repository-secrets",
+      "url": "https://api.github.com/repos/seo-gali/dockslate/actions/secrets?per_page=100",
+      "httpStatus": 401,
+      "responseSha256": "b7dbd173f33b19650f61b1c528737e2037cf768d90076fdfce5d32541765e29e",
+      "verified": false,
+      "count": null
+    },
+    {
+      "scope": "deploy-key-metadata",
+      "url": "https://api.github.com/repos/seo-gali/dockslate/keys?per_page=100",
+      "httpStatus": 401,
+      "responseSha256": "b7dbd173f33b19650f61b1c528737e2037cf768d90076fdfce5d32541765e29e",
+      "verified": false,
+      "count": null
+    },
+    {
+      "scope": "environment-metadata",
+      "url": "https://api.github.com/repos/seo-gali/dockslate/environments?per_page=100",
+      "httpStatus": 200,
+      "responseSha256": "2bfc24e96cb7d9ad4872e7bf04561e5d19e254c564981c8071adc7494b411dc5",
+      "verified": true,
+      "names": [
+        "github-pages"
+      ]
+    },
+    {
+      "scope": "environment-secrets",
+      "environment": "github-pages",
+      "url": "https://api.github.com/repos/seo-gali/dockslate/environments/github-pages/secrets?per_page=100",
+      "httpStatus": 401,
+      "responseSha256": "b7dbd173f33b19650f61b1c528737e2037cf768d90076fdfce5d32541765e29e",
+      "verified": false,
+      "count": null
+    }
+  ],
+  "conclusion": "No private-key pattern found in scanned first-party text/history; current workflows do not reference stored SSH/private-key secrets. Inaccessible GitHub secret inventories remain unverified, not empty.",
+  "limitations": [
+    "Pattern scan excludes binaries, third-party sources, ignored local files and remote server storage",
+    "No authenticated Secrets-read connection was available for this probe; 401/403/404 are not evidence of absence",
+    "Secret values cannot be recovered using metadata listing; no secret value or private key was requested"
+  ],
+  "workflowHistoryReferences": [
+    "github.token"
+  ],
+  "keyLikeHistoricalFilenames": []
+}
