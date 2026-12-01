@@ -9,8 +9,8 @@ import { errorMessage } from './components';
 
 
 
-export function useImageBuild(onBusy?: (busy: boolean) => void) {
-  const targets = useBackendQuery('builds_snapshot');
+export function useImageBuild(onBusy?: (busy: boolean) => void, enabled = true) {
+  const targets = useBackendQuery('builds_snapshot', undefined, enabled);
   const target = targets.data?.builders.find(value => value.name === targets.data?.selectedBuilder) ?? null;
   const [contextPath, setContextPath] = useState('');
   const [dockerfile, setDockerfile] = useState('Dockerfile');
@@ -50,11 +50,15 @@ export function useImageBuild(onBusy?: (busy: boolean) => void) {
   }, [job]);
   const start = async (selected?: { contextPath: string; dockerfile: string; tag: string }) => {
     const source = selected ?? { contextPath, dockerfile, tag };
-    if (busy || request.current || targets.loading || !target || targets.data?.selectionError || !source.contextPath.trim() || !source.dockerfile.trim() || !source.tag.trim()) { setError('빌드 대상과 소스 파일을 확인하세요.'); return; }
+    if (busy || request.current || !source.contextPath.trim() || !source.dockerfile.trim() || !source.tag.trim()) { setError('빌드 대상과 소스 파일을 확인하세요.'); return; }
     if (selected) { setContextPath(selected.contextPath); setDockerfile(selected.dockerfile); setTag(selected.tag); }
     request.current = true;
     setStarting(true); setJob(null); setError(null); setStatusError(null);
-    try { update(await backend('image_build_start', { contextPath: source.contextPath.trim(), dockerfile: source.dockerfile.trim(), tag: source.tag.trim(), noCache })); }
+    try {
+      const data = targets.data ?? await targets.poll();
+      if (!data?.builders.some(value => value.name === data.selectedBuilder) || data.selectionError) throw new Error(data?.selectionError ?? '빌드 대상을 확인하세요.');
+      update(await backend('image_build_start', { contextPath: source.contextPath.trim(), dockerfile: source.dockerfile.trim(), tag: source.tag.trim(), noCache }));
+    }
     catch (failure) { setError(errorMessage(failure)); }
     finally { setStarting(false); request.current = false; }
   };

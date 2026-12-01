@@ -277,8 +277,8 @@ async fn engine_status() -> Result<Value, String> {
     read(docker::engine_status).await
 }
 #[tauri::command]
-async fn docker_events_snapshot() -> Result<Value, String> {
-    read(docker::events_snapshot).await
+async fn docker_events_snapshot(mask: u8) -> Result<Value, String> {
+    read(move || docker::events_snapshot(mask)).await
 }
 #[tauri::command]
 async fn engine_events_start(app: tauri::AppHandle, stream_id: String, engine_id: String) -> Result<Value, String> {
@@ -289,9 +289,9 @@ async fn engine_events_stop(stream_id: String) -> Result<Value, String> {
     read(move || engine_events::stop(stream_id)).await
 }
 #[tauri::command]
-async fn dashboard_snapshot() -> Result<Value, String> {
-    read(|| {
-        let mut snapshot = docker::dashboard_snapshot()?;
+async fn dashboard_snapshot(include_wsl: Option<bool>) -> Result<Value, String> {
+    read(move || {
+        let mut snapshot = docker::dashboard_snapshot(include_wsl.unwrap_or(true))?;
         snapshot["installer_setup_mode"] = serde_json::json!({"Ok":installer_setup_mode()});
         Ok(snapshot)
     }).await

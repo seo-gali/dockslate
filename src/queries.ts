@@ -17,6 +17,7 @@ const buildsIndex = dashboardCommands.length;
 const engineIndex = queryCommands.indexOf('engine_status');
 const overviewIndex = queryCommands.indexOf('overview');
 const containersIndex = queryCommands.indexOf('containers_list');
+const wslIndex = queryCommands.indexOf('wsl_inventory');
 
 type QueryState = { data: unknown; loading: boolean; error: string | null; revision: number };
 const emptyQuery: QueryState = { data: null, loading: false, error: null, revision: 0 };
@@ -27,7 +28,6 @@ const listeners: (() => void)[][] = queryCommands.map(() => []);
 let initialized = false, revision = 0;
 let dashboardRequest: Promise<void> | null = null;
 let metricsGeneration = 0;
-let dashboardGeneration = 0;
 function subscribe(list: (() => void)[], listener: () => void) {
   list.push(listener);
   return () => { const index = list.indexOf(listener); if (index >= 0) list.splice(index, 1); };
@@ -47,12 +47,23 @@ function publishMetrics(value: typeof metricState) {
   metricState = value;
   for (const listener of [...metricListeners]) listener();
 }
-export function useContainerMetrics() { return useSyncExternalStore(subscribeMetrics, getMetrics, getMetrics); }
+export function useContainerMetrics(enabled = true) {
+  const subscribe = useCallback((listener: () => void) => enabled ? subscribeMetrics(listener) : () => {}, [enabled]);
+  const value = useSyncExternalStore(subscribe, getMetrics, getMetrics);
+  useEffect(() => {
+    if (!enabled || !initialized) return;
+    const error = queries[engineIndex].error ?? queries[containersIndex].error;
+    if (error) publishMetrics({ ...metricState, loading: false, error });
+    else void measureContainers((queries[containersIndex].data as Container[]) ?? [], (queries[engineIndex].data as EngineStatus | null)?.state === 'connected', ++metricsGeneration);
+  }, [enabled]);
+  return value;
+}
 
 let metricPending: { containers: Container[]; generation: number } | null = null;
 let metricRunning = false;
 async function measureContainers(containers: Container[], connected: boolean, generation: number) {
   if (!connected) { metricPending = null; publishMetrics({ data: null, loading: false, error: null }); return; }
+  if (!metricListeners.length) { metricPending = null; return; }
   metricPending = { containers, generation };
   publishMetrics({ ...metricState, loading: true, error: null });
   if (metricRunning) return;
@@ -62,12 +73,17 @@ async function measureContainers(containers: Container[], connected: boolean, ge
       const job = metricPending; metricPending = null;
       const ids: string[] = [];
       for (const container of job.containers) if (['running', 'paused', 'restarting'].includes(container.state)) ids.push(container.id);
+      if (!ids.length) {
+        const engine = queries[engineIndex].data as EngineStatus | null;
+        publishMetrics({ data: { samples: [], engineCpuCount: engine?.cpuCount ?? null, memoryTotalBytes: engine?.memoryTotalBytes ?? null, measuredAt: Date.now() }, loading: false, error: null });
+        continue;
+      }
       const samples: ContainerMetric[] = [];
       try {
-        for (let offset = 0; offset < Math.max(ids.length, 1); offset += 16) {
-          if (job.generation !== metricsGeneration) break;
+        for (let offset = 0; offset < ids.length; offset += 16) {
+          if (job.generation !== metricsGeneration || !metricListeners.length) break;
           const part = await backend('containers_metrics', { ids: ids.slice(offset, offset + 16) });
-          if (job.generation !== metricsGeneration) break;
+          if (job.generation !== metricsGeneration || !metricListeners.length) break;
           samples.push(...part.samples);
           publishMetrics({ data: { ...part, samples: [...samples] }, loading: offset + 16 < ids.length, error: null });
         }
@@ -76,25 +92,6 @@ async function measureContainers(containers: Container[], connected: boolean, ge
       }
     }
   } finally { metricRunning = false; }
-}
-let buildsPending: number | null = null;
-let buildsRunning = false;
-async function refreshBuilds(generation: number) {
-  buildsPending = generation;
-  publish(buildsIndex, { ...queries[buildsIndex], loading: true });
-  if (buildsRunning) return;
-  buildsRunning = true;
-  try {
-    while (buildsPending !== null) {
-      const current = buildsPending; buildsPending = null;
-      try {
-        const data = await backend('builds_snapshot');
-        if (current === dashboardGeneration) publish(buildsIndex, { data, error: null, loading: false, revision });
-      } catch (failure) {
-        if (current === dashboardGeneration) publish(buildsIndex, { ...queries[buildsIndex], error: errorMessage(failure), loading: false, revision });
-      }
-    }
-  } finally { buildsRunning = false; }
 }
 
 export function updateContainerStatus(id: string, state: string) {
@@ -116,13 +113,14 @@ export function refreshDashboard(): Promise<void> {
     versions[index]++;
     publish(index, { ...queries[index], loading: true, error: null });
   }
-  void refreshBuilds(++dashboardGeneration);
+  if (listeners[buildsIndex].length) void pollDashboardCommand(buildsIndex);
   dashboardRequest = (async () => {
     try {
-      const snapshot = await backend('dashboard_snapshot');
+      const snapshot = await backend('dashboard_snapshot', { includeWsl: listeners[wslIndex].length > 0 });
       revision++;
       for (let index = 0; index < dashboardCommands.length; index++) {
         const result = snapshot[dashboardCommands[index]];
+        if (index === wslIndex && !result) continue;
         const error = !result || result.Err !== undefined || !Object.prototype.hasOwnProperty.call(result, 'Ok') ? result?.Err ?? '전체 조회 결과에 이 항목이 없습니다.' : null;
         publish(index, { data: error ? queries[index].data : result!.Ok, error, loading: false, revision });
       }
@@ -163,7 +161,7 @@ export function refreshDockerChanges(mask: number): Promise<void> {
         const expected = targets.map(({ index }) => versions[index] = (versions[index] + 1) >>> 0);
         const generation = changes & 17 ? ++metricsGeneration : metricsGeneration;
         try {
-          const snapshot = await backend('docker_events_snapshot');
+          const snapshot = await backend('docker_events_snapshot', { mask: changes });
           const currentRevision = ++revision;
           targets.forEach(({ command, index }, position) => {
             if (versions[index] !== expected[position]) return;
@@ -237,16 +235,20 @@ export function useDockerEvents(engine: EngineStatus | null, allowed: boolean) {
   return { error, reconnect: () => setRetry(value => value + 1) };
 }
 async function pollDashboardCommand(index: number): Promise<void> {
-  if (dashboardRequest) return dashboardRequest;
-  if (requests[index]) return requests[index];
+  if (dashboardRequest) await dashboardRequest;
+  if (requests[index]) {
+    await requests[index];
+    if (queries[index].loading) await pollDashboardCommand(index);
+    return;
+  }
   versions[index] = (versions[index] + 1) >>> 0;
   const version = versions[index];
   const request = (async () => {
     try {
       const data = await backend(queryCommands[index]);
-      if (versions[index] === version) publish(index, { ...queries[index], data, error: null });
+      if (versions[index] === version) publish(index, { ...queries[index], data, error: null, loading: false });
     } catch (failure) {
-      if (versions[index] === version) publish(index, { ...queries[index], error: errorMessage(failure) });
+      if (versions[index] === version) publish(index, { ...queries[index], error: errorMessage(failure), loading: false });
     } finally { requests[index] = undefined; }
   })();
   requests[index] = request;
@@ -257,14 +259,19 @@ export function useBackendQuery<C extends QueryCommand>(command: C, _args: undef
   const [polling, setPolling] = useState(false);
   const index = queryCommands.indexOf(command);
   const getSnapshot = useCallback(() => queries[index], [index]);
-  const subscribeQuery = useCallback((listener: () => void) => subscribe(listeners[index], listener), [index]);
+  const subscribeQuery = useCallback((listener: () => void) => enabled ? subscribe(listeners[index], listener) : () => {}, [index, enabled]);
   const snapshot = useSyncExternalStore(subscribeQuery, getSnapshot, getSnapshot);
   const reload = useCallback(async () => { if (enabled) await refreshDashboard(); }, [enabled]);
   const poll = useCallback(async () => {
-    if (!enabled) return;
     setPolling(true);
-    try { await pollDashboardCommand(index); } finally { setPolling(false); }
-  }, [index, enabled]);
-  useEffect(() => { if (enabled && !initialized) void refreshDashboard(); }, [enabled]);
+    try { await pollDashboardCommand(index); return queries[index].data as CommandResult<C> | null; } finally { setPolling(false); }
+  }, [index]);
+  useEffect(() => {
+    if (!enabled) return;
+    void (async () => {
+      if (!initialized) await refreshDashboard();
+      if ((index === wslIndex || index === buildsIndex) && queries[index].loading && !queries[index].data) await pollDashboardCommand(index);
+    })();
+  }, [enabled, index]);
   return { data: enabled ? snapshot.data as CommandResult<C> | null : null, loading: enabled && (snapshot.loading || polling), error: enabled ? snapshot.error : null, reload, poll, revision: snapshot.revision };
 }

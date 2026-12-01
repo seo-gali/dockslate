@@ -1,5 +1,5 @@
 
-import { type Container, type ContainerMetric, useContainerMetrics } from './api';
+import { type Container, type ContainerMetric, type useContainerMetrics } from './api';
 import { formatBytes } from './components';
 import { t } from "./i18n";
 
@@ -11,8 +11,7 @@ export function metricText(sample: ContainerMetric | undefined, running: boolean
     memoryPercent: !running || sample?.memoryPercent == null ? '' : `${sample.memoryPercent.toFixed(1)}%`,
   };
 }
-export function ContainerUsage({ containers }: { containers: Container[] }) {
-  const metrics = useContainerMetrics();
+export function ContainerUsage({ containers, metrics }: { containers: Container[]; metrics: ReturnType<typeof useContainerMetrics> }) {
   const running = containers.filter(container => ['running', 'paused', 'restarting'].includes(container.state));
   const byId = new Map(metrics.data?.samples.map(sample => [sample.id, sample]) ?? []);
   const samples = running.map(container => byId.get(container.id));

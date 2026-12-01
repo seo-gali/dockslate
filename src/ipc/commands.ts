@@ -32,8 +32,8 @@ export interface Commands {
   installer_setup_finish: Call<undefined, unknown>;
   desktop_tray_language: Call<{ language: 'ko' | 'en' }, unknown>;
   desktop_edit_menu: Call<{ editable: boolean }, unknown>;
-  dashboard_snapshot: Call<undefined, Snapshot<DockerQuery | 'runtime_status' | 'wsl_inventory' | 'installer_setup_mode'>>;
-  docker_events_snapshot: Call<undefined, Snapshot<DockerQuery>>;
+  dashboard_snapshot: Call<{ includeWsl?: boolean }, Snapshot<DockerQuery | 'runtime_status' | 'installer_setup_mode'> & Partial<Snapshot<'wsl_inventory'>>>;
+  docker_events_snapshot: Call<{ mask: number }, Partial<Snapshot<DockerQuery>>>;
   engine_events_start: Call<{ streamId: string; engineId: string }, unknown>;
   engine_events_stop: Call<{ streamId: string }, unknown>;
   container_action: Call<Id & { action: string }, Core.ContainerActionResult>;

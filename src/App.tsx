@@ -67,7 +67,7 @@ export default function App() {
   const [volumeBusy, setVolumeBusy] = useState(false);
   const [buildTransferBusy, setBuildTransferBusy] = useState(false);
   const [composeBusy, setComposeBusy] = useState(false);
-  const build = useImageBuild(setImageBuildBusy);
+  const build = useImageBuild(setImageBuildBusy, (visited & (1 << menu.findIndex(item => item.page === 'Builds'))) !== 0);
   const compose = useComposeImport({ onBusy: setComposeBusy, onDockerfileSelected: async selection => {
     if (!selection.contextPath || !selection.dockerfile) throw new Error('빌드 소스 파일을 확인하세요.');
     setPage('Builds');

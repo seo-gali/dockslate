@@ -333,36 +333,48 @@ fn unavailable_snapshot(engine: Result<Value, String>, message: String) -> Docke
     let error: Result<Value, String> = Err(message);
     DockerSnapshot { engine_status: engine, overview: error.clone(), containers_list: error.clone(), images_list: error.clone(), disk_usage: error.clone(), volumes_list: error.clone(), networks_list: error }
 }
-pub fn dashboard_snapshot() -> Result<Value, String> {
+pub fn dashboard_snapshot(include_wsl: bool) -> Result<Value, String> {
     std::thread::scope(|scope| {
-        let inventory = scope.spawn(crate::wsl::inventory);
+        let inventory = include_wsl.then(|| scope.spawn(crate::wsl::inventory));
         let runtime = crate::runtime::inspect_status();
         let transport = runtime
             .as_ref()
             .map_err(Clone::clone)
             .and_then(Transport::from_status);
-        let mut snapshot = serde_json::to_value(docker_snapshot(transport)).map_err(|error| error.to_string())?;
+        let mut snapshot = serde_json::to_value(docker_snapshot(transport, 31)).map_err(|error| error.to_string())?;
         if let Some(object) = snapshot.as_object_mut() {
             object.insert(
                 "runtime_status".into(),
                 json!(runtime.map(crate::runtime::public_status)),
             );
-            object.insert(
+            if let Some(inventory) = inventory { object.insert(
                 "wsl_inventory".into(),
                 json!(inventory
                     .join()
                     .unwrap_or_else(|_| Err("WSL disk inventory worker failed.".into()))),
-            );
+            ); }
         }
         Ok(snapshot)
     })
 }
 
-pub fn events_snapshot() -> Result<Value, String> {
-    serde_json::to_value(docker_snapshot(Transport::discover())).map_err(|error| error.to_string())
+pub fn events_snapshot(mask: u8) -> Result<Value, String> {
+    if !(1..=31).contains(&mask) { return Err("Invalid Docker change mask.".into()); }
+    let mut snapshot = serde_json::to_value(docker_snapshot(Transport::discover(), mask)).map_err(|error| error.to_string())?;
+    if let Some(object) = snapshot.as_object_mut() {
+        object.retain(|name, _| mask & match name.as_str() {
+            "engine_status" => 16, "overview" | "disk_usage" => 23,
+            "containers_list" | "networks_list" => 25, "images_list" => 19, "volumes_list" => 21,
+            _ => 0,
+        } != 0);
+    }
+    Ok(snapshot)
 }
 
-fn docker_snapshot(transport: Result<Transport, String>) -> DockerSnapshot {
+fn snapshot_sources(mask: u8) -> (bool, bool) {
+    (mask & 23 != 0, mask & 25 != 0)
+}
+fn docker_snapshot(transport: Result<Transport, String>, mask: u8) -> DockerSnapshot {
     let (engine, client) = match probe_transport(transport) {
         Ok(result) => result,
         Err(message) => {
@@ -373,24 +385,22 @@ fn docker_snapshot(transport: Result<Transport, String>) -> DockerSnapshot {
         let message = text(&engine, "message").to_owned();
         return unavailable_snapshot(Ok(engine), message);
     };
+    let (needs_usage, needs_networks) = snapshot_sources(mask);
     let (containers, images, usage, networks) = std::thread::scope(|scope| {
         let containers = scope.spawn(|| client.containers());
-        let images = scope.spawn(|| client.images());
-        let usage = scope.spawn(|| client.usage());
-        let networks = scope.spawn(|| client.json("GET", "/networks"));
+        let images = needs_usage.then(|| scope.spawn(|| client.images()));
+        let usage = needs_usage.then(|| scope.spawn(|| client.usage()));
+        let networks = needs_networks.then(|| scope.spawn(|| client.json("GET", "/networks")));
         (
             containers
                 .join()
                 .unwrap_or_else(|_| Err("Container snapshot worker failed.".into())),
-            images
-                .join()
-                .unwrap_or_else(|_| Err("Image snapshot worker failed.".into())),
-            usage
-                .join()
-                .unwrap_or_else(|_| Err("Docker usage snapshot worker failed.".into())),
-            networks
-                .join()
-                .unwrap_or_else(|_| Err("Network snapshot worker failed.".into())),
+            images.map(|worker| worker.join().unwrap_or_else(|_| Err("Image snapshot worker failed.".into())))
+                .unwrap_or_else(|| Err("Image snapshot was not requested.".into())),
+            usage.map(|worker| worker.join().unwrap_or_else(|_| Err("Docker usage snapshot worker failed.".into())))
+                .unwrap_or_else(|| Err("Docker usage snapshot was not requested.".into())),
+            networks.map(|worker| worker.join().unwrap_or_else(|_| Err("Network snapshot worker failed.".into())))
+                .unwrap_or_else(|| Err("Network snapshot was not requested.".into())),
         )
     });
     let volumes = match (&usage, &containers) {
@@ -1905,6 +1915,23 @@ fn resource_snapshot(client: &Client, kind: &str, id: &str, containers: &[Value]
 #[cfg(test)]
 mod resource_deletion_security_tests {
     use super::*;
+    #[test]
+    fn invalid_event_masks_stop_before_engine_access() {
+        for mask in [0, 32, 128, 255] {
+            assert_eq!(events_snapshot(mask).unwrap_err(), "Invalid Docker change mask.");
+        }
+    }
+    #[test]
+    fn event_sources_keep_overview_dependencies_and_skip_unrelated_reads() {
+        for (mask, expected) in [(1,(true,true)),(2,(true,false)),(4,(true,false)),(8,(false,true)),(16,(true,true))] {
+            assert_eq!(snapshot_sources(mask), expected);
+        }
+        for mask in 1..=31 {
+            let (usage, networks) = snapshot_sources(mask);
+            if mask & 23 != 0 { assert!(usage, "Overview requires both image counts and disk usage"); }
+            if mask & 25 != 0 { assert!(networks, "Container and network lists require network data"); }
+        }
+    }
     #[test]
     fn invalid_resource_selection_stops_before_engine_access() {
         for kind in ["volume_delete", "network_delete"] {

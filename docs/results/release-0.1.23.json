@@ -1,0 +1,22 @@
+{
+  "version": "0.1.23",
+  "observedAt": "2026-12-01T10:19:59.310Z",
+  "published": false,
+  "websitePublished": false,
+  "status": "Fresh Windows build pending; startup query and hidden metrics optimization",
+  "authorization": {
+    "userAnswer": "포함시켜 / 계속 진행",
+    "scope": "Build, verify, commit, push and publish the requested optimization as new unsigned 0.1.23 development packages with incomplete antivirus disclosed. Preserve existing releases and all engine data. No new public antivirus upload or private credential access."
+  },
+  "checks": {
+    "dependencyVersionsChanged": false,
+    "lockChangeScope": "Only own DockSlate 0.1.22 to 0.1.23 version"
+  },
+  "files": [],
+  "remaining": [
+    "Fresh EXE/ZIP and exact payload verification",
+    "Actual CPU and RAM on the different affected PC unmeasured",
+    "Unsigned; antivirus analysis incomplete",
+    "Full installation, reboot and rollback unverified"
+  ]
+}

@@ -16,7 +16,7 @@ export function checkCommandTypes() {
   // @ts-expect-error
   const invalid: Promise<string> = backend('containers_list');
   void invalid;
-  void backend('dashboard_snapshot').then(snapshot => {
+  void backend('dashboard_snapshot', {}).then(snapshot => {
     // @ts-expect-error
     const wrong: string = snapshot.containers_list.Ok;
     void wrong;

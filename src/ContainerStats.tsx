@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend, type Container, type ContainerMetric, useContainerMetrics } from './api';
 import { errorMessage, formatBytes, Icon } from './components';
 export function ContainerStats({ container, active, embedded = false }: { container: Container; active: boolean; embedded?: boolean }) {
-  const metrics = useContainerMetrics();
+  const metrics = useContainerMetrics(false);
   const [sample, setSample] = useState<ContainerMetric | undefined>(() => metrics.data?.samples.find(value => value.id === container.id));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

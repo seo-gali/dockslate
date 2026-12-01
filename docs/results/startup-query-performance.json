@@ -1,0 +1,226 @@
+{
+  "date": "2026-11-30",
+  "sourceOnly": true,
+  "publishedReleaseUnchanged": "0.1.22",
+  "baselineCommit": "f417f0bb5e202322042bc337836f81453e7099d7",
+  "problem": [
+    "VHDX file size was confused with container or RAM usage",
+    "MemTotal capacity label was ambiguous",
+    "unvisited BuildKit and WSL inventory ran during startup",
+    "metrics ran without visible consumers, including an empty ID request",
+    "event masks filtered renderer updates but not underlying Docker reads"
+  ],
+  "changes": [
+    "on-demand BuildKit and WSL disk inventory",
+    "single in-flight query handling reused for build targets",
+    "metrics only while list is visible, with resume and late-response guards",
+    "no metrics IPC for empty engines",
+    "mask-aware backend requests with overview dependencies preserved",
+    "capacity and disk content labels; English translation"
+  ],
+  "browser": {
+    "passed": true,
+    "baselineCommit": "f417f0bb5e202322042bc337836f81453e7099d7",
+    "benchmarks": [
+      {
+        "variant": "before",
+        "startup": {
+          "builds_snapshot": 1,
+          "dashboard_snapshot": 1,
+          "startup_settings": 1,
+          "desktop_tray_language": 1,
+          "containers_metrics": 2,
+          "engine_events_start": 1,
+          "docker_events_snapshot": 1
+        },
+        "metrics": {
+          "hiddenBefore": 3,
+          "visible": 3,
+          "hiddenAfter": 4,
+          "resumed": 4
+        },
+        "idleIpcCalls": 0
+      },
+      {
+        "variant": "after",
+        "startup": {
+          "dashboard_snapshot": 1,
+          "startup_settings": 1,
+          "desktop_tray_language": 1,
+          "engine_events_start": 1,
+          "docker_events_snapshot": 1
+        },
+        "metrics": {
+          "hiddenBefore": 0,
+          "visible": 1,
+          "hiddenAfter": 1,
+          "resumed": 2
+        },
+        "idleIpcCalls": 0
+      }
+    ],
+    "checks": [
+      "lazy WSL and BuildKit, capacity label, empty metrics, hidden and resumed metrics, idle zero IPC"
+    ],
+    "rendererExceptions": 0,
+    "scope": "Actual App/React/CSS in hash-verified Chrome, fake Docker IPC; no WSL changes; IPC counts are not total native CPU/RAM or disk measurements"
+  },
+  "sourceSha256": {
+    "src/queries.ts": "9f6c6458b01f3a61213f3d5c7e1a0801c96ca8b4f74bac55a32037a25bdd6846",
+    "src/App.tsx": "1789814a260550dbdcf57ee4e2be3be01d6ba85da4175e25476230ec3741d2fc",
+    "src/ImageBuild.tsx": "ba3a37f048587d4ba807f52072ad1b662ac86de0e8c3fb67deb40f1736a71238",
+    "src/ContainerStats.tsx": "60098f5e02d4ca85ef153e48023ba6fb8d274ac996d50af4117507a94d70a3b5",
+    "src/ContainerUsage.tsx": "3a9d73965a878273326ead4b2db5778aa20214b9d88f7c08f6420f40ed7cdf68",
+    "src/pages/Containers.tsx": "0201b12928811f78df3a7c62959790927c91cf544b1e2bb6f8e684c416764429",
+    "src/pages/DiskManager.tsx": "1466afad19243f32da94db1d0dc12a1402efd7c27bf4b7617f9867781b4c4bd3",
+    "src/pages/Overview.tsx": "80a10f6cfc8d3724babdd7d11a4ace4cd66a5c00de6bc3dc3e394ce133fab623",
+    "src/pages/WslDisks.tsx": "84d7d0f5abaf9c6612cba4ca06940af7e65a897444c7181492dadee834727948",
+    "src/ipc/commands.ts": "95e3696621cd13bda74f7769fdcd8b4419e73c4a30ada1f9103938c2b39ea0bb",
+    "src/ipc/commands.check.ts": "af56d6201035c265cab16ad277f4e5aaa884ae508954c0f57b513346655f06c7",
+    "src/locales.en.ts": "076f41661b1275d665d8ef75eb69ab37227a70f63195c818a6763dc0c03fb10c",
+    "src-tauri/src/docker.rs": "852391dae2b16aed4095b50634b4e22a6ef7cedaf9f3d5efae6569da5b8eadf8",
+    "src-tauri/src/main.rs": "5a8c931dbceec23c7805a0ac48e4b874e67358b1d73c9b393e25e685eeba61db",
+    "scripts/tests/query-lifetime.test.mjs": "66c81b1932c92e0563e69b4a71e5efc053646bba90c8dd10618e538a769dd352"
+  },
+  "verification": {
+    "queryLifetimeTests": {
+      "passed": 9,
+      "failed": 0
+    },
+    "sourceCheck": {
+      "passed": 51,
+      "failed": 0,
+      "skipped": 0,
+      "checks": [
+        "comment ratchet: 8 existing directives/comments, no additions",
+        "workflow pins",
+        "IPC contracts",
+        "secret patterns",
+        "documentation links",
+        "strict TypeScript",
+        "Node tests"
+      ]
+    },
+    "rustTests": {
+      "passed": 37,
+      "failed": 0,
+      "app": 36,
+      "cli": 1,
+      "realWslModified": false
+    },
+    "productionFrontendBuild": {
+      "passed": true,
+      "commands": [
+        "node node_modules/typescript/bin/tsc --noEmit --noUnusedLocals --noUnusedParameters",
+        "node node_modules/vite/bin/vite.js build",
+        "node scripts/copy-guide.mjs"
+      ]
+    },
+    "commands": [
+      {
+        "name": "source-check",
+        "command": "C:\\nvm4w\\nodejs\\node.exe scripts/check.mjs",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 18524
+      },
+      {
+        "name": "frontend-build",
+        "command": "C:\\nvm4w\\nodejs\\node.exe node_modules/vite/bin/vite.js build",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 1799
+      },
+      {
+        "name": "guide-build",
+        "command": "C:\\nvm4w\\nodejs\\node.exe scripts/copy-guide.mjs",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 85
+      },
+      {
+        "name": "rust-tests",
+        "command": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.tools\\cargo\\bin\\cargo.exe test --manifest-path src-tauri/Cargo.toml --locked --offline",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 6612
+      }
+    ]
+  },
+  "environmentFailures": [
+    {
+      "command": "npm run build",
+      "reason": "PowerShell blocked npm.ps1 launcher; no policy was changed. The package build JS steps were run directly with Node."
+    },
+    {
+      "command": "Get-CimInstance Win32_Process for DockSlate",
+      "reason": "Sandbox access denied. No escalation was used to inspect personal processes; no actual native RAM measurement claimed."
+    }
+  ],
+  "unchecked": [
+    "Actual CPU and RAM on the different user PC",
+    "Contents and baseline size of that PC's 2.4 GB VHDX",
+    "Real Docker/WSL performance and fresh installation",
+    "New installer/portable packaging, commit, push and deployment"
+  ],
+  "preserved": [
+    "All WSL registrations, disks, containers, images and volumes",
+    "Global .wslconfig and Windows startup settings",
+    "Existing public 0.1.22 files and checksums",
+    "Dependency versions and lock files"
+  ],
+  "decisions": {
+    "path": "C:/Users/Public/Documents/ESTsoft/CreatorTemp/DockSlate-startup-performance-decisions.html",
+    "sha256": "69b0add5cb2dba7dca2b7561982bb4e734993ef32608e226056eb9a8954126e7",
+    "layout": {
+      "width": 1280,
+      "height": 720,
+      "scrollWidth": 1280,
+      "scrollHeight": 720,
+      "redFirst": true
+    }
+  },
+  "references": [
+    {
+      "url": "https://learn.microsoft.com/en-us/windows/wsl/disk-space",
+      "supports": "WSL stores Linux files in an expanding VHD; file size differs from free/used logical storage"
+    },
+    {
+      "url": "https://docs.docker.com/reference/api/engine/version/v1.57/schemas/SystemInfo/",
+      "supports": "MemTotal is total available host memory, not current process memory"
+    }
+  ],
+  "changedFiles": [
+    "docs/DESIGN.md",
+    "docs/REQUEST_STATUS.md",
+    "docs/USER_GUIDE.md",
+    "docs/adr/0004-query-ui-and-verification-contracts.md",
+    "src-tauri/src/docker.rs",
+    "src-tauri/src/main.rs",
+    "src/App.tsx",
+    "src/ContainerStats.tsx",
+    "src/ContainerUsage.tsx",
+    "src/ImageBuild.tsx",
+    "src/ipc/commands.check.ts",
+    "src/ipc/commands.ts",
+    "src/locales.en.ts",
+    "src/pages/Containers.tsx",
+    "src/pages/DiskManager.tsx",
+    "src/pages/Overview.tsx",
+    "src/pages/WslDisks.tsx",
+    "src/queries.ts",
+    "docs/results/startup-query-performance.json",
+    "scripts/tests/query-lifetime.test.mjs"
+  ],
+  "deletedFiles": [],
+  "documentConflicts": [
+    {
+      "previous": "Overview labelled Docker MemTotal as generic memory",
+      "resolution": "Changed to engine memory capacity; guide distinguishes current RAM"
+    },
+    {
+      "previous": "Documentation did not state unvisited BuildKit/WSL and hidden statistics behavior",
+      "resolution": "Updated USER_GUIDE, DESIGN, REQUEST_STATUS and ADR 0004 from actual code; public 0.1.22 explicitly unchanged"
+    }
+  ]
+}
