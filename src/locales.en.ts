@@ -908,4 +908,12 @@ export const english: Readonly<Record<string, string>> = {
   "DockSlate 창을 열지 않고 엔진만 시작할 수도 있습니다.": "The engine can start without opening the DockSlate window.",
   "자동 시작 설정을 저장하지 못했습니다.": "Could not save automatic start settings.",
   "CPU 1개 = 100% · {count}개 합산 최대 {max}%": "One CPU = 100% · {count} CPUs, up to {max}% combined",
+  "환경 파일 선택": "Choose environment file",
+  "이 프로젝트를 신뢰하며, Compose가 참조하는 설정·환경 파일 읽기를 허용합니다.": "I trust this project and allow reading the configuration and environment files referenced by Compose.",
+  "환경 변수 값은 표시하지 않습니다. 기본 .env와 시스템 환경 변수는 자동으로 읽지 않습니다.": "Environment values are hidden. The default .env and system environment variables are not loaded automatically.",
+  "구성 확인": "Review configuration",
+  "Compose 빌드": "Build Compose",
+  "Compose의 프로젝트·이미지·리소스 이름을 유지합니다. 기존 대상과 충돌하면 덮어쓰지 않습니다.": "Compose project, image and resource names are preserved. Existing resources are not overwritten on a collision.",
+  "빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요.": "The build reads files according to Dockerfile and .dockerignore. Check that secret files are excluded from the build.",
+  "Docker 소켓 연결은 컨테이너에 전용 엔진 제어 권한을 줍니다. 읽기 전용 연결도 Docker API 호출을 막지 않습니다.": "A Docker socket mount gives the container control of the owned engine. A read-only mount still allows Docker API calls.",
 };

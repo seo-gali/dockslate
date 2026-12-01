@@ -34,7 +34,7 @@ Windows에서 Docker 컨테이너를 관리하는 데스크톱 앱입니다. 전
 
 ### Dockerfile·Compose 실행
 
-**빌드 → 파일에서 빌드**에서 Dockerfile 또는 Compose 파일을 선택하면 빌드합니다. Dockerfile로 만든 이미지는 **로컬 이미지 → 실행**에서 실행하고, Compose는 빌드 후 **실행 미리보기**에서 설정을 확인해 실행합니다.
+**빌드 → 파일에서 빌드**에서 Dockerfile은 선택 후 빌드합니다. 현재 수정 소스의 Compose는 파일·환경 파일을 선택하고 읽기를 승인한 뒤 **구성 확인 → Compose 빌드 → 실행 미리보기**로 진행합니다. Dockerfile로 만든 이미지는 **로컬 이미지 → 실행**에서 실행합니다. 변수 치환과 YAML 앵커는 공식 Compose로 처리하고, 지정한 프로젝트·이미지·네트워크·볼륨 이름을 보존합니다.
 
 바로 실행해 볼 수 있는 [Node.js 웹 서버 예제](examples/basic-web/README.md)를 제공합니다. `Dockerfile`·`compose.yaml`·`server.mjs`·`.dockerignore`를 같은 폴더에 두고 선택하세요.
 

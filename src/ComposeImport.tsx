@@ -17,6 +17,9 @@ interface Options {
 }
 
 export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Options = {}) {
+  const [selection, setSelection] = useState<ImportFileSelection | null>(null);
+  const [environmentPath, setEnvironmentPath] = useState<string | null>(null);
+  const [trusted, setTrusted] = useState(false);
   const [preview, setPreview] = useState<ComposePreview | null>(null);
   const [job, setJob] = useState<ComposeJob | null>(null);
   const [approval, setApproval] = useState<ComposeRunPreview | null>(null);
@@ -58,13 +61,13 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     if (busy || request.current) return;
     request.current = true; setWorking(true); setError(null); setPollError(null);
     let selectedToken: string | null = null;
-    let previewReady = false;
     try {
       const selected = await backend('compose_pick_file', { kind });
       if (!selected.token || !selected.path) return;
       selectedToken = selected.token;
-      if (preview) await backend('compose_discard', { id: preview.token });
+      if (selection?.token) await backend('compose_discard', { id: selection.token });
       setPreview(null); setJob(null); setApproval(null);
+      setSelection(null); setEnvironmentPath(null); setTrusted(false);
       if (kind === 'dockerfile') {
         if (!callbacks.current.onDockerfileSelected) throw new Error('Dockerfile 빌드 연결이 없습니다. 이미지 빌드에서 파일을 선택하세요.');
         await callbacks.current.onDockerfileSelected(selected);
@@ -72,17 +75,38 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
         selectedToken = null;
         return;
       }
-      const value = await backend('compose_preview', { id: selected.token });
-      setPreview(value);
-      previewReady = true;
-      setJob(await backend('compose_build_start', { id: selected.token }));
+      setSelection(selected);
+      selectedToken = null;
     } catch (failure) {
       setError(errorMessage(failure));
-      if (selectedToken && !previewReady) {
+      if (selectedToken) {
         try { await backend('compose_discard', { id: selectedToken }); }
         catch (cleanupFailure) { setError(`${errorMessage(failure)} 파일 잠금 해제 실패: ${errorMessage(cleanupFailure)}`); }
       }
     }
+    finally { request.current = false; setWorking(false); }
+  };
+  const chooseEnvironment = async () => {
+    if (!selection?.token || busy || request.current) return;
+    request.current = true; setWorking(true); setError(null);
+    try {
+      const value = await backend('compose_pick_env_file', { id: selection.token });
+      if (value.path) { setEnvironmentPath(value.path); setPreview(null); setJob(null); setApproval(null); }
+    } catch (failure) { setError(errorMessage(failure)); }
+    finally { request.current = false; setWorking(false); }
+  };
+  const load = async () => {
+    if (!selection?.token || !trusted || busy || request.current) return;
+    request.current = true; setWorking(true); setError(null); setPreview(null); setJob(null); setApproval(null);
+    try { setPreview(await backend('compose_preview', { id: selection.token, approved: true })); }
+    catch (failure) { setError(errorMessage(failure)); }
+    finally { request.current = false; setWorking(false); }
+  };
+  const build = async () => {
+    if (!preview || busy || request.current) return;
+    request.current = true; setWorking(true); setError(null);
+    try { setJob(await backend('compose_build_start', { id: preview.token })); }
+    catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
   const prepareRun = async () => {
@@ -100,11 +124,11 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     finally { setApproval(null); setAcknowledged(false); request.current = false; setWorking(false); }
   };
   const discard = async () => {
-    if (!preview || busy || request.current) return;
+    if (!selection?.token || busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
-    try { await backend('compose_discard', { id: preview.token }); setPreview(null); setJob(null); setApproval(null); }
+    try { await backend('compose_discard', { id: selection.token }); setSelection(null); setEnvironmentPath(null); setTrusted(false); setPreview(null); setJob(null); setApproval(null); }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
-  return { preview, job, approval, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
+  return { selection, environmentPath, trusted, setTrusted, chooseEnvironment, load, build, preview, job, approval, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
 }

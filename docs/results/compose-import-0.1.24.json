@@ -1,0 +1,62 @@
+{
+  "version": "0.1.24",
+  "observedAt": "2026-12-01T12:53:32.915Z",
+  "implementationComplete": true,
+  "checks": {
+    "rustComposeTests": 6,
+    "hookTests": 2,
+    "officialWindowsComposeChecks": 11,
+    "actualReactFakeIpcChecks": 5,
+    "fullNodeTests": 55,
+    "fullRustTests": 42,
+    "sourceChecks": [
+      {
+        "name": "check",
+        "command": "C:\\nvm4w\\nodejs\\node.exe scripts/check.mjs",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 18824
+      },
+      {
+        "name": "frontend-build",
+        "command": "C:\\nvm4w\\nodejs\\node.exe node_modules/vite/bin/vite.js build",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 1704
+      },
+      {
+        "name": "guide-build",
+        "command": "C:\\nvm4w\\nodejs\\node.exe scripts/copy-guide.mjs",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 85
+      },
+      {
+        "name": "rust-check",
+        "command": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.tools\\cargo\\bin\\cargo.exe test --manifest-path src-tauri/Cargo.toml --locked --offline",
+        "exitCode": 0,
+        "error": null,
+        "durationMs": 12154
+      }
+    ]
+  },
+  "sourceFiles": [
+    "src-tauri/src/compose.rs",
+    "src-tauri/src/main.rs",
+    "src/ComposeImport.tsx",
+    "src/ComposeImportPanel.tsx",
+    "src/ipc/commands.ts",
+    "src/ipc/contracts/compose.ts"
+  ],
+  "boundaries": {
+    "ambientEnvironmentRead": false,
+    "defaultEnvAutoRead": false,
+    "rawSecretValuesRendered": false,
+    "unsupportedIncludesAndSecretsRead": false,
+    "existingEngineDataChanged": false
+  },
+  "remaining": [
+    "Real user project build/run and service database migration not performed",
+    "Full installation, reboot and rollback unverified"
+  ]
+}

@@ -668,8 +668,12 @@ async fn compose_pick_file(kind: String) -> Result<Value, String> {
     read(move || compose::pick_file(kind)).await
 }
 #[tauri::command]
-async fn compose_preview(id: String) -> Result<Value, String> {
-    read(move || compose::preview(id)).await
+async fn compose_pick_env_file(id: String) -> Result<Value, String> {
+    read(move || compose::pick_env_file(id)).await
+}
+#[tauri::command]
+async fn compose_preview(id: String, approved: bool) -> Result<Value, String> {
+    read(move || compose::preview(id, approved)).await
 }
 #[tauri::command]
 async fn compose_build_start(id: String) -> Result<Value, String> {
@@ -750,7 +754,7 @@ fn main() {
     tauri::Builder::default()
         .setup(tray::setup)
         .invoke_handler(tauri::generate_handler![
- network_delete_preview, network_delete_execute, image_removal_preview, image_removal_execute, compose_pick_file, compose_preview, compose_build_start, compose_run_preview, compose_run_start, compose_job_status, compose_discard,
+ network_delete_preview, network_delete_execute, image_removal_preview, image_removal_execute, compose_pick_file, compose_pick_env_file, compose_preview, compose_build_start, compose_run_preview, compose_run_start, compose_job_status, compose_discard,
             volumes_list, volume_inspect, volume_create, volume_clone, volume_browse, volume_file_preview,
             volume_pick_archive, volume_export, volume_import_preview, volume_destructive_preview, volume_execute, volume_discard_preview, volume_job_status,
             builds_snapshot, builds_builder_inspect, builds_history_list, builds_history_detail, builds_builder_change, builds_transfer_start, builds_transfer_status, builds_pick_file,

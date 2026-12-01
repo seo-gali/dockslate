@@ -5,17 +5,17 @@
     {
       "file": "package-lock.json",
       "normalization": "LF",
-      "sha256": "31b5379ed9dd0ed72398f5fc34cec93254240dfead9fc48e77e5b3deca7fc136"
+      "sha256": "2f7ac435bc2dc6766e2409d72c9c652010876a9baf0888b5d6b98bca0641711c"
     },
     {
       "file": "src-tauri/Cargo.lock",
       "normalization": "LF",
-      "sha256": "256f3def4969198535c326a52470aaa7d2e7b9277a782acf4235ae04f5f7227f"
+      "sha256": "8e32fe4ea818cd9689bb3e0a9f2f404882aab2b7b427aa70b6b6a0b4eb3201a4"
     },
     {
       "file": "src-tauri/Cargo.toml",
       "normalization": "LF",
-      "sha256": "371ae3804175b8b3b873dd05387de74f85bc5f8bacda60ffff8464f082a32921"
+      "sha256": "f8fc082418269a1eb5570479a8ae33440e5c90c338ae29a4bc097fc339f09602"
     },
     {
       "file": "scripts/windows-docker.manifest.json",
@@ -12698,6 +12698,67 @@
       "licenseFamilies": [
         "Apache-2.0"
       ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "yaml-rust2",
+      "version": "0.13.0",
+      "license": "MIT OR Apache-2.0",
+      "scope": "Windows normal/build graph, conservatively included",
+      "repository": "https://github.com/Ethiraric/yaml-rust2",
+      "texts": [
+        {
+          "name": "Apache-LICENSE",
+          "file": "texts/278f0e5c23f023a2f1af8d528dd5c29dc3a5ea2dd63558aa8d4f077c09e037c7.txt",
+          "sha256": "278f0e5c23f023a2f1af8d528dd5c29dc3a5ea2dd63558aa8d4f077c09e037c7"
+        },
+        {
+          "name": "MIT-LICENSE",
+          "file": "texts/3dd30063cdb4a378736348c215cb84b78b0711ba7e39903162cae5ce71dc9757.txt",
+          "sha256": "3dd30063cdb4a378736348c215cb84b78b0711ba7e39903162cae5ce71dc9757"
+        }
+      ],
+      "sourceArchiveSha256": "57e5b818a27a4cd30884ea380857a5e56f7ec3ba24a3990a3cc0b95af3238e18",
+      "sourceArchiveUrl": "https://static.crates.io/crates/yaml-rust2/yaml-rust2-0.13.0.crate"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "arraydeque",
+      "version": "0.5.1",
+      "license": "MIT/Apache-2.0",
+      "scope": "Windows normal/build graph, conservatively included",
+      "repository": "https://github.com/andylokandy/arraydeque",
+      "texts": [
+        {
+          "name": "LICENSE",
+          "file": "texts/0aab2eeeaa27c8e946c235e5e605c6d52cb0a56d254c660bdcf618d6f7faf4af.txt",
+          "sha256": "0aab2eeeaa27c8e946c235e5e605c6d52cb0a56d254c660bdcf618d6f7faf4af"
+        }
+      ],
+      "sourceArchiveSha256": "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236",
+      "sourceArchiveUrl": "https://static.crates.io/crates/arraydeque/arraydeque-0.5.1.crate"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "hashlink",
+      "version": "0.12.2",
+      "license": "MIT OR Apache-2.0",
+      "scope": "Windows normal/build graph, conservatively included",
+      "repository": "https://github.com/djc/hashlink",
+      "texts": [
+        {
+          "name": "LICENSE-APACHE",
+          "file": "texts/c144680885b29e4719e2a51f0aab5439a1e02d980692b5aaf086cae12727f28b.txt",
+          "sha256": "c144680885b29e4719e2a51f0aab5439a1e02d980692b5aaf086cae12727f28b"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "file": "texts/e915669a595b11a200873df8286561881b0e04932f6412a585db6297ba0bc97c.txt",
+          "sha256": "e915669a595b11a200873df8286561881b0e04932f6412a585db6297ba0bc97c"
+        }
+      ],
+      "sourceArchiveSha256": "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb",
+      "sourceArchiveUrl": "https://static.crates.io/crates/hashlink/hashlink-0.12.2.crate"
     }
   ],
   "texts": [
@@ -14660,6 +14721,31 @@
       "file": "texts/4496ed3ad571fb90f8abd650c6973565c834d650cff2d2c57cb970ff462dc4bf.txt",
       "bytes": 446,
       "sha256": "4496ed3ad571fb90f8abd650c6973565c834d650cff2d2c57cb970ff462dc4bf"
+    },
+    {
+      "file": "texts/278f0e5c23f023a2f1af8d528dd5c29dc3a5ea2dd63558aa8d4f077c09e037c7.txt",
+      "bytes": 10307,
+      "sha256": "278f0e5c23f023a2f1af8d528dd5c29dc3a5ea2dd63558aa8d4f077c09e037c7"
+    },
+    {
+      "file": "texts/3dd30063cdb4a378736348c215cb84b78b0711ba7e39903162cae5ce71dc9757.txt",
+      "bytes": 1107,
+      "sha256": "3dd30063cdb4a378736348c215cb84b78b0711ba7e39903162cae5ce71dc9757"
+    },
+    {
+      "file": "texts/0aab2eeeaa27c8e946c235e5e605c6d52cb0a56d254c660bdcf618d6f7faf4af.txt",
+      "bytes": 1101,
+      "sha256": "0aab2eeeaa27c8e946c235e5e605c6d52cb0a56d254c660bdcf618d6f7faf4af"
+    },
+    {
+      "file": "texts/c144680885b29e4719e2a51f0aab5439a1e02d980692b5aaf086cae12727f28b.txt",
+      "bytes": 10849,
+      "sha256": "c144680885b29e4719e2a51f0aab5439a1e02d980692b5aaf086cae12727f28b"
+    },
+    {
+      "file": "texts/e915669a595b11a200873df8286561881b0e04932f6412a585db6297ba0bc97c.txt",
+      "bytes": 1133,
+      "sha256": "e915669a595b11a200873df8286561881b0e04932f6412a585db6297ba0bc97c"
     }
   ],
   "sources": [

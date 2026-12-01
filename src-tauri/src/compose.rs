@@ -26,6 +26,7 @@ struct Selection {
     root: PathBuf,
     _pins: Vec<File>,
     source: Vec<u8>,
+    env_file: Option<PathBuf>,
     project: String,
     prepared: Option<Prepared>,
     run: Option<RunPreview>,
@@ -229,6 +230,7 @@ pub fn pick_file(kind: String) -> Result<Value, String> {
             root,
             _pins: pins,
             source,
+            env_file: None,
             prepared: None,
             run: None,
             built: false,
@@ -242,34 +244,152 @@ fn selected<'a>(guard: &'a mut Option<Selection>, id: &str) -> Result<&'a mut Se
         .filter(|value| value.token == id)
         .ok_or_else(|| "파일 선택이 만료되었습니다. 파일을 다시 선택하세요.".into())
 }
-fn source_safe(source: &[u8]) -> Result<(), String> {
-    let value = std::str::from_utf8(source)
-        .map_err(|_| "UTF-8 Compose 파일을 선택하세요.")?
-        .to_ascii_lowercase();
-    if value.contains('$')
-        || value.contains('\\')
-        || value.contains('!')
-        || value
-            .chars()
-            .any(|value| value.is_control() && !['\r', '\n', '\t'].contains(&value))
-    {
-        return Err("환경 변수 치환·역슬래시 이스케이프·YAML 태그는 가져오기에서 지원하지 않습니다. 값과 경로를 명시한 Compose 파일을 선택하세요.".into());
+pub fn pick_env_file(id: String) -> Result<Value, String> {
+    if is_busy() {
+        return Err("가져오기 작업이 진행 중입니다.".into());
     }
-    if [
-        "include",
-        "extends",
-        "env_file",
-        "label_file",
-        "secrets",
-        "configs",
-        "credential_spec",
-    ]
-    .iter()
-    .any(|key| value.contains(key))
-    {
-        return Err("include·extends·env_file·label_file·secrets·configs·credential_spec 참조는 지원하지 않습니다. 선택하지 않은 파일이나 비밀 파일은 읽지 않습니다.".into());
+    #[cfg(windows)]
+    let path = picker::pick("environment")?;
+    #[cfg(not(windows))]
+    let path: Option<String> = None;
+    let Some(path) = path else {
+        return Ok(json!({"path":null}));
+    };
+    let (file, _, pins, _) = selected_path(&path)?;
+    let mut guard = store()
+        .lock()
+        .map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
+    if is_busy() {
+        return Err("가져오기 작업이 진행 중입니다.".into());
     }
-    Ok(())
+    let selection = selected(&mut guard, &id)?;
+    selection.env_file = Some(file.clone());
+    selection._pins.extend(pins);
+    selection.prepared = None;
+    selection.run = None;
+    selection.built = false;
+    Ok(json!({"path":display(&file)?}))
+}
+fn yaml_document(source: &[u8]) -> Result<yaml_rust2::Yaml, String> {
+    use yaml_rust2::parser::{Event, Parser};
+    let source = std::str::from_utf8(source).map_err(|_| "UTF-8 Compose 파일을 선택하세요.")?;
+    let mut parser = Parser::new_from_str(source);
+    let mut anchors = std::collections::HashMap::<usize, usize>::new();
+    let mut stack = vec![(0, 0usize)];
+    for _ in 0..100_000 {
+        let (event, _) = parser
+            .next_token()
+            .map_err(|_| "Compose YAML 문법을 확인하세요.")?;
+        let (anchor, weight) = match event {
+            Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
+                if stack.len() >= 64 {
+                    return Err("Compose YAML 중첩 한도(64)를 초과했습니다.".into());
+                }
+                stack.push((anchor, 128));
+                continue;
+            }
+            Event::SequenceEnd | Event::MappingEnd => {
+                stack.pop().ok_or("Compose YAML 구성을 확인하세요.")?
+            }
+            Event::Scalar(ref value, _, anchor, _) => (anchor, value.len() + 128),
+            Event::Alias(anchor) => (
+                0,
+                *anchors
+                    .get(&anchor)
+                    .ok_or("Compose YAML 별칭을 확인하세요.")?,
+            ),
+            Event::StreamEnd => {
+                let mut documents = yaml_rust2::YamlLoader::load_from_str(source)
+                    .map_err(|_| "Compose YAML 문법을 확인하세요.")?;
+                if documents.len() != 1 || !documents[0].is_hash() {
+                    return Err("Compose 파일에는 하나의 설정 객체가 필요합니다.".into());
+                }
+                return Ok(documents.remove(0));
+            }
+            _ => continue,
+        };
+        if anchor != 0 {
+            anchors.insert(anchor, weight);
+        }
+        let parent = stack.last_mut().ok_or("Compose YAML 구성을 확인하세요.")?;
+        parent.1 = parent
+            .1
+            .checked_add(weight)
+            .filter(|size| *size <= 8 * 1024 * 1024)
+            .ok_or("Compose YAML 별칭 확장 한도를 초과했습니다.")?;
+    }
+    Err("Compose YAML 항목 한도(100,000)를 초과했습니다.".into())
+}
+fn yaml_value<'a>(value: &'a yaml_rust2::Yaml, key: &str) -> Option<&'a yaml_rust2::Yaml> {
+    use yaml_rust2::Yaml;
+    if let Some(values) = value.as_vec() {
+        return values.iter().find_map(|value| yaml_value(value, key));
+    }
+    let map = value.as_hash()?;
+    map.get(&Yaml::String(key.into())).or_else(|| {
+        map.get(&Yaml::String("<<".into()))
+            .and_then(|value| yaml_value(value, key))
+    })
+}
+fn source_safe(source: &[u8], root: &Path) -> Result<(bool, Vec<File>), String> {
+    use yaml_rust2::Yaml;
+    let document = yaml_document(source)?;
+    for key in ["include", "secrets", "configs"] {
+        if yaml_value(&document, key).is_some_and(|value| !value.is_null()) {
+            return Err(format!(
+                "Compose의 {key} 파일 참조는 아직 지원하지 않습니다. 해당 참조는 읽지 않았습니다."
+            ));
+        }
+    }
+    let mut pins = Vec::new();
+    let mut services = vec![yaml_value(&document, "services").ok_or("Compose 서비스가 없습니다.")?];
+    while let Some(group) = services.pop() {
+        if let Some(values) = group.as_vec() {
+            services.extend(values);
+            continue;
+        }
+        for (name, service) in group.as_hash().ok_or("Compose 서비스 형식을 확인하세요.")?
+        {
+            if name.as_str() == Some("<<") {
+                services.push(service);
+                continue;
+            }
+            for key in ["extends", "credential_spec"] {
+                if yaml_value(service, key).is_some_and(|value| !value.is_null()) {
+                    return Err(format!("서비스의 {key} 참조는 아직 지원하지 않습니다. 해당 참조는 읽지 않았습니다."));
+                }
+            }
+            for key in ["env_file", "label_file"] {
+                let Some(value) = yaml_value(service, key) else {
+                    continue;
+                };
+                let files = value
+                    .as_vec()
+                    .map(Vec::as_slice)
+                    .unwrap_or(std::slice::from_ref(value));
+                for file in files {
+                    let path = file
+                        .as_str()
+                        .or_else(|| yaml_value(file, "path").and_then(Yaml::as_str))
+                        .ok_or_else(|| format!("{key} 경로를 확인하세요."))?;
+                    if path.contains('$') {
+                        return Err(format!("{key}의 파일 경로에는 변수를 사용할 수 없습니다. 환경 변수 값의 치환은 지원합니다."));
+                    }
+                    let file = relative(root, path)?;
+                    let metadata =
+                        fs::metadata(&file).map_err(|_| "참조 파일 정보를 읽을 수 없습니다.")?;
+                    if !metadata.is_file() || metadata.len() > FILE_LIMIT {
+                        return Err("참조 설정 파일은 1 MiB 이하의 일반 파일이어야 합니다.".into());
+                    }
+                    pins.push(pin(&file, false)?);
+                }
+            }
+        }
+    }
+    Ok((
+        yaml_value(&document, "name").is_some_and(|value| !value.is_null()),
+        pins,
+    ))
 }
 fn system_wsl() -> Result<PathBuf, String> {
     #[cfg(windows)]
@@ -304,6 +424,7 @@ fn command(
     project: &str,
     config: &[u8],
     operation: &str,
+    env_file: Option<&str>,
 ) -> Result<Vec<u8>, String> {
     let mutation = matches!(operation, "build" | "up");
     verify(client)?;
@@ -333,6 +454,8 @@ fn command(
     arguments.extend(
         [
             "/usr/bin/env",
+            "--chdir",
+            root,
             "-i",
             "PATH=/usr/bin:/bin",
             "HOME=/nonexistent",
@@ -349,10 +472,14 @@ fn command(
             "never",
             "--progress",
             "plain",
+        ]
+        .into_iter()
+        .map(String::from),
+    );
+    arguments.extend(
+        [
             "--env-file",
-            "/dev/null",
-            "--project-name",
-            project,
+            env_file.unwrap_or("/dev/null"),
             "--project-directory",
             root,
             "--file",
@@ -361,18 +488,14 @@ fn command(
         .into_iter()
         .map(String::from),
     );
+    if operation != "config" || !project.is_empty() {
+        arguments.extend(["--project-name", project].into_iter().map(String::from));
+    }
     match operation {
         "config" => arguments.extend(
-            [
-                "config",
-                "--format",
-                "json",
-                "--no-env-resolution",
-                "--no-interpolate",
-                "--no-path-resolution",
-            ]
-            .into_iter()
-            .map(String::from),
+            ["config", "--format", "json", "--no-path-resolution"]
+                .into_iter()
+                .map(String::from),
         ),
         "build" => arguments.extend(
             ["build", "--builder", "default"]
@@ -396,6 +519,22 @@ fn command(
     let output = crate::process::execute(&system_wsl()?, &arguments, Some(config), Duration::from_secs(seconds + 10), OUTPUT_LIMIT)
         .map_err(|_| if mutation { "Compose 작업이 시간 또는 출력 한도를 초과했습니다. 부분 결과가 남을 수 있으므로 전체 새로고침 후 확인하세요.".to_owned() } else { "Compose 구성을 제한 시간 안에 읽을 수 없습니다.".to_owned() })?;
     if !output.status.success() {
+        if operation == "config" {
+            let message = String::from_utf8_lossy(&output.stderr);
+            if let Some(name) = message
+                .split("required variable ")
+                .nth(1)
+                .and_then(|value| value.split_whitespace().next())
+                .filter(|name| {
+                    !name.is_empty()
+                        && name
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                })
+            {
+                return Err(format!("필수 환경 변수 {name}가 없습니다. 환경 파일을 선택한 뒤 구성을 다시 확인하세요."));
+            }
+        }
         return Err(format!("Compose {operation} 작업 실패 (종료 코드 {}). 원본 구성 또는 전용 WSL의 Compose 지원을 확인하세요. 비밀 값 보호를 위해 원본 명령 출력은 표시하지 않습니다.{}", output.status.code().map_or_else(|| "미확인".into(), |code| code.to_string()), if mutation { " 부분 생성된 리소스가 있을 수 있으므로 전체 새로고침으로 확인하세요." } else { "" }));
     }
     verify(client)?;
@@ -413,11 +552,13 @@ fn keys(value: &Value, allowed: &[&str], location: &str) -> Result<(), String> {
     let object = value
         .as_object()
         .ok_or_else(|| format!("{location} 형식을 확인하세요."))?;
-    if object
+    if let Some(key) = object
         .keys()
-        .any(|key| !key.starts_with("x-") && !allowed.contains(&key.as_str()))
+        .find(|key| !key.starts_with("x-") && !allowed.contains(&key.as_str()))
     {
-        return Err(format!("{location}에 가져오기에서 지원하지 않는 옵션이 있습니다. 권한·장치·호스트 공유·외부 입력 옵션은 허용하지 않습니다."));
+        return Err(format!(
+            "{location}의 {key} 옵션은 가져오기에서 지원하지 않습니다."
+        ));
     }
     Ok(())
 }
@@ -465,8 +606,9 @@ fn service_summary(name: &str, service: &Value, build: Value) -> Value {
 }
 fn normalize(
     selection: &Selection,
-    client: &crate::docker::Client,
+    engine_id: &str,
     mut config: Value,
+    guest_path: impl Fn(&Path) -> Result<String, String>,
 ) -> Result<Prepared, String> {
     keys(
         &config,
@@ -521,6 +663,17 @@ fn normalize(
                 "mem_reservation",
                 "pids_limit",
                 "platform",
+                "container_name",
+                "pull_policy",
+                "annotations",
+                "attach",
+                "extra_hosts",
+                "dns",
+                "dns_search",
+                "dns_opt",
+                "tmpfs",
+                "shm_size",
+                "ulimits",
             ],
             "서비스",
         )?;
@@ -556,8 +709,8 @@ fn normalize(
             {
                 return Err("빌드 Dockerfile은 1 MiB 이하의 일반 파일이어야 합니다.".into());
             }
-            let guest_context = client.transport.build_path(&display(&context)?)?;
-            let guest_file = client.transport.build_path(&display(&dockerfile)?)?;
+            let guest_context = guest_path(&context)?;
+            let guest_file = guest_path(&dockerfile)?;
             build["context"] = json!(guest_context);
             build["dockerfile"] = json!(guest_file);
             build_summary =
@@ -565,11 +718,9 @@ fn normalize(
             if !contexts.contains(&context) {
                 contexts.push(context);
             }
-            service["image"] = json!(format!(
-                "{}-{}:import",
-                selection.project,
-                name.to_ascii_lowercase()
-            ));
+            if service["image"].is_null() {
+                service["image"] = json!(format!("{}-{}:latest", selection.project, name));
+            }
         }
         let image = service["image"].as_str().unwrap_or("");
         if image.is_empty()
@@ -581,18 +732,32 @@ fn normalize(
         {
             return Err("각 서비스에 로컬 이미지 또는 빌드 구성이 필요합니다.".into());
         }
-        if let Some(mounts) = service["volumes"].as_array() {
+        if let Some(mounts) = service["volumes"].as_array_mut() {
             for mount in mounts {
                 keys(
                     mount,
-                    &["type", "source", "target", "read_only", "volume"],
+                    &[
+                        "type",
+                        "source",
+                        "target",
+                        "read_only",
+                        "volume",
+                        "bind",
+                        "tmpfs",
+                        "consistency",
+                    ],
                     "볼륨 연결",
                 )?;
-                if text(mount, "type") != "volume" || !valid_name(text(mount, "source")) {
-                    return Err("서비스 볼륨은 Compose가 새로 만드는 이름 있는 볼륨만 지원합니다. 호스트·소켓·런타임 디스크 경로는 연결하지 않습니다.".into());
-                }
-                if !mount["volume"].is_null() {
-                    keys(&mount["volume"], &["nocopy"], "볼륨 옵션")?;
+                match text(mount, "type") {
+                    "volume" if mount["source"].is_null() || valid_name(text(mount, "source")) => {},
+                    "tmpfs" => {},
+                    "bind" if text(mount, "source") == "/var/run/docker.sock" && text(mount, "target") == "/var/run/docker.sock" => {},
+                    "bind" => {
+                        let source = relative(&selection.root, text(mount, "source"))?;
+                        mount["source"] = json!(guest_path(&source)?);
+                        mount["bind"]["create_host_path"] = json!(false);
+                    },
+                    _ => return Err("볼륨 연결 종류 또는 경로를 확인하세요. bind는 프로젝트 내부 경로와 전용 엔진의 Docker 소켓만 지원합니다.".into()),
                 }
             }
         }
@@ -622,7 +787,21 @@ fn normalize(
         if let Some(networks) = service["networks"].as_object() {
             for options in networks.values() {
                 if !options.is_null() {
-                    keys(options, &["aliases"], "서비스 네트워크")?;
+                    keys(
+                        options,
+                        &[
+                            "aliases",
+                            "ipv4_address",
+                            "ipv6_address",
+                            "link_local_ips",
+                            "priority",
+                            "gw_priority",
+                            "mac_address",
+                            "interface_name",
+                            "driver_opts",
+                        ],
+                        "서비스 네트워크",
+                    )?;
                 }
             }
         }
@@ -669,6 +848,7 @@ fn normalize(
                             "attachable",
                             "enable_ipv6",
                             "enable_ipv4",
+                            "ipam",
                         ]
                     },
                     "프로젝트 리소스",
@@ -687,7 +867,13 @@ fn normalize(
                             .into(),
                     );
                 }
-                let owned = format!("{}_{}", selection.project, name);
+                let owned = value["name"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| format!("{}_{}", selection.project, name));
+                if !valid_name(&owned) {
+                    return Err("볼륨 또는 네트워크의 실제 이름을 확인하세요.".into());
+                }
                 value["name"] = json!(owned);
                 labels(&mut value["labels"], &selection.token)?;
                 resources.push(json!({"kind":category,"key":name,"name":owned}));
@@ -695,9 +881,19 @@ fn normalize(
         }
     }
     let (fingerprint, _) = context_snapshot(&contexts)?;
-    let summary = json!({"token":selection.token,"path":display(&selection.file)?,"contextPath":display(&selection.root)?,"project":selection.project,"engineId":client.identity,"services":summaries,"resources":resources,"hasBuild":has_build,"contextFingerprint":fingerprint,"warnings":["빌드는 새 DockSlate 전용 이미지 태그를 사용합니다. 컨테이너 실행은 빌드 뒤 별도로 승인합니다.","이미지 전용 서비스는 로컬 이미지가 있어야 실행할 수 있습니다. 실행 중 이미지를 자동으로 내려받지 않습니다.","빌드 중 전용 WSL이 프로젝트 빌드 폴더를 읽으며 캐시와 이미지가 디스크를 사용합니다."]});
+    let mut warnings = vec!["Compose의 프로젝트·이미지·리소스 이름을 유지합니다. 기존 대상과 충돌하면 덮어쓰지 않습니다.", "이미지 전용 서비스는 로컬 이미지가 있어야 실행할 수 있습니다. 실행 중 이미지를 자동으로 내려받지 않습니다.", "빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요."];
+    if summaries.iter().any(|service| {
+        service["volumes"].as_array().is_some_and(|mounts| {
+            mounts
+                .iter()
+                .any(|mount| text(mount, "source") == "/var/run/docker.sock")
+        })
+    }) {
+        warnings.push("Docker 소켓 연결은 컨테이너에 전용 엔진 제어 권한을 줍니다. 읽기 전용 연결도 Docker API 호출을 막지 않습니다.");
+    }
+    let summary = json!({"token":selection.token,"path":display(&selection.file)?,"contextPath":display(&selection.root)?,"project":selection.project,"engineId":engine_id,"services":summaries,"resources":resources,"hasBuild":has_build,"contextFingerprint":fingerprint,"warnings":warnings});
     Ok(Prepared {
-        engine_id: client.identity.clone(),
+        engine_id: engine_id.into(),
         config,
         summary,
         contexts,
@@ -724,36 +920,7 @@ fn context_snapshot(contexts: &[PathBuf]) -> Result<(String, Vec<File>), String>
         if !metadata.is_dir() && !metadata.is_file() {
             return Err("빌드 폴더의 특수 파일은 지원하지 않습니다.".into());
         }
-        if metadata.is_dir()
-            && path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    matches!(
-                        name.to_ascii_lowercase().as_str(),
-                        ".ssh" | ".aws" | ".azure" | ".kube" | ".docker" | ".gnupg" | ".codex"
-                    )
-                })
-        {
-            return Err("빌드 폴더에 인증 정보가 들어갈 수 있는 설정 폴더가 있습니다. 해당 폴더를 포함하지 않은 별도 빌드 폴더를 선택하세요.".into());
-        }
         if metadata.is_file() {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if name == ".env"
-                || name.starts_with(".env.")
-                || matches!(
-                    name.as_str(),
-                    "id_rsa" | "id_ed25519" | "credentials" | "credentials.json"
-                )
-                || name.ends_with(".pem")
-                || name.ends_with(".key")
-            {
-                return Err("빌드 폴더에 비밀 파일로 취급하는 항목이 있습니다 (.env, 개인 키, credentials). 해당 파일을 포함하지 않은 별도 빌드 폴더를 선택하세요.".into());
-            }
             total = total
                 .checked_add(metadata.len())
                 .ok_or("빌드 폴더 크기를 확인할 수 없습니다.")?;
@@ -821,15 +988,35 @@ fn no_collisions(
         let networks = scope.spawn(|| client.json("GET", "/networks"));
         let images = check_images.then(|| scope.spawn(|| client.json("GET", "/images/json?all=1")));
         let volumes = client.json("GET", "/volumes");
-        (containers.join().unwrap_or_else(|_| Err("Compose container check worker failed.".into())), networks.join().unwrap_or_else(|_| Err("Compose network check worker failed.".into())), volumes, images.map(|worker| worker.join().unwrap_or_else(|_| Err("Compose image check worker failed.".into()))))
+        (
+            containers
+                .join()
+                .unwrap_or_else(|_| Err("Compose container check worker failed.".into())),
+            networks
+                .join()
+                .unwrap_or_else(|_| Err("Compose network check worker failed.".into())),
+            volumes,
+            images.map(|worker| {
+                worker
+                    .join()
+                    .unwrap_or_else(|_| Err("Compose image check worker failed.".into()))
+            }),
+        )
     });
     if containers?.iter().any(|value| {
         text(&value["Labels"], "com.docker.compose.project") == project
             || value["Names"].as_array().is_some_and(|names| {
-                names
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .any(|name| name.trim_start_matches('/').starts_with(project))
+                names.iter().filter_map(Value::as_str).any(|name| {
+                    name.trim_start_matches('/')
+                        .starts_with(&format!("{project}-"))
+                        || prepared.config["services"]
+                            .as_object()
+                            .is_some_and(|services| {
+                                services.values().any(|service| {
+                                    text(service, "container_name") == name.trim_start_matches('/')
+                                })
+                            })
+                })
             })
     }) {
         return Err("동일한 프로젝트 이름의 컨테이너가 이미 있습니다. 기존 프로젝트를 변경하지 않도록 가져오기를 중단했습니다. 파일을 다시 선택하세요.".into());
@@ -879,7 +1066,10 @@ fn no_collisions(
     }
     Ok(())
 }
-pub fn preview(id: String) -> Result<Value, String> {
+pub fn preview(id: String, approved: bool) -> Result<Value, String> {
+    if !approved {
+        return Err("프로젝트 구성과 참조 파일 읽기를 먼저 승인하세요.".into());
+    }
     if is_busy() {
         return Err("가져오기 작업이 진행 중입니다.".into());
     }
@@ -887,19 +1077,40 @@ pub fn preview(id: String) -> Result<Value, String> {
         .lock()
         .map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
     let selection = selected(&mut guard, &id)?;
-    source_safe(&selection.source)?;
+    selection.prepared = None;
+    selection.run = None;
+    selection.built = false;
+    let (has_project_name, pins) = source_safe(&selection.source, &selection.root)?;
+    selection._pins.extend(pins);
     let client = crate::docker::connected()?;
     let root = client.transport.build_path(&display(&selection.root)?)?;
+    let env_file = selection
+        .env_file
+        .as_ref()
+        .map(|path| client.transport.build_path(&display(path)?))
+        .transpose()?;
     let bytes = command(
         &client,
         &root,
-        &selection.project,
+        if has_project_name {
+            ""
+        } else {
+            &selection.project
+        },
         &selection.source,
         "config",
+        env_file.as_deref(),
     )?;
     let config: Value =
         serde_json::from_slice(&bytes).map_err(|_| "Compose 정규화 JSON을 읽을 수 없습니다.")?;
-    let prepared = normalize(selection, &client, config)?;
+    let project = config["name"]
+        .as_str()
+        .filter(|name| valid_name(name))
+        .ok_or("Compose 프로젝트 이름을 확인할 수 없습니다.")?;
+    selection.project = project.into();
+    let prepared = normalize(selection, &client.identity, config, |path| {
+        client.transport.build_path(&display(path)?)
+    })?;
     no_collisions(&prepared, &client, &selection.project, true)?;
     let result = prepared.summary.clone();
     selection.prepared = Some(prepared);
@@ -920,15 +1131,178 @@ mod configuration_tests {
     use super::*;
 
     #[test]
+    fn compose_yaml_accepts_real_project_variables_anchors_and_literal_punctuation() {
+        let source = include_bytes!("../../scripts/fixtures/compose-standard.yaml");
+        let (named, pins) = source_safe(source, Path::new(".")).unwrap();
+        assert!(named && pins.is_empty());
+        let source = br#"services:
+  app:
+    image: demo:local
+    command: ['echo', '$VALUE', 'include secrets env_file ! C:\example']
+    environment: {configs: literal, extends: literal}
+    labels: {secrets: literal}
+"#;
+        assert!(!source_safe(source, Path::new(".")).unwrap().0);
+    }
+
+    #[test]
+    fn compose_yaml_checks_decoded_keys_and_merged_file_references_before_loading() {
+        for source in [
+            "services:\n  app:\n    image: demo:local\n    \"\\x65nv_file\": /etc/passwd\n",
+            "x-base: &base {include: [https://example.invalid/project.yaml]}\n<<: *base\nservices: {app: {image: demo:local}}\n",
+            "x-base: &base {extends: {file: private.yaml, service: app}}\nservices: {app: {<<: *base, image: demo:local}}\n",
+            "x-services: &services {app: {credential_spec: {file: private.json}}}\nservices: {<<: *services}\n",
+        ] { assert!(source_safe(source.as_bytes(), Path::new(".")).is_err()); }
+        let mut expanded =
+            "a: &a [value, value, value, value, value, value, value, value]\n".to_owned();
+        for (current, previous) in [
+            ('b', 'a'),
+            ('c', 'b'),
+            ('d', 'c'),
+            ('e', 'd'),
+            ('f', 'e'),
+            ('g', 'f'),
+        ] {
+            expanded.push_str(&format!("{current}: &{current} [*{previous}, *{previous}, *{previous}, *{previous}, *{previous}, *{previous}, *{previous}, *{previous}]\n"));
+        }
+        assert!(yaml_document(expanded.as_bytes())
+            .unwrap_err()
+            .contains("한도"));
+    }
+
+    #[test]
+    fn compose_yaml_pins_selected_project_environment_files() {
+        let root = std::env::temp_dir().join(format!(
+            "dockslate-compose-env-{}-{}",
+            std::process::id(),
+            now()
+        ));
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("app.env"), "VALUE=fake-only\n").unwrap();
+        let source = b"services:\n  app:\n    image: demo:local\n    env_file: [app.env]\n";
+        let result = source_safe(source, &fs::canonicalize(&root).unwrap()).unwrap();
+        assert_eq!(result.1.len(), 1);
+        drop(result);
+        fs::remove_file(root.join("app.env")).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn compose_preserves_shared_images_resource_names_and_socket_approval() {
+        let selection = Selection {
+            token: "fixture".into(),
+            file: PathBuf::from("compose.yaml"),
+            root: PathBuf::from("."),
+            _pins: Vec::new(),
+            source: Vec::new(),
+            env_file: None,
+            project: "another-project".into(),
+            prepared: None,
+            run: None,
+            built: false,
+        };
+        let config = json!({"name":"another-project","services":{
+            "proxy":{"image":"traefik:local","command":["--providers.docker.network=custom-edge"],"volumes":[{"type":"bind","source":"/var/run/docker.sock","target":"/var/run/docker.sock","read_only":true}]},
+            "app":{"image":"shared:local","environment":{"TOKEN":"fake-not-a-real-secret"},"labels":{"traefik.docker.network":"custom-edge"}},
+            "migrate":{"image":"shared:local","depends_on":{"app":{"condition":"service_healthy"}}}
+        },"networks":{"edge":{"name":"custom-edge"}},"volumes":{"state":{"name":"custom-state"}}});
+        let result = normalize(&selection, "fake-engine", config, |_| {
+            panic!("no build path expected")
+        })
+        .unwrap();
+        assert_eq!(result.config["services"]["app"]["image"], "shared:local");
+        assert_eq!(
+            result.config["services"]["migrate"]["image"],
+            "shared:local"
+        );
+        assert_eq!(result.config["networks"]["edge"]["name"], "custom-edge");
+        assert_eq!(result.config["volumes"]["state"]["name"], "custom-state");
+        assert_eq!(
+            result.config["services"]["app"]["labels"]["traefik.docker.network"],
+            "custom-edge"
+        );
+        assert!(result.summary["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|warning| warning.as_str().unwrap().contains("Docker API")));
+        assert!(!result
+            .summary
+            .to_string()
+            .contains("fake-not-a-real-secret"));
+        let mut blocked = result.config.clone();
+        blocked["services"]["app"]["privileged"] = json!(true);
+        assert!(normalize(&selection, "fake-engine", blocked, |_| unreachable!()).is_err());
+    }
+
+    #[test]
+    fn compose_build_keeps_explicit_image_and_accepts_dockerignored_environment_file() {
+        let root = std::env::temp_dir().join(format!(
+            "dockslate-compose-test-{}-{}",
+            std::process::id(),
+            now()
+        ));
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("Dockerfile"), "FROM scratch\n").unwrap();
+        fs::write(root.join(".env"), "IGNORED=fake-only\n").unwrap();
+        fs::write(root.join(".dockerignore"), ".env\n").unwrap();
+        let root = fs::canonicalize(root).unwrap();
+        let selection = Selection {
+            token: "fixture".into(),
+            file: root.join("compose.yaml"),
+            root: root.clone(),
+            _pins: Vec::new(),
+            source: Vec::new(),
+            env_file: None,
+            project: "example".into(),
+            prepared: None,
+            run: None,
+            built: false,
+        };
+        let result = normalize(
+            &selection,
+            "fake-engine",
+            json!({"services":{
+                "app":{"image":"shared:build","build":{"context":".","dockerfile":"Dockerfile"}},
+                "worker":{"image":"shared:build"}, "unnamed":{"build":{"context":"."}}
+            }}),
+            |path| {
+                Ok(format!(
+                    "/fixture/{}",
+                    path.file_name().unwrap().to_string_lossy()
+                ))
+            },
+        )
+        .unwrap();
+        assert_eq!(result.config["services"]["app"]["image"], "shared:build");
+        assert_eq!(result.config["services"]["worker"]["image"], "shared:build");
+        assert_eq!(
+            result.config["services"]["unnamed"]["image"],
+            "example-unnamed:latest"
+        );
+        assert!(result.has_build);
+        assert!(!result.summary.to_string().contains("IGNORED"));
+        fs::remove_file(root.join("Dockerfile")).unwrap();
+        fs::remove_file(root.join(".env")).unwrap();
+        fs::remove_file(root.join(".dockerignore")).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
     fn compose_literals_escape_once_and_public_summary_omits_values() {
         let service = json!({"image":"demo/app:latest","environment":{"PASSWORD":"example-p${secret}$$\\!"},"command":["sh","-c","printf '%s' \"$PASSWORD\""],"healthcheck":{"test":["CMD-SHELL","test -n \"$PASSWORD\""]}});
         let summary = service_summary("web", &service, Value::Null);
         assert_eq!(summary["environmentKeys"], json!(["PASSWORD"]));
         let public = summary.to_string();
-        assert!(!public.contains("secret")); assert!(!public.contains("printf")); assert!(!public.contains("healthcheck"));
+        assert!(!public.contains("secret"));
+        assert!(!public.contains("printf"));
+        assert!(!public.contains("healthcheck"));
         let mut escaped = service.clone();
         literal_values(&mut escaped);
-        assert_eq!(escaped["environment"]["PASSWORD"], "example-p$${secret}$$$$\\!");
+        assert_eq!(
+            escaped["environment"]["PASSWORD"],
+            "example-p$${secret}$$$$\\!"
+        );
         assert_eq!(escaped["command"][2], "printf '%s' \"$$PASSWORD\"");
         assert_eq!(escaped["healthcheck"]["test"][1], "test -n \"$$PASSWORD\"");
     }
@@ -1008,15 +1382,16 @@ pub fn build_start(id: String) -> Result<Value, String> {
         }
         let root = client.transport.build_path(&display(&selection.root)?)?;
         let project = selection.project.clone();
-        let config =
-            serde_json::to_vec(&prepared.config).map_err(|_| "빌드 구성을 준비할 수 없습니다.")?;
+        let mut config = prepared.config.clone();
+        literal_values(&mut config);
+        let config = serde_json::to_vec(&config).map_err(|_| "빌드 구성을 준비할 수 없습니다.")?;
         selection.run = None;
         let job_id = token()?;
         drop(guard);
         launch(job_id, "build", project.clone(), move || {
             let _pins = pins;
             if prepared.has_build {
-                command(&client, &root, &project, &config, "build")?;
+                command(&client, &root, &project, &config, "build", None)?;
             }
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
@@ -1157,7 +1532,7 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
         launch(job_id, "run", project.clone(), move || {
             let _pins = pins;
             no_collisions(&prepared, &client, &project, false)?;
-            command(&client, &root, &project, &config, "up")?;
+            command(&client, &root, &project, &config, "up", None)?;
             let expected = prepared.config["services"]
                 .as_object()
                 .ok_or("실행할 서비스 목록을 확인할 수 없습니다.")?;
@@ -1253,6 +1628,7 @@ mod picker {
     }
     pub fn pick(kind: &str) -> Result<Option<String>, String> {
         let compose = kind == "compose";
+        let environment = kind == "environment";
         thread::Builder::new()
             .name("dockslate-import-picker".into())
             .spawn(move || {
@@ -1263,6 +1639,8 @@ mod picker {
                 let mut file = vec![0u16; 32768];
                 let filter: Vec<u16> = if compose {
                     "Compose (*.yaml;*.yml)\0*.yaml;*.yml\0\0"
+                } else if environment {
+                    "Environment files\0*.env;.env;.env.*\0All files\0*.*\0\0"
                 } else {
                     "Dockerfile\0Dockerfile*;*.dockerfile\0All files\0*.*\0\0"
                 }
@@ -1270,6 +1648,8 @@ mod picker {
                 .collect();
                 let title: Vec<u16> = if compose {
                     "빌드할 Compose 파일 선택\0"
+                } else if environment {
+                    "Compose 환경 파일 선택\0"
                 } else {
                     "빌드할 Dockerfile 선택\0"
                 }

@@ -81,7 +81,8 @@ export interface Commands {
   volume_discard_preview: Call<{ token: string }, unknown>;
   volume_execute: Call<Approved, Resources.VolumeJob & { message?: string }>;
   compose_pick_file: Call<{ kind: 'dockerfile' | 'compose' }, Compose.ImportFileSelection>;
-  compose_preview: Call<Id, Compose.ComposePreview>;
+  compose_pick_env_file: Call<Id, { path: string | null }>;
+  compose_preview: Call<Id & { approved: boolean }, Compose.ComposePreview>;
   compose_discard: Call<Id, unknown>;
   compose_build_start: Call<Id, Compose.ComposeJob>;
   compose_run_preview: Call<Id, Compose.ComposeRunPreview>;

@@ -11,7 +11,7 @@ export interface ComposeService {
   image: string;
   build: { contextPath: string; dockerfile: string } | null;
   ports: { target: number; published?: string; host_ip?: string; protocol?: string }[] | null;
-  volumes: { type: string; source: string; target: string; read_only?: boolean }[] | null;
+  volumes: { type: string; source?: string; target: string; read_only?: boolean }[] | null;
   networks: string[];
   environmentKeys: string[];
 }

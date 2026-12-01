@@ -1,6 +1,6 @@
 # 타사 라이선스·저작권 고지
 
-DockSlate 0.1.23 · Windows x64
+DockSlate 0.1.24 · Windows x64
 
 Moby 기반 Docker Engine은 [Apache-2.0](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/LICENSE) 오픈소스로 엔진 사용료가 없습니다. Docker Desktop 구독은 필요하지 않습니다. 각 의존성·Docker Hub·컨테이너 이미지·외부 서비스에는 별도 조건이 적용됩니다. 이 고지가 DockSlate 자체 코드나 모든 구성 요소에 Apache-2.0을 부여하는 것은 아닙니다.
 
@@ -15,7 +15,7 @@ Moby 기반 Docker Engine은 [Apache-2.0](https://github.com/moby/moby/blob/8af9
 | `sources/` | MPL 대상 Rust·Go 의존성과 NSIS의 버전별 원본 소스 |
 | `README.md` | 범위·원문 출처·소스 이용 안내 |
 
-**[고지·소스 전체 ZIP 다운로드](https://seo-gali.github.io/dockslate/downloads/DockSlate-0.1.23-third-party-licenses.zip)**
+**[고지·소스 전체 ZIP 다운로드](https://seo-gali.github.io/dockslate/downloads/DockSlate-0.1.24-third-party-licenses.zip)**
 
 웹의 버전별 고지는 과거 배포 스냅샷입니다. 미공개 보안 수정 후보의 정확한 구성은 동봉 `inventory.json`과 원문·소스가 기준이며, 새 고지 ZIP은 해당 로컬 포터블 ZIP과 함께 제공합니다.
 
@@ -37,3 +37,9 @@ Ubuntu WSL 이미지와 Linux 엔진 패키지는 설치 시 Canonical·Docker�
 설치 대상 Docker 패키지 5개는 고정된 SHA-256과 실제 배포 문서를 대조해 별도 기록했습니다. 모든 패키지에 `/usr/share/doc/<패키지>/copyright`가 있는 것은 아닙니다. 누락된 문서는 해당 버전의 upstream LICENSE·NOTICE로 연결했으며, Ubuntu 패키지의 고지와 소스 정보는 각 패키지 및 공식 저장소에서 제공합니다.
 
 [검증 기록](https://github.com/seo-gali/dockslate/blob/main/docs/results/license-delivery.json)
+
+## Compose YAML 사전 검사 의존성
+
+- yaml-rust2 0.13.0: MIT OR Apache-2.0. [Apache-LICENSE](texts/278f0e5c23f023a2f1af8d528dd5c29dc3a5ea2dd63558aa8d4f077c09e037c7.txt) · [MIT-LICENSE](texts/3dd30063cdb4a378736348c215cb84b78b0711ba7e39903162cae5ce71dc9757.txt)
+- arraydeque 0.5.1: MIT/Apache-2.0. [LICENSE](texts/0aab2eeeaa27c8e946c235e5e605c6d52cb0a56d254c660bdcf618d6f7faf4af.txt)
+- hashlink 0.12.2: MIT OR Apache-2.0. [LICENSE-APACHE](texts/c144680885b29e4719e2a51f0aab5439a1e02d980692b5aaf086cae12727f28b.txt) · [LICENSE-MIT](texts/e915669a595b11a200873df8286561881b0e04932f6412a585db6297ba0bc97c.txt)

@@ -90,6 +90,11 @@ try {
   await clickText('[data-page="Builds"] button', 'Compose 파일 선택');
   const selected = await execute(path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-File', path.resolve('scripts/select-native-import-file.ps1'), '-TargetProcessId', String(session.pid), '-Path', path.join(fixtureRoot, 'compose.yaml')], { windowsHide: true, encoding: 'utf8', timeout: 30000, maxBuffer: 65536 });
   check('Actual Windows Compose file picker selects the isolated Korean/spaces project', JSON.parse(selected.stdout.trim().replace(/^\uFEFF/, '')));
+  await waitFor('configuration approval', () => ev(`!!document.querySelector('[data-page="Builds"] .image-build-panel .check-label input')`));
+  await ev(`document.querySelector('[data-page="Builds"] .image-build-panel .check-label input').click()`);
+  await clickText('[data-page="Builds"] button', '구성 확인');
+  await waitFor('Compose configuration', () => ev(`!!document.querySelector('[data-page="Builds"] .detail-grid')`));
+  await clickText('[data-page="Builds"] button', 'Compose 빌드');
   await waitFor('Compose build result', () => ev(`['completed','failed'].includes(document.querySelector('[data-compose-state]')?.getAttribute('data-compose-state'))||!!document.querySelector('[data-page="Builds"] .image-build-panel>[role="alert"]')`), 120000);
   const build = await ev(`({state:document.querySelector('[data-compose-state]')?.getAttribute('data-compose-state'),text:document.querySelector('[data-page="Builds"] .image-build-panel')?.innerText,path:document.querySelector('[data-page="Builds"] .detail-grid dd')?.textContent,project:[...document.querySelectorAll('[data-page="Builds"] .detail-grid dd')][1]?.textContent,engineId:[...document.querySelectorAll('[data-page="Builds"] .detail-grid dd')][2]?.textContent})`);
   report.build = build;

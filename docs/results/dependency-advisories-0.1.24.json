@@ -1,0 +1,183 @@
+{
+  "checkedAt": "2026-12-01T12:51:52.534Z",
+  "queries": 719,
+  "inputs": {
+    "src-tauri/Cargo.lock": "8e32fe4ea818cd9689bb3e0a9f2f404882aab2b7b427aa70b6b6a0b4eb3201a4",
+    "licenses/inventory.json": "2733f8d93ae5c442eb9ae10166db2a0967b75be10c67e595b0b37a7fc55b2307"
+  },
+  "responseSha256": "e206c36c7a315a778d9bb4c2bcb759070730ff40fd28920da3cef0ad47b32d2d",
+  "findings": [
+    {
+      "package": {
+        "name": "chrono",
+        "ecosystem": "crates.io"
+      },
+      "version": "0.4.45",
+      "advisories": [
+        "RUSTSEC-2026-0543"
+      ]
+    },
+    {
+      "package": {
+        "name": "cookie",
+        "ecosystem": "crates.io"
+      },
+      "version": "0.18.2",
+      "advisories": [
+        "RUSTSEC-2026-0594"
+      ]
+    },
+    {
+      "package": {
+        "name": "glib",
+        "ecosystem": "crates.io"
+      },
+      "version": "0.18.5",
+      "advisories": [
+        "GHSA-wrw7-89jp-8q8g",
+        "RUSTSEC-2024-0429"
+      ]
+    },
+    {
+      "package": {
+        "name": "proc-macro-error",
+        "ecosystem": "crates.io"
+      },
+      "version": "1.0.4",
+      "advisories": [
+        "RUSTSEC-2024-0370"
+      ]
+    },
+    {
+      "package": {
+        "name": "url",
+        "ecosystem": "crates.io"
+      },
+      "version": "2.5.8",
+      "advisories": [
+        "RUSTSEC-2026-0592"
+      ]
+    },
+    {
+      "package": {
+        "name": "github.com/klauspost/compress",
+        "ecosystem": "Go"
+      },
+      "version": "v1.20.0",
+      "advisories": [
+        "GO-2026-6865"
+      ]
+    },
+    {
+      "package": {
+        "name": "go.opentelemetry.io/otel",
+        "ecosystem": "Go"
+      },
+      "version": "v1.46.0",
+      "advisories": [
+        "GO-2026-6975"
+      ]
+    },
+    {
+      "package": {
+        "name": "go.opentelemetry.io/otel/sdk",
+        "ecosystem": "Go"
+      },
+      "version": "v1.46.0",
+      "advisories": [
+        "GHSA-q7gw-24fr-5p69",
+        "GO-2026-6974"
+      ]
+    },
+    {
+      "package": {
+        "name": "go.opentelemetry.io/otel/trace",
+        "ecosystem": "Go"
+      },
+      "version": "v1.46.0",
+      "advisories": [
+        "GHSA-q7gw-24fr-5p69",
+        "GO-2026-6974"
+      ]
+    },
+    {
+      "package": {
+        "name": "golang.org/x/crypto",
+        "ecosystem": "Go"
+      },
+      "version": "v0.57.0",
+      "advisories": [
+        "GO-2026-5932"
+      ]
+    },
+    {
+      "package": {
+        "name": "golang.org/x/net",
+        "ecosystem": "Go"
+      },
+      "version": "v0.60.0",
+      "advisories": [
+        "GO-2026-6860",
+        "GO-2026-6866"
+      ]
+    },
+    {
+      "package": {
+        "name": "github.com/docker/docker",
+        "ecosystem": "Go"
+      },
+      "version": "v28.5.2+incompatible",
+      "advisories": [
+        "GHSA-pxq6-2prw-chj9",
+        "GHSA-rg2x-37c3-w2rh",
+        "GHSA-vp62-88p7-qqf5",
+        "GHSA-x86f-5xw2-fm2r",
+        "GO-2026-4883",
+        "GO-2026-4887",
+        "GO-2026-5617",
+        "GO-2026-5668",
+        "GO-2026-5746"
+      ]
+    },
+    {
+      "package": {
+        "name": "github.com/moby/go-archive",
+        "ecosystem": "Go"
+      },
+      "version": "v0.2.0",
+      "advisories": [
+        "GHSA-hfg8-hc9c-6c3h",
+        "GO-2026-6253"
+      ]
+    },
+    {
+      "package": {
+        "name": "golang.org/x/crypto",
+        "ecosystem": "Go"
+      },
+      "version": "v0.58.0",
+      "advisories": [
+        "GO-2026-5932"
+      ]
+    },
+    {
+      "package": {
+        "name": "github.com/docker/distribution",
+        "ecosystem": "Go"
+      },
+      "version": "v2.8.3+incompatible",
+      "advisories": [
+        "GHSA-685w-q87j-wqw3",
+        "GO-2026-6778"
+      ]
+    }
+  ],
+  "scope": "Version matches for all Cargo registry packages and bundled Windows Go tools; OS, target and executed code-path applicability requires review. npm audited separately by CI.",
+  "newAdvisoryMatches": [],
+  "addedPackagesReviewed": [
+    "yaml-rust2@0.13.0",
+    "arraydeque@0.5.1",
+    "hashlink@0.12.2"
+  ],
+  "addedPackagesWithAdvisories": []
+}

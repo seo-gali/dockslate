@@ -1,6 +1,6 @@
 [package]
 name = "dockslate"
-version = "0.1.23"
+version = "0.1.24"
 description = "An independent Docker Engine desktop for Windows"
 default-run = "dockslate"
 edition = "2021"
@@ -13,6 +13,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+yaml-rust2 = { version = "=0.13.0", default-features = false }
 
 [profile.release]
 opt-level = "s"
