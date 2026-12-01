@@ -2,7 +2,7 @@
 
 [다운로드](https://seo-gali.github.io/dockslate/) · [사용 가이드 영상](https://youtu.be/EbL7LkbNrPY) · [지원·검증 현황](REQUEST_STATUS.md)
 
-이 안내는 현재 소스와 0.1.21 기준입니다. Docker Desktop 데이터·실행 설정 가져오기는 제거됐으며 일반 Dockerfile·Compose 파일 빌드와 실행은 유지합니다. 실제 공개 파일은 [홈페이지](https://seo-gali.github.io/dockslate/)에서 확인하세요.
+이 안내는 현재 소스를 기준으로 합니다. Docker Desktop 데이터·실행 설정 가져오기는 제거됐으며 일반 Dockerfile·Compose 파일 빌드와 실행은 유지합니다. 실제 공개 파일은 [홈페이지](https://seo-gali.github.io/dockslate/)에서 확인하세요.
 
 ## 트레이
 
