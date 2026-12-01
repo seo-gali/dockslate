@@ -122,5 +122,13 @@
     }
   ],
   "scope": "Fresh source checks for exact binary build commit; release metadata and website commits do not change application code",
-  "actualUserDataDeletionPerformed": false
+  "actualUserDataDeletionPerformed": false,
+  "websiteCommitVerification": {
+    "id": 46631657874,
+    "runId": 46631657874,
+    "status": "completed",
+    "conclusion": "success",
+    "statusSource": "https://github.com/seo-gali/dockslate/actions/runs/46631657874",
+    "sourceCommit": "7ce7ecabdfc2f70298c24c89da1ed9df61a08d84"
+  }
 }
