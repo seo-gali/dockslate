@@ -1,0 +1,29 @@
+{
+  "version": "0.1.23",
+  "required": [
+    {
+      "path": "docs/results/release-0.1.23.json",
+      "sha256": "31BA40207AA4F1806D776E7E3FF466D592AA1B135CD9BBD07F40C71303B31180"
+    },
+    {
+      "path": "docs/results/virustotal-0.1.23.json",
+      "sha256": "E7574D8B36D95DDAA0552292AF52EACADC17247687FB5BA39DC334A6F052EB4E"
+    },
+    {
+      "path": "docs/releases/v0.1.23.md",
+      "sha256": "516802EE917E6DFFA3E15C30340FAF7EEC166C4E90B14ABD7D23F6C4A0813DD3"
+    },
+    {
+      "path": "downloads/DockSlate_0.1.23_x64-setup.exe",
+      "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6"
+    },
+    {
+      "path": "downloads/DockSlate-0.1.23-windows-x64.zip",
+      "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3"
+    },
+    {
+      "path": "downloads/DockSlate-0.1.23-third-party-licenses.zip",
+      "sha256": "7DF235FA57F04F83B9B16771A0C59A737DADFC1FD62F30239F087DD974C95046"
+    }
+  ]
+}

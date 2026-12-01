@@ -1,22 +1,516 @@
 {
   "version": "0.1.23",
-  "observedAt": "2026-12-01T10:19:59.310Z",
+  "observedAt": "2026-12-01T10:49:20.515Z",
   "published": false,
   "websitePublished": false,
-  "status": "Fresh Windows build pending; startup query and hidden metrics optimization",
+  "status": "Fresh 0.1.23 delivery and native UI verified; unsigned prerelease publication pending",
   "authorization": {
     "userAnswer": "포함시켜 / 계속 진행",
     "scope": "Build, verify, commit, push and publish the requested optimization as new unsigned 0.1.23 development packages with incomplete antivirus disclosed. Preserve existing releases and all engine data. No new public antivirus upload or private credential access."
   },
   "checks": {
+    "windowsReleaseBuildExit": 0,
+    "rustCheckExit": 0,
+    "frontendBuildExit": 0,
+    "rustTests": 37,
+    "latestNativeFlowExecuted": false,
+    "installerPathFixturesPassed": true,
+    "installerRemovalFixturesPassed": true,
     "dependencyVersionsChanged": false,
-    "lockChangeScope": "Only own DockSlate 0.1.22 to 0.1.23 version"
+    "lockChangeScope": "Only own DockSlate 0.1.22 to 0.1.23 version",
+    "nodeTests": 52,
+    "package": {
+      "version": "0.1.23",
+      "portableDirectory": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release023-portable\\DockSlate-0.1.23-windows-x64",
+      "deliveryDirectory": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release023-delivery",
+      "portableFiles": 434,
+      "licenseFiles": 410,
+      "sourceFilesCompared": 428,
+      "normalizedLineEndingFiles": [
+        "licenses/inventory.json",
+        "licenses/README.md",
+        "licenses/THIRD_PARTY_NOTICES.md",
+        "examples/basic-web/.dockerignore",
+        "examples/basic-web/compose.yaml",
+        "examples/basic-web/Dockerfile",
+        "examples/basic-web/README.md",
+        "examples/basic-web/server.mjs",
+        "guide.html",
+        "docs/REQUEST_STATUS.md",
+        "docs/USER_GUIDE.md",
+        "docs/results/code-signing.md",
+        "docs/results/security-review-20261119.md"
+      ],
+      "files": [
+        {
+          "file": "DockSlate_0.1.23_x64-setup.exe",
+          "bytes": 41185679,
+          "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6"
+        },
+        {
+          "file": "DockSlate-0.1.23-windows-x64.zip",
+          "bytes": 56186417,
+          "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3"
+        },
+        {
+          "file": "DockSlate-0.1.23-third-party-licenses.zip",
+          "bytes": 5269089,
+          "sha256": "7DF235FA57F04F83B9B16771A0C59A737DADFC1FD62F30239F087DD974C95046"
+        }
+      ],
+      "artifacts": [
+        {
+          "name": "dockslate.exe",
+          "bytes": 5356032,
+          "sha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A"
+        },
+        {
+          "name": "docker.exe",
+          "bytes": 325632,
+          "sha256": "D34E28541196BD9FA4E97249D2B5FB4BF15524BAD9396CA71EC9EBFF414B978D"
+        }
+      ],
+      "sourceCommit": "ad83e4d5701151c67fe6513d0619a27a3a955d2d",
+      "fullInstallationVerified": false
+    },
+    "installer": {
+      "version": "0.1.23",
+      "observedAt": "2026-12-01T10:47:32.589Z",
+      "root": "D:\\01_Programming\\08_AI\\REA\\dockslate\\.analysis\\release023-installer-extracted-l3pnZh",
+      "installerSha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6",
+      "archiveReader": {
+        "sha256": "B131230250043538820E4252B79621E829A95BE4EBB5D653779DFB3B45A5FE5F",
+        "source": "Existing signed Bandisoft archive reader",
+        "file": "C:\\Program Files\\Bandizip\\bz.exe",
+        "version": "7.40.0.1"
+      },
+      "extractExit": 0,
+      "sourcePayloadAndInstallerMatched": true,
+      "sharedPayloadFiles": 431,
+      "helperMatched": true,
+      "installerExecuted": false,
+      "engineChanged": false
+    },
+    "nativeFrontend": {
+      "version": "0.1.23",
+      "observedAt": "2026-12-01T10:49:02.479Z",
+      "devServerReachable": false,
+      "cases": [
+        {
+          "kind": "portable",
+          "artifactSha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A",
+          "passed": true,
+          "page": {
+            "href": "http://tauri.localhost/",
+            "title": "DockSlate",
+            "heading": "Docker Engine 준비",
+            "tauri": true,
+            "connectionError": false
+          },
+          "rendererExceptions": 0,
+          "assetResponses": [
+            {
+              "url": "http://tauri.localhost/",
+              "status": 200,
+              "type": "Document",
+              "requestId": "7B94ACAE1087211564A704FB5271A371"
+            },
+            {
+              "url": "http://tauri.localhost/assets/index-CN0OxtZe.css",
+              "status": 200,
+              "type": "Stylesheet",
+              "requestId": "464.14"
+            },
+            {
+              "url": "http://tauri.localhost/assets/index-DY8HGSHb.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "464.13"
+            },
+            {
+              "url": "http://tauri.localhost/favicon.ico",
+              "status": 200,
+              "type": "Other",
+              "requestId": "464.17"
+            },
+            {
+              "url": "http://tauri.localhost/assets/Overview-8fq_hBsU.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "464.25"
+            },
+            {
+              "url": "http://tauri.localhost/assets/EngineSetup-CAh6N3oy.css",
+              "status": 200,
+              "type": "Stylesheet",
+              "requestId": "464.27"
+            },
+            {
+              "url": "http://tauri.localhost/assets/EngineSetup-DDZW4wea.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "464.26"
+            }
+          ],
+          "installerMode": true,
+          "removedImportCommandRejected": true,
+          "completeRemovalIpcAbsent": true,
+          "runtimeReinstallApprovalGuard": true,
+          "queryOptimizationIncluded": true,
+          "invalidMaskRejectedBeforeEngineAccess": true,
+          "unrequestedWslInventoryAbsent": true,
+          "commands": [
+            "dashboard_snapshot",
+            "startup_settings",
+            "plugin:event|listen",
+            "desktop_tray_language",
+            "plugin:event|unlisten",
+            "installer_setup_mode",
+            "migration_execute",
+            "installer_uninstall",
+            "runtime_reinstall",
+            "docker_events_snapshot"
+          ],
+          "engineMutationObserved": false
+        },
+        {
+          "kind": "installer-payload",
+          "artifactSha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A",
+          "passed": true,
+          "page": {
+            "href": "http://tauri.localhost/",
+            "title": "DockSlate",
+            "heading": "Docker Engine 준비",
+            "tauri": true,
+            "connectionError": false
+          },
+          "rendererExceptions": 0,
+          "assetResponses": [
+            {
+              "url": "http://tauri.localhost/",
+              "status": 200,
+              "type": "Document",
+              "requestId": "DA292CFF1423C9A17E644630B6BEE96F"
+            },
+            {
+              "url": "http://tauri.localhost/assets/index-CN0OxtZe.css",
+              "status": 200,
+              "type": "Stylesheet",
+              "requestId": "21360.19"
+            },
+            {
+              "url": "http://tauri.localhost/assets/index-DY8HGSHb.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "21360.18"
+            },
+            {
+              "url": "http://tauri.localhost/favicon.ico",
+              "status": 200,
+              "type": "Other",
+              "requestId": "21360.22"
+            },
+            {
+              "url": "http://tauri.localhost/assets/Overview-8fq_hBsU.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "21360.30"
+            },
+            {
+              "url": "http://tauri.localhost/assets/EngineSetup-CAh6N3oy.css",
+              "status": 200,
+              "type": "Stylesheet",
+              "requestId": "21360.32"
+            },
+            {
+              "url": "http://tauri.localhost/assets/EngineSetup-DDZW4wea.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "21360.31"
+            }
+          ],
+          "installerMode": true,
+          "removedImportCommandRejected": true,
+          "completeRemovalIpcAbsent": true,
+          "runtimeReinstallApprovalGuard": true,
+          "queryOptimizationIncluded": true,
+          "invalidMaskRejectedBeforeEngineAccess": true,
+          "unrequestedWslInventoryAbsent": true,
+          "commands": [
+            "dashboard_snapshot",
+            "startup_settings",
+            "plugin:event|listen",
+            "desktop_tray_language",
+            "plugin:event|unlisten",
+            "installer_setup_mode",
+            "migration_execute",
+            "installer_uninstall",
+            "runtime_reinstall",
+            "docker_events_snapshot"
+          ],
+          "engineMutationObserved": false
+        }
+      ],
+      "actualInstallerExecuted": false,
+      "fullInstallationVerified": false,
+      "published": false
+    },
+    "offlineCli": {
+      "version": "0.1.23",
+      "observedAt": "2026-12-01T10:48:23.664Z",
+      "artifactSha256": "D34E28541196BD9FA4E97249D2B5FB4BF15524BAD9396CA71EC9EBFF414B978D",
+      "checks": [
+        {
+          "args": [
+            "--version"
+          ],
+          "exit": 0,
+          "output": "Docker version 29.10.0, build fdd4b8e"
+        },
+        {
+          "args": [
+            "--debug",
+            "--version"
+          ],
+          "exit": 0,
+          "output": "Docker version 29.10.0, build fdd4b8e"
+        },
+        {
+          "args": [
+            "compose",
+            "version"
+          ],
+          "exit": 0,
+          "output": "Docker Compose version v5.8.0"
+        },
+        {
+          "args": [
+            "buildx",
+            "version"
+          ],
+          "exit": 0,
+          "output": "github.com/docker/buildx v0.39.0 360040a78d6113dc84e5d4dcdf0f438e1be7a41f"
+        },
+        {
+          "name": "prepared plugins match the verified bundled payloads",
+          "passed": true
+        },
+        {
+          "name": "unknown plugin preserved and execution rejected",
+          "passed": true
+        }
+      ],
+      "engineChanged": false,
+      "existingUserProfileUsed": false
+    },
+    "installerRemoval": {
+      "checks": [
+        "standalone",
+        "update-argument",
+        "inherited-update",
+        "passive-rejected",
+        "silent-rejected",
+        "cancel-preserves-app",
+        "failure-preserves-app",
+        "installer-child-keeps-data"
+      ],
+      "realWslCommands": 0,
+      "realUserDataDeleted": false,
+      "tool": {
+        "version": "NSIS 3.11",
+        "source": "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.11/nsis-3.11.zip",
+        "utilityVersion": "0.5.3",
+        "utilitySource": "https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll",
+        "manifestSha256": "7c7697abdba55d2c3af0c61fefd4fdccc88f20f6cf6bd6985d8a4b890aa27930"
+      },
+      "hooksSha256": "933f9f3bbdf7ccfc29e1cd61c60f9ad11663b3bfae39db9556f7eacf580e9b01"
+    },
+    "signatures": [
+      {
+        "name": "DockSlate.exe",
+        "bytes": 5356032,
+        "sha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A",
+        "productVersion": "0.1.23",
+        "fileVersion": "0.1.23",
+        "signature": "NotSigned"
+      },
+      {
+        "name": "docker.exe",
+        "bytes": 325632,
+        "sha256": "D34E28541196BD9FA4E97249D2B5FB4BF15524BAD9396CA71EC9EBFF414B978D",
+        "productVersion": "0.1.23",
+        "fileVersion": "0.1.23",
+        "signature": "NotSigned"
+      },
+      {
+        "name": "DockSlate_0.1.23_x64-setup.exe",
+        "bytes": 41185679,
+        "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6",
+        "productVersion": "0.1.23",
+        "fileVersion": "0.1.23",
+        "signature": "NotSigned"
+      }
+    ],
+    "sourceCi": {
+      "id": 46627324909,
+      "status": "completed",
+      "conclusion": "success",
+      "sourceCommit": "ad83e4d5701151c67fe6513d0619a27a3a955d2d"
+    }
   },
-  "files": [],
+  "files": [
+    {
+      "file": "DockSlate_0.1.23_x64-setup.exe",
+      "bytes": 41185679,
+      "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6"
+    },
+    {
+      "file": "DockSlate-0.1.23-windows-x64.zip",
+      "bytes": 56186417,
+      "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3"
+    },
+    {
+      "file": "DockSlate-0.1.23-third-party-licenses.zip",
+      "bytes": 5269089,
+      "sha256": "7DF235FA57F04F83B9B16771A0C59A737DADFC1FD62F30239F087DD974C95046"
+    }
+  ],
   "remaining": [
-    "Fresh EXE/ZIP and exact payload verification",
-    "Actual CPU and RAM on the different affected PC unmeasured",
     "Unsigned; antivirus analysis incomplete",
-    "Full installation, reboot and rollback unverified"
-  ]
+    "Real engine reset/reinstallation, full-uninstall, full upgrade, reboot and rollback not executed",
+    "Affected other PC recovery and original data state unverified; GitHub Secrets/deploy-key inventories require authenticated read access"
+  ],
+  "artifacts": [
+    {
+      "name": "dockslate.exe",
+      "bytes": 5356032,
+      "sha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A"
+    },
+    {
+      "name": "docker.exe",
+      "bytes": 325632,
+      "sha256": "D34E28541196BD9FA4E97249D2B5FB4BF15524BAD9396CA71EC9EBFF414B978D"
+    }
+  ],
+  "build": {
+    "sourceCommit": "ad83e4d5701151c67fe6513d0619a27a3a955d2d",
+    "runId": 46627324429,
+    "runUrl": "https://github.com/seo-gali/dockslate/actions/runs/46627324429",
+    "conclusion": "success",
+    "artifact": {
+      "observedAt": "2026-12-01T10:46:20.192Z",
+      "sourceMetadata": "https://github.com/seo-gali/dockslate/actions/runs/46627324429",
+      "metadataSource": "Official GitHub Actions HTML artifact digest; no REST API call",
+      "sourceMetadataSha256": "863a4004c58ea157e10f75a015a1583a239075e5b818e070e5685d1b5ae56b0f",
+      "url": "https://nightly.link/seo-gali/dockslate/actions/artifacts/15478316412.zip",
+      "file": ".analysis/release023-delivery.zip",
+      "artifactId": 15478316412,
+      "runId": 46627324429,
+      "sourceCommit": "ad83e4d5701151c67fe6513d0619a27a3a955d2d",
+      "bytes": 102351964,
+      "sha256": "edcf34756af73c47cb826632ceeb440d2d31e0e7e0d93620948f93d951aabd96",
+      "githubDigestVerified": true
+    },
+    "invalidRunnerAttempt": {
+      "sourceCommit": "47e9207189e012627267b36556d81b23fb1bc22a",
+      "runId": 46625780215,
+      "reason": "Version adaptation changed windows-2022 to unsupported windows-2023; corrected before build execution",
+      "appCodeChanged": false,
+      "finalStatus": "completed",
+      "finalConclusion": "cancelled"
+    }
+  },
+  "virusTotal": {
+    "version": "0.1.23",
+    "observedAt": "2026-12-01T10:49:20.524Z",
+    "status": "blocked",
+    "reason": "No new public antivirus submission in this release; no API credentials provided and previous browser verification remained unavailable; no new public antivirus upload requested. New file detection status is unknown.",
+    "files": [
+      {
+        "file": "DockSlate_0.1.23_x64-setup.exe",
+        "bytes": 41185679,
+        "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/d0b70b5a93f3fcd9cef2c77fca0e0ca41c263896fbfb0525b7889893a44a0df6"
+      },
+      {
+        "file": "DockSlate-0.1.23-windows-x64.zip",
+        "bytes": 56186417,
+        "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/f7269fc556bec9c0364f78cc98b61215e391517f1c2c070157dab7dd30a035f3"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5356032,
+        "sha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/eac5b2c2b08238cc360e2181f35a994c31993b81551f96d4b89d1cb351d6da1a"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 325632,
+        "sha256": "D34E28541196BD9FA4E97249D2B5FB4BF15524BAD9396CA71EC9EBFF414B978D",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null,
+        "detectionVendors": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/d34e28541196bd9fa4e97249d2b5fb4bf15524bad9396ca71ec9ebff414b978d"
+      }
+    ],
+    "publicationApprovals": [],
+    "unverifiedPublicationApproval": {
+      "userApproved": true,
+      "userAnswer": "포함시켜 / 계속 진행",
+      "version": "0.1.23",
+      "scope": "Republish the requested change as an unsigned development prerelease, disclose incomplete antivirus; preserve existing releases and all real user engine data.",
+      "files": [
+        {
+          "file": "DockSlate_0.1.23_x64-setup.exe",
+          "bytes": 41185679,
+          "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6"
+        },
+        {
+          "file": "DockSlate-0.1.23-windows-x64.zip",
+          "bytes": 56186417,
+          "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3"
+        },
+        {
+          "file": "DockSlate.exe",
+          "bytes": 5356032,
+          "sha256": "EAC5B2C2B08238CC360E2181F35A994C31993B81551F96D4B89D1CB351D6DA1A"
+        },
+        {
+          "file": "bin/docker.exe",
+          "bytes": 325632,
+          "sha256": "D34E28541196BD9FA4E97249D2B5FB4BF15524BAD9396CA71EC9EBFF414B978D"
+        }
+      ]
+    }
+  },
+  "dependencyAdvisories": {
+    "sourceRecord": "dependency-advisories-0.1.22.json",
+    "reusedBecause": "Only own application version changed; dependency version sets are identical",
+    "freshScan": false,
+    "knownFindingsRetained": true
+  },
+  "performanceVerification": {
+    "record": "startup-query-performance.json",
+    "realAffectedPcCpuAndRamMeasured": false
+  },
+  "keyStorageAudit": {
+    "record": "github-key-storage-audit-20261130.json",
+    "privateKeyPatternsFound": 0,
+    "githubSettingsVerified": false,
+    "reason": "Repository/environment Secrets and deploy-key inventory returned HTTP 401; no authenticated read access available."
+  }
 }
