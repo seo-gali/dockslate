@@ -9,8 +9,27 @@ permissions:
   contents: read
 
 jobs:
+  cancel-invalid-queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel this release's invalid runner attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://api.github.com/repos/seo-gali/dockslate/actions/runs/46625780215';
+          const headers={Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+          const response=await fetch(url,{headers});assert.equal(response.status,200);
+          const run=await response.json();assert.equal(run.head_sha,'47e9207189e012627267b36556d81b23fb1bc22a');assert.equal(run.path,'.github/workflows/release023-build.yml');
+          if(run.status!=='completed'){const cancelled=await fetch(url+'/cancel',{method:'POST',headers});assert.equal(cancelled.status,202);}
+          console.log(JSON.stringify({invalidRun:run.id,cancellationRequested:run.status!=='completed'}));
+          JS
   build:
-    runs-on: windows-2023
+    runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
