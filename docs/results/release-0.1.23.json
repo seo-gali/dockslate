@@ -1,9 +1,9 @@
 {
   "version": "0.1.23",
   "observedAt": "2026-12-01T10:49:20.515Z",
-  "published": false,
+  "published": true,
   "websitePublished": false,
-  "status": "Fresh 0.1.23 delivery and native UI verified; unsigned prerelease publication pending",
+  "status": "Unsigned 0.1.23 prerelease published with incomplete antivirus disclosed; public files and old release hashes verified; website transition pending",
   "authorization": {
     "userAnswer": "포함시켜 / 계속 진행",
     "scope": "Build, verify, commit, push and publish the requested optimization as new unsigned 0.1.23 development packages with incomplete antivirus disclosed. Preserve existing releases and all engine data. No new public antivirus upload or private credential access."
@@ -512,5 +512,95 @@
     "privateKeyPatternsFound": 0,
     "githubSettingsVerified": false,
     "reason": "Repository/environment Secrets and deploy-key inventory returned HTTP 401; no authenticated read access available."
+  },
+  "github": {
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.23",
+    "tag": "v0.1.23",
+    "sourceCommit": "d7714b98cf9c68fc7c1b3e1a4f32cb7dcfcdcfd6",
+    "checksumSourcePath": ".github/release023-SHA256SUMS.txt",
+    "binaryBuildSourceCommit": "ad83e4d5701151c67fe6513d0619a27a3a955d2d",
+    "prerelease": true,
+    "draft": false,
+    "publisherRunId": 46630771982,
+    "metadataSource": "Official public GitHub Release HTML, expanded asset SHA-256 and Git tag; REST limit respected",
+    "metadataReceipts": [
+      {
+        "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.23",
+        "status": 200,
+        "bytes": 147428,
+        "sha256": "479ADD57A34E6526963F5AB683B5A0595E089BE2FCE7B5F4E25EE3C0A10BDC40",
+        "observedAt": "2026-12-01T10:54:52.409Z"
+      },
+      {
+        "url": "https://github.com/seo-gali/dockslate/releases/expanded_assets/v0.1.23",
+        "status": 200,
+        "bytes": 20618,
+        "sha256": "E18F827491A03898810C412DA722D789A286D276981CD879CBBC94B067DB5716",
+        "observedAt": "2026-12-01T10:54:52.724Z"
+      },
+      {
+        "url": "https://github.com/seo-gali/dockslate/releases/expanded_assets/v0.1.22",
+        "status": 200,
+        "bytes": 20618,
+        "sha256": "C62608DAF827229029C607FDA8179117A36261B9A973DC3BF64CD2163DA3BE1C",
+        "observedAt": "2026-12-01T10:55:04.547Z"
+      }
+    ],
+    "assets": [
+      {
+        "name": "DockSlate_0.1.23_x64-setup.exe",
+        "bytes": 41185679,
+        "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6"
+      },
+      {
+        "name": "DockSlate-0.1.23-windows-x64.zip",
+        "bytes": 56186417,
+        "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3"
+      },
+      {
+        "name": "DockSlate-0.1.23-third-party-licenses.zip",
+        "bytes": 5269089,
+        "sha256": "7DF235FA57F04F83B9B16771A0C59A737DADFC1FD62F30239F087DD974C95046"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 304,
+        "sha256": "711B147F4F3D2C353E2090439991E466DD34AA17C964870F97D7E1EA934B2851"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "DockSlate_0.1.23_x64-setup.exe",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.23/DockSlate_0.1.23_x64-setup.exe",
+        "status": 200,
+        "bytes": 41185679,
+        "sha256": "D0B70B5A93F3FCD9CEF2C77FCA0E0CA41C263896FBFB0525B7889893A44A0DF6",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.23-windows-x64.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.23/DockSlate-0.1.23-windows-x64.zip",
+        "status": 200,
+        "bytes": 56186417,
+        "sha256": "F7269FC556BEC9C0364F78CC98B61215E391517F1C2C070157DAB7DD30A035F3",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.23-third-party-licenses.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.23/DockSlate-0.1.23-third-party-licenses.zip",
+        "status": 200,
+        "bytes": 5269089,
+        "sha256": "7DF235FA57F04F83B9B16771A0C59A737DADFC1FD62F30239F087DD974C95046",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "SHA256SUMS.txt",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.23/SHA256SUMS.txt",
+        "status": 200,
+        "bytes": 304,
+        "sha256": "711B147F4F3D2C353E2090439991E466DD34AA17C964870F97D7E1EA934B2851",
+        "githubDigestMatches": true
+      }
+    ]
   }
 }

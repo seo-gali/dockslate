@@ -1,7 +1,6 @@
 {
   "date": "2026-11-30",
-  "sourceOnly": true,
-  "publishedReleaseUnchanged": "0.1.22",
+  "sourceOnly": false,
   "baselineCommit": "f417f0bb5e202322042bc337836f81453e7099d7",
   "problem": [
     "VHDX file size was confused with container or RAM usage",
@@ -160,8 +159,7 @@
   "unchecked": [
     "Actual CPU and RAM on the different user PC",
     "Contents and baseline size of that PC's 2.4 GB VHDX",
-    "Real Docker/WSL performance and fresh installation",
-    "New installer/portable packaging, commit, push and deployment"
+    "Real Docker/WSL performance and fresh installation"
   ],
   "preserved": [
     "All WSL registrations, disks, containers, images and volumes",
@@ -222,5 +220,24 @@
       "previous": "Documentation did not state unvisited BuildKit/WSL and hidden statistics behavior",
       "resolution": "Updated USER_GUIDE, DESIGN, REQUEST_STATUS and ADR 0004 from actual code; public 0.1.22 explicitly unchanged"
     }
-  ]
+  ],
+  "initialSourceValidation": {
+    "sourceOnly": true,
+    "publishedReleaseUnchanged": "0.1.22",
+    "unchecked": [
+      "Actual CPU and RAM on the different user PC",
+      "Contents and baseline size of that PC's 2.4 GB VHDX",
+      "Real Docker/WSL performance and fresh installation",
+      "New installer/portable packaging, commit, push and deployment"
+    ]
+  },
+  "publication": {
+    "currentPublicVersion": "0.1.23",
+    "changesPublished": true,
+    "newExeOrZipBuilt": true,
+    "gitPushPerformed": true,
+    "release": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.23",
+    "buildRecord": "release-0.1.23.json",
+    "binaryBuildSourceCommit": "ad83e4d5701151c67fe6513d0619a27a3a955d2d"
+  }
 }
