@@ -1,24 +1,24 @@
 {
-  "version": "0.1.24",
-  "observedAt": "2026-12-01T13:12:55.885Z",
-  "sourceCommit": "01d8fe50bb89ca2d1607e81431f098de7cec5982",
-  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/46652103325",
+  "version": "0.1.25",
+  "observedAt": "2026-12-02T17:27:59.173Z",
+  "sourceCommit": "6ad85ec1da27ca1747af492d04648bf7b32edb05",
+  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/46932710615",
   "checks": {
     "windowsReleaseBuildExit": 0,
     "rustCheckExit": 0,
     "frontendBuildExit": 0,
-    "rustTests": 42,
+    "rustTests": 43,
     "latestNativeFlowExecuted": true,
     "installerPathFixturesPassed": true,
     "installerRemovalFixturesPassed": true,
     "nativeFrontend": {
-      "version": "0.1.24",
-      "observedAt": "2026-12-01T15:28:31.696Z",
+      "version": "0.1.25",
+      "observedAt": "2026-12-02T17:31:04.173Z",
       "devServerReachable": false,
       "cases": [
         {
           "kind": "portable",
-          "artifactSha256": "F77575595CBD7AB8D9CBF2FD75CF40B38BDB33F5E6E1F4AA1AFB835FC18197C2",
+          "artifactSha256": "D777B7C56AF4AE01DB84EF45B6B1B4C812A4776B6D19F6DE9D78674FF76D8317",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -33,43 +33,43 @@
               "url": "http://tauri.localhost/",
               "status": 200,
               "type": "Document",
-              "requestId": "004493271DCCF262C582EBB44E5C7992"
+              "requestId": "C0CA877305944A208E7D0326043CFDBD"
             },
             {
-              "url": "http://tauri.localhost/assets/index-CN0OxtZe.css",
+              "url": "http://tauri.localhost/assets/index-CpG5oX3M.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "9144.14"
+              "requestId": "20736.14"
             },
             {
-              "url": "http://tauri.localhost/assets/index-DN4OudP5.js",
+              "url": "http://tauri.localhost/assets/index-Bq-If8Ok.js",
               "status": 200,
               "type": "Script",
-              "requestId": "9144.13"
+              "requestId": "20736.13"
             },
             {
               "url": "http://tauri.localhost/favicon.ico",
               "status": 200,
               "type": "Other",
-              "requestId": "9144.17"
+              "requestId": "20736.17"
             },
             {
-              "url": "http://tauri.localhost/assets/Overview-CpJDyxq6.js",
+              "url": "http://tauri.localhost/assets/Overview-JymYJ0D8.js",
               "status": 200,
               "type": "Script",
-              "requestId": "9144.25"
+              "requestId": "20736.25"
             },
             {
               "url": "http://tauri.localhost/assets/EngineSetup-CAh6N3oy.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "9144.27"
+              "requestId": "20736.27"
             },
             {
-              "url": "http://tauri.localhost/assets/EngineSetup-zDt4HvV7.js",
+              "url": "http://tauri.localhost/assets/EngineSetup-_6ZWCPG3.js",
               "status": 200,
               "type": "Script",
-              "requestId": "9144.26"
+              "requestId": "20736.26"
             }
           ],
           "installerMode": true,
@@ -77,6 +77,7 @@
           "completeRemovalIpcAbsent": true,
           "runtimeReinstallApprovalGuard": true,
           "composeReadApprovalGuard": true,
+          "composePullGuard": true,
           "queryOptimizationIncluded": true,
           "invalidMaskRejectedBeforeEngineAccess": true,
           "unrequestedWslInventoryAbsent": true,
@@ -91,13 +92,14 @@
             "installer_uninstall",
             "runtime_reinstall",
             "compose_preview",
+            "compose_pull_start",
             "docker_events_snapshot"
           ],
           "engineMutationObserved": false
         },
         {
           "kind": "installer-payload",
-          "artifactSha256": "F77575595CBD7AB8D9CBF2FD75CF40B38BDB33F5E6E1F4AA1AFB835FC18197C2",
+          "artifactSha256": "D777B7C56AF4AE01DB84EF45B6B1B4C812A4776B6D19F6DE9D78674FF76D8317",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -112,43 +114,43 @@
               "url": "http://tauri.localhost/",
               "status": 200,
               "type": "Document",
-              "requestId": "F919D76E5C3BCAB7BFA81D35AE2C5117"
+              "requestId": "D694BC01AAA8CDE9A3B56D7C6C064024"
             },
             {
-              "url": "http://tauri.localhost/assets/index-CN0OxtZe.css",
+              "url": "http://tauri.localhost/assets/index-CpG5oX3M.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "16288.19"
+              "requestId": "12528.19"
             },
             {
-              "url": "http://tauri.localhost/assets/index-DN4OudP5.js",
+              "url": "http://tauri.localhost/assets/index-Bq-If8Ok.js",
               "status": 200,
               "type": "Script",
-              "requestId": "16288.18"
+              "requestId": "12528.18"
             },
             {
               "url": "http://tauri.localhost/favicon.ico",
               "status": 200,
               "type": "Other",
-              "requestId": "16288.22"
+              "requestId": "12528.22"
             },
             {
-              "url": "http://tauri.localhost/assets/Overview-CpJDyxq6.js",
+              "url": "http://tauri.localhost/assets/Overview-JymYJ0D8.js",
               "status": 200,
               "type": "Script",
-              "requestId": "16288.30"
+              "requestId": "12528.30"
             },
             {
               "url": "http://tauri.localhost/assets/EngineSetup-CAh6N3oy.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "16288.32"
+              "requestId": "12528.32"
             },
             {
-              "url": "http://tauri.localhost/assets/EngineSetup-zDt4HvV7.js",
+              "url": "http://tauri.localhost/assets/EngineSetup-_6ZWCPG3.js",
               "status": 200,
               "type": "Script",
-              "requestId": "16288.31"
+              "requestId": "12528.31"
             }
           ],
           "installerMode": true,
@@ -156,6 +158,7 @@
           "completeRemovalIpcAbsent": true,
           "runtimeReinstallApprovalGuard": true,
           "composeReadApprovalGuard": true,
+          "composePullGuard": true,
           "queryOptimizationIncluded": true,
           "invalidMaskRejectedBeforeEngineAccess": true,
           "unrequestedWslInventoryAbsent": true,
@@ -170,6 +173,7 @@
             "installer_uninstall",
             "runtime_reinstall",
             "compose_preview",
+            "compose_pull_start",
             "docker_events_snapshot"
           ],
           "engineMutationObserved": false
@@ -183,13 +187,13 @@
   "artifacts": [
     {
       "name": "dockslate.exe",
-      "bytes": 5496832,
-      "sha256": "F77575595CBD7AB8D9CBF2FD75CF40B38BDB33F5E6E1F4AA1AFB835FC18197C2"
+      "bytes": 5536768,
+      "sha256": "D777B7C56AF4AE01DB84EF45B6B1B4C812A4776B6D19F6DE9D78674FF76D8317"
     },
     {
       "name": "docker.exe",
       "bytes": 325632,
-      "sha256": "8C1697991E2B0FFEDC2362FF4AAEF5C13971CD308972A86D91476403374E2837"
+      "sha256": "08F1FBBA60D834D1DD23BAB2D19AA7E3A4A4F40A0C7C331E742F3FF4D0E0CC81"
     }
   ],
   "engineChanged": false,
@@ -208,8 +212,8 @@
   ],
   "remaining": [
     "Unsigned; antivirus analysis incomplete",
-    "Real user Compose build/run and database migration not executed",
+    "Real user Compose build/run, actual registry download and database migration not executed",
     "Full installation, reboot, rollback and real WSL data removal not tested",
-    "Existing dependency advisory version matches remain; added YAML packages have no OSV matches"
+    "Dependency versions unchanged from 0.1.24. Existing advisory matches remain."
   ]
 }
