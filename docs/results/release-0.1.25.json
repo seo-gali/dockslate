@@ -2,8 +2,8 @@
   "version": "0.1.25",
   "observedAt": "2026-12-02T17:31:13.976Z",
   "published": true,
-  "websitePublished": false,
-  "status": "Unsigned 0.1.25 prerelease published with incomplete antivirus disclosed; public files and old release hashes verified; website transition pending",
+  "websitePublished": true,
+  "status": "Unsigned 0.1.25 prerelease and website published; incomplete antivirus status disclosed under exact approval; public files verified.",
   "authorization": {
     "userAnswer": "반영해",
     "scope": "Publish the Compose startup correction as an unsigned prerelease and update existing download links."
@@ -371,7 +371,69 @@
       "url": "https://github.com/seo-gali/dockslate/actions/runs/46932710582",
       "sourceCommit": "6ad85ec1da27ca1747af492d04648bf7b32edb05"
     },
-    "compose": "compose-import-0.1.24.json"
+    "compose": "compose-import-0.1.24.json",
+    "liveWebsiteLayout": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "home-desktop",
+          "width": 1366,
+          "height": 900,
+          "scrollWidth": 1351,
+          "scrollHeight": 1896,
+          "choices": 5,
+          "redItems": 0,
+          "firstThreeRed": false,
+          "passed": true
+        },
+        {
+          "name": "home-mobile",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 375,
+          "scrollHeight": 2477,
+          "choices": 5,
+          "redItems": 0,
+          "firstThreeRed": false,
+          "passed": true
+        },
+        {
+          "name": "guide-mobile",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 375,
+          "scrollHeight": 1532,
+          "choices": 0,
+          "redItems": 0,
+          "firstThreeRed": true,
+          "passed": true
+        },
+        {
+          "name": "decisions",
+          "width": 1280,
+          "height": 720,
+          "scrollWidth": 1280,
+          "scrollHeight": 720,
+          "choices": 8,
+          "redItems": 2,
+          "firstThreeRed": true,
+          "passed": true
+        }
+      ],
+      "profile": "D:\\01_Programming\\04_AI\\03_REA\\dockslate\\.analysis\\public025-live-layout-1vXSyN",
+      "pid": 26684,
+      "decisionsFile": "C:\\Users\\Public\\Documents\\ESTsoft\\CreatorTemp\\DockSlate-0.1.25-release-decisions.html",
+      "decisionsSha256": "53e22d014397dec4f35e8722826681d5d3e408139c0e6ebd916cfd18b9986291",
+      "rendererExceptions": 0
+    },
+    "publicationSourceCi": {
+      "id": 46933823457,
+      "runId": 46933823457,
+      "status": "in_progress",
+      "conclusion": null,
+      "statusSource": "https://github.com/seo-gali/dockslate/actions/runs/46933823457",
+      "sourceCommit": "de47f4b5b5c8d11db666cecb47e166a4877e525e"
+    }
   },
   "files": [
     {
@@ -599,5 +661,282 @@
         "githubDigestMatches": true
       }
     ]
-  }
+  },
+  "websiteVerification": {
+    "htmlSha256": "BC53B2FCEBE588AB0911811304AEC38F51F3146EFBBC30F1EA2367F8D38331A0",
+    "observedAt": "2026-12-02T17:39:13.118Z",
+    "url": "https://seo-gali.github.io/dockslate/",
+    "status": 200,
+    "version": "0.1.25",
+    "downloadLinksVerified": 3,
+    "publicGithubFilesPreviouslyHashed": 4,
+    "unverifiedAntivirusDisclosed": true,
+    "scanDisclosureWithinDownloadCards": true,
+    "duplicateHeaderRemoved": true,
+    "missingScanResultsNotLinked": true,
+    "staticFiles": [
+      {
+        "file": "styles.css",
+        "status": 200,
+        "bytes": 8122,
+        "sha256": "47C09EA21EBCE1A799C1EF87AA26C5E4DF45D0156011399879BA84271CD4A73E",
+        "matchesDeployedGitBlob": true
+      },
+      {
+        "file": "main.js",
+        "status": 200,
+        "bytes": 1667,
+        "sha256": "6175863061971231A7E2C8C0502E031EB9DAFB2C5004928C190959B2AB740831",
+        "matchesDeployedGitBlob": true
+      },
+      {
+        "file": "guide.html",
+        "status": 200,
+        "bytes": 7736,
+        "sha256": "BAAD5FCCF97AD380D7AF0CA54E67E3479655625D0E6EE3CDEBAF6DAD9D153504",
+        "matchesDeployedGitBlob": true
+      }
+    ],
+    "checksumMatches": true,
+    "legacyLegalRoutes": [
+      {
+        "path": "downloads/DockSlate-0.1.10-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.10-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.11-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.11-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.12-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.12-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.13-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.13-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.14-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.14-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.15-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.15-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.16-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.16-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.17-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.17-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.18-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.18-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.19-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.19-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.20-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.20-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.21-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.21-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.22-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.22-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.23-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.23-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.24-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": true
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.24-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": true
+      },
+      {
+        "path": "downloads/DockSlate-0.1.3-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.3-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.4-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.4-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.5-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.5-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.6-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.6-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.7-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.7-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.8-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.8-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "downloads/DockSlate-0.1.9-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      },
+      {
+        "path": "docs/downloads/DockSlate-0.1.9-third-party-licenses.zip",
+        "status": 200,
+        "previous024HashVerified": false
+      }
+    ],
+    "transientReads": [],
+    "firstVerifiedDeployment": {
+      "id": 46933823409,
+      "runId": 46933823409,
+      "status": "completed",
+      "conclusion": "success",
+      "statusSource": "https://github.com/seo-gali/dockslate/actions/runs/46933823409",
+      "sourceCommit": "de47f4b5b5c8d11db666cecb47e166a4877e525e"
+    },
+    "deployed": true
+  },
+  "decisions": {
+    "file": "C:/Users/Public/Documents/ESTsoft/CreatorTemp/DockSlate-0.1.25-release-decisions.html",
+    "sha256": "53e22d014397dec4f35e8722826681d5d3e408139c0e6ebd916cfd18b9986291",
+    "state": "공식 홈페이지에서 0.1.25를 받을 수 있어요.",
+    "choices": 8,
+    "redItems": 2
+  },
+  "finalVerifiedAt": "2026-12-02T17:39:24.767Z"
 }
