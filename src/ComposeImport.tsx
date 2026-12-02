@@ -23,6 +23,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const [preview, setPreview] = useState<ComposePreview | null>(null);
   const [job, setJob] = useState<ComposeJob | null>(null);
   const [approval, setApproval] = useState<ComposeRunPreview | null>(null);
+  const [missingImages, setMissingImages] = useState<string[]>([]);
   const [acknowledged, setAcknowledged] = useState(false);
   const [working, setWorking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,6 +51,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   useEffect(() => {
     if (!job || job.state === 'running' || refreshed.current === job.id) return;
     refreshed.current = job.id;
+    if (job.operation === 'pull' && job.state === 'completed') setMissingImages([]);
     setRefreshing(true);
     void (async () => {
       try { await refreshDashboardAfterMutation(); await callbacks.current.onDone?.(); }
@@ -66,7 +68,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
       if (!selected.token || !selected.path) return;
       selectedToken = selected.token;
       if (selection?.token) await backend('compose_discard', { id: selection.token });
-      setPreview(null); setJob(null); setApproval(null);
+      setPreview(null); setJob(null); setApproval(null); setMissingImages([]);
       setSelection(null); setEnvironmentPath(null); setTrusted(false);
       if (kind === 'dockerfile') {
         if (!callbacks.current.onDockerfileSelected) throw new Error('Dockerfile 빌드 연결이 없습니다. 이미지 빌드에서 파일을 선택하세요.');
@@ -86,24 +88,31 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     }
     finally { request.current = false; setWorking(false); }
   };
+  const review = async (id: string) => {
+    setPreview(null); setJob(null); setApproval(null); setMissingImages([]);
+    setPreview(await backend('compose_preview', { id, approved: true }));
+  };
   const chooseEnvironment = async () => {
     if (!selection?.token || busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
     try {
       const value = await backend('compose_pick_env_file', { id: selection.token });
-      if (value.path) { setEnvironmentPath(value.path); setPreview(null); setJob(null); setApproval(null); }
+      if (value.path) {
+        setEnvironmentPath(value.path);
+        if (trusted) await review(selection.token);
+      }
     } catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
   const load = async () => {
     if (!selection?.token || !trusted || busy || request.current) return;
-    request.current = true; setWorking(true); setError(null); setPreview(null); setJob(null); setApproval(null);
-    try { setPreview(await backend('compose_preview', { id: selection.token, approved: true })); }
+    request.current = true; setWorking(true); setError(null);
+    try { await review(selection.token); }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
   const build = async () => {
-    if (!preview || busy || request.current) return;
+    if (!preview?.hasBuild || busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
     try { setJob(await backend('compose_build_start', { id: preview.token })); }
     catch (failure) { setError(errorMessage(failure)); }
@@ -112,7 +121,19 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const prepareRun = async () => {
     if (!preview || busy || request.current) return;
     request.current = true; setWorking(true); setError(null); setAcknowledged(false);
-    try { setApproval(await backend('compose_run_preview', { id: preview.token })); }
+    setApproval(null); setMissingImages([]);
+    try {
+      const result = await backend('compose_run_preview', { id: preview.token });
+      if ('missingImages' in result) setMissingImages(result.missingImages);
+      else setApproval(result);
+    }
+    catch (failure) { setError(errorMessage(failure)); }
+    finally { request.current = false; setWorking(false); }
+  };
+  const pull = async () => {
+    if (!preview || !missingImages.length || busy || request.current) return;
+    request.current = true; setWorking(true); setError(null); setPollError(null);
+    try { setJob(await backend('compose_pull_start', { id: preview.token, references: missingImages })); }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
@@ -126,9 +147,9 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const discard = async () => {
     if (!selection?.token || busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
-    try { await backend('compose_discard', { id: selection.token }); setSelection(null); setEnvironmentPath(null); setTrusted(false); setPreview(null); setJob(null); setApproval(null); }
+    try { await backend('compose_discard', { id: selection.token }); setSelection(null); setEnvironmentPath(null); setTrusted(false); setPreview(null); setJob(null); setApproval(null); setMissingImages([]); }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
-  return { selection, environmentPath, trusted, setTrusted, chooseEnvironment, load, build, preview, job, approval, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
+  return { selection, environmentPath, trusted, setTrusted, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
 }

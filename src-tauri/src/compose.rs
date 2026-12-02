@@ -1,6 +1,6 @@
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, BTreeSet, HashSet},
     fs::{self, File},
     io::Read,
     path::{Component, Path, PathBuf},
@@ -27,6 +27,8 @@ struct Selection {
     _pins: Vec<File>,
     source: Vec<u8>,
     env_file: Option<PathBuf>,
+    env_pins: Vec<File>,
+    reference_pins: Vec<File>,
     project: String,
     prepared: Option<Prepared>,
     run: Option<RunPreview>,
@@ -200,7 +202,7 @@ pub fn pick_file(kind: String) -> Result<Value, String> {
         return Err("가져오기 작업이 진행 중입니다.".into());
     }
     #[cfg(windows)]
-    let path = picker::pick(&kind)?;
+    let path = picker::pick(&kind, None)?;
     #[cfg(not(windows))]
     let path: Option<String> = None;
     let Some(path) = path else {
@@ -231,6 +233,8 @@ pub fn pick_file(kind: String) -> Result<Value, String> {
             _pins: pins,
             source,
             env_file: None,
+            env_pins: Vec::new(),
+            reference_pins: Vec::new(),
             prepared: None,
             run: None,
             built: false,
@@ -249,7 +253,15 @@ pub fn pick_env_file(id: String) -> Result<Value, String> {
         return Err("가져오기 작업이 진행 중입니다.".into());
     }
     #[cfg(windows)]
-    let path = picker::pick("environment")?;
+    let path = {
+        let directory = {
+            let mut guard = store()
+                .lock()
+                .map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
+            display(&selected(&mut guard, &id)?.root)?
+        };
+        picker::pick("environment", Some(directory))?
+    };
     #[cfg(not(windows))]
     let path: Option<String> = None;
     let Some(path) = path else {
@@ -264,7 +276,8 @@ pub fn pick_env_file(id: String) -> Result<Value, String> {
     }
     let selection = selected(&mut guard, &id)?;
     selection.env_file = Some(file.clone());
-    selection._pins.extend(pins);
+    selection.env_pins = pins;
+    selection.reference_pins.clear();
     selection.prepared = None;
     selection.run = None;
     selection.built = false;
@@ -426,14 +439,14 @@ fn command(
     operation: &str,
     env_file: Option<&str>,
 ) -> Result<Vec<u8>, String> {
-    let mutation = matches!(operation, "build" | "up");
+    let mutation = operation != "config";
     verify(client)?;
     if mutation {
         client.transport.verify_tool_start()?;
     }
     let seconds = match operation {
         "config" => 30,
-        "build" => 900,
+        "build" | "pull" => 900,
         "up" => 120,
         _ => return Err("지원하지 않는 Compose 작업입니다.".into()),
     };
@@ -502,6 +515,11 @@ fn command(
                 .into_iter()
                 .map(String::from),
         ),
+        "pull" => arguments.extend(
+            ["pull", "--policy", "missing"]
+                .into_iter()
+                .map(String::from),
+        ),
         "up" => arguments.extend(
             [
                 "up",
@@ -532,8 +550,15 @@ fn command(
                             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
                 })
             {
-                return Err(format!("필수 환경 변수 {name}가 없습니다. 환경 파일을 선택한 뒤 구성을 다시 확인하세요."));
+                return Err(if env_file.is_some() {
+                    format!("선택한 환경 파일로 필수 변수 {name}의 값을 확인할 수 없습니다. 변수 이름과 값을 확인하거나 다른 환경 파일을 선택하세요.")
+                } else {
+                    format!("필수 환경 변수 {name}가 필요합니다. 이 Compose를 실행할 때 쓰는 환경 파일을 선택하세요. 선택하면 구성을 다시 확인합니다.")
+                });
             }
+        }
+        if operation == "pull" {
+            return Err("이미지를 내려받지 못했습니다. 이미지 이름과 태그, 네트워크 및 레지스트리 접근 권한을 확인한 뒤 다시 시도하세요.".into());
         }
         return Err(format!("Compose {operation} 작업 실패 (종료 코드 {}). 원본 구성 또는 전용 WSL의 Compose 지원을 확인하세요. 비밀 값 보호를 위해 원본 명령 출력은 표시하지 않습니다.{}", output.status.code().map_or_else(|| "미확인".into(), |code| code.to_string()), if mutation { " 부분 생성된 리소스가 있을 수 있으므로 전체 새로고침으로 확인하세요." } else { "" }));
     }
@@ -881,7 +906,10 @@ fn normalize(
         }
     }
     let (fingerprint, _) = context_snapshot(&contexts)?;
-    let mut warnings = vec!["Compose의 프로젝트·이미지·리소스 이름을 유지합니다. 기존 대상과 충돌하면 덮어쓰지 않습니다.", "이미지 전용 서비스는 로컬 이미지가 있어야 실행할 수 있습니다. 실행 중 이미지를 자동으로 내려받지 않습니다.", "빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요."];
+    let mut warnings = vec!["기존 프로젝트·이미지·리소스와 이름이 충돌하면 중단합니다."];
+    if has_build {
+        warnings.push("빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요.");
+    }
     if summaries.iter().any(|service| {
         service["volumes"].as_array().is_some_and(|mounts| {
             mounts
@@ -1081,7 +1109,7 @@ pub fn preview(id: String, approved: bool) -> Result<Value, String> {
     selection.run = None;
     selection.built = false;
     let (has_project_name, pins) = source_safe(&selection.source, &selection.root)?;
-    selection._pins.extend(pins);
+    selection.reference_pins = pins;
     let client = crate::docker::connected()?;
     let root = client.transport.build_path(&display(&selection.root)?)?;
     let env_file = selection
@@ -1129,6 +1157,42 @@ pub(crate) fn literal_values(value: &mut Value) {
 #[cfg(test)]
 mod configuration_tests {
     use super::*;
+
+    #[test]
+    fn compose_pull_targets_only_missing_images_and_keeps_build_outputs_local() {
+        let config = json!({
+            "app": {"image":"local-app:prod", "build":{"context":"."}},
+            "migrate": {"image":"local-app:prod"},
+            "db": {"image":"postgres:18", "platform":"linux/amd64", "environment":{"POSTGRES_PASSWORD":"fixture-only"}},
+            "worker": {"image":"redis:7"}
+        });
+        let services = config.as_object().unwrap();
+        let mut inspected = Vec::new();
+        let (local, missing) = image_availability(services, |reference| {
+            inspected.push(reference.to_owned());
+            Ok((reference != "postgres:18").then(|| "local-id".into()))
+        })
+        .unwrap();
+        assert_eq!(inspected, ["local-app:prod", "postgres:18", "redis:7"]);
+        assert_eq!(local.len(), 2);
+        let pull = pull_services(services, &missing).unwrap();
+        assert_eq!(
+            json!(pull),
+            json!({"db":{"image":"postgres:18","platform":"linux/amd64"}})
+        );
+        let build_missing = BTreeSet::from(["local-app:prod".into()]);
+        assert!(pull_services(services, &build_missing)
+            .unwrap_err()
+            .contains("빌드 이미지"));
+        let forbidden = json!({"db":{"image":"postgres:18","pull_policy":"never"}});
+        assert!(pull_services(forbidden.as_object().unwrap(), &missing)
+            .unwrap_err()
+            .contains("pull_policy: never"));
+        assert_eq!(
+            image_availability(services, |_| Err("engine timeout".into())).unwrap_err(),
+            "engine timeout"
+        );
+    }
 
     #[test]
     fn compose_yaml_accepts_real_project_variables_anchors_and_literal_punctuation() {
@@ -1197,6 +1261,8 @@ mod configuration_tests {
             source: Vec::new(),
             env_file: None,
             project: "another-project".into(),
+            env_pins: Vec::new(),
+            reference_pins: Vec::new(),
             prepared: None,
             run: None,
             built: false,
@@ -1255,6 +1321,8 @@ mod configuration_tests {
             source: Vec::new(),
             env_file: None,
             project: "example".into(),
+            env_pins: Vec::new(),
+            reference_pins: Vec::new(),
             prepared: None,
             run: None,
             built: false,
@@ -1310,6 +1378,7 @@ mod configuration_tests {
 fn finish(id: &str, result: Result<(), String>) {
     if let Ok(mut guard) = jobs().lock() {
         if let Some(job) = guard.as_mut().filter(|job| job["id"] == id) {
+            let completed = result.is_ok();
             job["state"] = json!(if result.is_ok() {
                 "completed"
             } else {
@@ -1317,10 +1386,13 @@ fn finish(id: &str, result: Result<(), String>) {
             });
             job["error"] = json!(result.err());
             job["finishedAt"] = json!(now());
-            job["logs"] = json!(if job["operation"] == "build" {
-                "Compose 빌드 작업이 종료되었습니다. 서비스별 이미지와 전체 새로고침 결과를 확인하세요."
-            } else {
-                "Compose 실행 작업이 종료되었습니다. 컨테이너에서 서비스 상태를 확인하세요."
+            job["logs"] = json!(match (job["operation"].as_str(), completed) {
+                (_, false) => "",
+                (Some("build"), true) =>
+                    "이미지 빌드가 끝났습니다. 실행 미리보기에서 프로젝트를 시작할 수 있습니다.",
+                (Some("pull"), true) =>
+                    "이미지를 받았습니다. 실행 미리보기에서 프로젝트를 시작할 수 있습니다.",
+                _ => "Compose 작업이 끝났습니다. 컨테이너 목록에서 서비스 상태를 확인하세요.",
             });
         }
     }
@@ -1332,7 +1404,12 @@ fn launch(
     project: String,
     task: impl FnOnce() -> Result<(), String> + Send + 'static,
 ) -> Result<Value, String> {
-    let initial = json!({"id":id,"operation":operation,"project":project,"state":"running","logs":if operation == "build" { "전용 WSL의 default 빌더에서 Compose 서비스를 빌드합니다. 최대 15분 동안 실행합니다." } else { "승인된 Compose 서비스와 새 볼륨·네트워크를 생성하고 시작합니다. 최대 2분 동안 실행합니다." },"error":null,"startedAt":now()});
+    let logs = match operation {
+        "build" => "전용 WSL의 default 빌더에서 Compose 서비스를 빌드합니다. 최대 15분 동안 실행합니다.",
+        "pull" => "전용 엔진에 없는 이미지를 레지스트리에서 받는 중입니다. 최대 15분 동안 실행합니다.",
+        _ => "승인된 Compose 서비스와 새 볼륨·네트워크를 생성하고 시작합니다. 최대 2분 동안 실행합니다.",
+    };
+    let initial = json!({"id":id,"operation":operation,"project":project,"state":"running","logs":logs,"error":null,"startedAt":now()});
     *jobs()
         .lock()
         .map_err(|_| "가져오기 작업을 기록할 수 없습니다.")? = Some(initial.clone());
@@ -1374,6 +1451,9 @@ pub fn build_start(id: String) -> Result<Value, String> {
         if selection.built {
             return Err("이미 빌드한 가져오기입니다. 실행 미리보기를 확인하세요.".into());
         }
+        if !prepared.has_build {
+            return Err("빌드할 서비스가 없습니다. 실행 미리보기를 여세요.".into());
+        }
         let client = crate::docker::connected()?;
         no_collisions(&prepared, &client, &selection.project, true)?;
         let (fingerprint, pins) = context_snapshot(&prepared.contexts)?;
@@ -1390,9 +1470,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
         drop(guard);
         launch(job_id, "build", project.clone(), move || {
             let _pins = pins;
-            if prepared.has_build {
-                command(&client, &root, &project, &config, "build", None)?;
-            }
+            command(&client, &root, &project, &config, "build", None)?;
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
                 return Err("빌드 중 소스 폴더가 변경되었습니다. 실행을 차단했습니다. 파일을 다시 선택하세요.".into());
@@ -1409,8 +1487,16 @@ pub fn build_start(id: String) -> Result<Value, String> {
     }
     outcome
 }
-fn image_id(client: &crate::docker::Client, reference: &str) -> Result<String, String> {
-    let image = client.json("GET", &format!("/images/{}/json", encoded(reference))).map_err(|_| "서비스 이미지가 로컬에 없습니다. Images에서 먼저 내려받은 뒤 실행 미리보기를 다시 확인하세요.")?;
+fn image_id(client: &crate::docker::Client, reference: &str) -> Result<Option<String>, String> {
+    let image = match client.json("GET", &format!("/images/{}/json", encoded(reference))) {
+        Ok(image) => image,
+        Err(error) if error.starts_with("Docker HTTP 404:") => return Ok(None),
+        Err(error) => {
+            return Err(format!(
+                "서비스 이미지를 조회하지 못했습니다 ({reference}). {error}"
+            ))
+        }
+    };
     let id = text(&image, "Id");
     if id.len() != 71
         || !id.starts_with("sha256:")
@@ -1418,7 +1504,124 @@ fn image_id(client: &crate::docker::Client, reference: &str) -> Result<String, S
     {
         return Err("서비스 이미지 ID를 검증할 수 없습니다.".into());
     }
-    Ok(id.into())
+    Ok(Some(id.into()))
+}
+fn image_availability(
+    services: &Map<String, Value>,
+    mut inspect: impl FnMut(&str) -> Result<Option<String>, String>,
+) -> Result<(BTreeMap<String, String>, BTreeSet<String>), String> {
+    let mut local = BTreeMap::new();
+    let mut missing = BTreeSet::new();
+    for service in services.values() {
+        let reference = text(service, "image");
+        if local.contains_key(reference) || missing.contains(reference) {
+            continue;
+        }
+        if let Some(id) = inspect(reference)? {
+            local.insert(reference.to_owned(), id);
+        } else {
+            missing.insert(reference.to_owned());
+        }
+    }
+    Ok((local, missing))
+}
+
+fn pull_services(
+    services: &Map<String, Value>,
+    missing: &BTreeSet<String>,
+) -> Result<Map<String, Value>, String> {
+    let mut pull = Map::new();
+    for (name, service) in services {
+        let reference = text(service, "image");
+        if !missing.contains(reference) {
+            continue;
+        }
+        if !service["build"].is_null() {
+            return Err(format!("빌드 이미지 {reference}를 찾을 수 없습니다. 파일을 다시 선택하고 빌드 결과를 확인하세요."));
+        }
+        if text(service, "pull_policy") == "never" {
+            return Err(format!("이미지 {reference}가 없고 서비스 {name}은 pull_policy: never로 설정되어 있습니다. 사용할 이미지를 먼저 준비하세요."));
+        }
+        let mut target = json!({"image":reference});
+        if let Some(platform) = service["platform"].as_str() {
+            target["platform"] = json!(platform);
+        }
+        pull.insert(name.clone(), target);
+    }
+    Ok(pull)
+}
+
+pub fn pull_start(id: String, references: Vec<String>) -> Result<Value, String> {
+    if references.is_empty() || references.len() > 16 {
+        return Err("내려받을 이미지를 다시 확인하세요.".into());
+    }
+    if ACTIVE.swap(true, Ordering::AcqRel) {
+        return Err("Compose 작업이 이미 진행 중입니다.".into());
+    }
+    let outcome = (|| {
+        let mut guard = store()
+            .lock()
+            .map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
+        let selection = selected(&mut guard, &id)?;
+        selection.run = None;
+        let prepared = selection
+            .prepared
+            .as_ref()
+            .ok_or("Compose 미리보기가 없습니다.")?;
+        if prepared.has_build && !selection.built {
+            return Err("Compose 빌드를 먼저 완료하세요.".into());
+        }
+        let client = crate::docker::connected()?;
+        no_collisions(prepared, &client, &selection.project, false)?;
+        let services = prepared.config["services"]
+            .as_object()
+            .ok_or("서비스 구성이 없습니다.")?;
+        let requested: BTreeSet<_> = references.into_iter().collect();
+        let known: BTreeSet<_> = services
+            .values()
+            .map(|service| text(service, "image"))
+            .collect();
+        if requested
+            .iter()
+            .any(|reference| !known.contains(reference.as_str()))
+        {
+            return Err(
+                "확인한 Compose 이미지 목록이 변경되었습니다. 실행 미리보기를 다시 확인하세요."
+                    .into(),
+            );
+        }
+        let (_, missing) = image_availability(services, |reference| image_id(&client, reference))?;
+        if !missing.is_subset(&requested) {
+            return Err(
+                "내려받을 이미지가 변경되었습니다. 실행 미리보기를 다시 확인하세요.".into(),
+            );
+        }
+        let pull = pull_services(services, &missing)?;
+        let root = client.transport.build_path(&display(&selection.root)?)?;
+        let project = selection.project.clone();
+        let mut config = json!({"services":pull});
+        literal_values(&mut config);
+        let config = serde_json::to_vec(&config)
+            .map_err(|_| "이미지 다운로드 구성을 준비할 수 없습니다.")?;
+        drop(guard);
+        launch(token()?, "pull", project.clone(), move || {
+            if !missing.is_empty() {
+                command(&client, &root, &project, &config, "pull", None)?;
+            }
+            for reference in missing {
+                if image_id(&client, &reference)?.is_none() {
+                    return Err(format!(
+                        "다운로드 뒤 이미지 {reference}를 확인할 수 없습니다."
+                    ));
+                }
+            }
+            Ok(())
+        })
+    })();
+    if outcome.is_err() {
+        ACTIVE.store(false, Ordering::Release);
+    }
+    outcome
 }
 pub fn run_preview(id: String) -> Result<Value, String> {
     if is_busy() {
@@ -1428,30 +1631,42 @@ pub fn run_preview(id: String) -> Result<Value, String> {
         .lock()
         .map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
     let selection = selected(&mut guard, &id)?;
-    if !selection.built {
-        return Err("Compose 빌드를 먼저 완료하세요.".into());
-    }
+    selection.run = None;
     let prepared = selection
         .prepared
         .as_ref()
         .ok_or("Compose 미리보기가 없습니다.")?;
+    if prepared.has_build && !selection.built {
+        return Err("Compose 빌드를 먼저 완료하세요.".into());
+    }
     let client = crate::docker::connected()?;
     no_collisions(prepared, &client, &selection.project, false)?;
     if context_snapshot(&prepared.contexts)?.0 != prepared.fingerprint {
         return Err("빌드 폴더가 변경되었습니다. 파일을 다시 선택하고 빌드하세요.".into());
     }
+    let services = prepared.config["services"]
+        .as_object()
+        .ok_or("서비스 구성이 없습니다.")?;
+    let (images, missing) = image_availability(services, |reference| image_id(&client, reference))?;
+    if !missing.is_empty() {
+        pull_services(services, &missing)?;
+        return Ok(json!({"missingImages":missing}));
+    }
     let mut config = prepared.config.clone();
-    let mut images = Vec::new();
-    let mut image_ids = Vec::new();
+    let image_ids: Vec<_> = images
+        .values()
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
     for service in config["services"]
         .as_object_mut()
         .ok_or("서비스 구성이 없습니다.")?
         .values_mut()
     {
-        let reference = text(service, "image").to_owned();
-        let image = image_id(&client, &reference)?;
-        images.push((reference, image.clone()));
-        image_ids.push(image.clone());
+        let image = images
+            .get(text(service, "image"))
+            .ok_or("서비스 이미지 ID를 확인할 수 없습니다.")?;
         service["image"] = json!(image);
         service
             .as_object_mut()
@@ -1468,7 +1683,7 @@ pub fn run_preview(id: String) -> Result<Value, String> {
         token: approval,
         created: Instant::now(),
         config,
-        images,
+        images: images.into_iter().collect(),
         image_ids,
     });
     Ok(result)
@@ -1510,7 +1725,7 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
             return Err("소스 폴더가 변경되었습니다. 파일을 다시 선택하고 빌드하세요.".into());
         }
         for (reference, expected) in &run.images {
-            if image_id(&client, reference)? != *expected {
+            if image_id(&client, reference)?.as_ref() != Some(expected) {
                 return Err(
                     "승인 이후 서비스 이미지가 변경되었습니다. 실행 미리보기를 다시 확인하세요."
                         .into(),
@@ -1518,7 +1733,7 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
             }
         }
         for image in &run.image_ids {
-            if image_id(&client, image)? != *image {
+            if image_id(&client, image)?.as_ref() != Some(image) {
                 return Err("승인한 로컬 이미지가 없어졌습니다. 실행을 중단했습니다.".into());
             }
         }
@@ -1626,7 +1841,7 @@ mod picker {
             unsafe { CoUninitialize() };
         }
     }
-    pub fn pick(kind: &str) -> Result<Option<String>, String> {
+    pub fn pick(kind: &str, directory: Option<String>) -> Result<Option<String>, String> {
         let compose = kind == "compose";
         let environment = kind == "environment";
         thread::Builder::new()
@@ -1655,6 +1870,9 @@ mod picker {
                 }
                 .encode_utf16()
                 .collect();
+                let directory = directory
+                    .as_ref()
+                    .map(|path| path.encode_utf16().chain(Some(0)).collect::<Vec<_>>());
                 let mut value: OpenFileName = unsafe { std::mem::zeroed() };
                 value.size = std::mem::size_of::<OpenFileName>() as u32;
                 value.filter = filter.as_ptr();
@@ -1662,6 +1880,9 @@ mod picker {
                 value.file = file.as_mut_ptr();
                 value.max_file = file.len() as u32;
                 value.title = title.as_ptr();
+                if let Some(directory) = &directory {
+                    value.initial_directory = directory.as_ptr();
+                }
                 value.flags = 0x80000 | 0x800 | 0x8 | 0x1000;
                 if unsafe { GetOpenFileNameW(&mut value) } == 0 {
                     let error = unsafe { CommDlgExtendedError() };

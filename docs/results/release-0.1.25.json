@@ -1,0 +1,26 @@
+{
+  "version": "0.1.25",
+  "observedAt": "2026-12-02T13:02:30.367Z",
+  "published": false,
+  "websitePublished": false,
+  "status": "Windows EXE and ZIP build pending",
+  "authorization": {
+    "userAnswer": "반영해",
+    "scope": "Publish the Compose startup correction as an unsigned prerelease and update existing download links."
+  },
+  "checks": {
+    "dependencyVersionsChanged": false,
+    "localNodeTestsBeforeVersionBump": 56,
+    "composeIsolatedRustTests": 7,
+    "composeBrowserFixtureChecks": 6,
+    "composeConfigChecks": 11,
+    "composeMockEngineImageRequests": 1,
+    "localFullRustTests": "Blocked by Windows access denied while building cc and web_atoms; Windows CI required"
+  },
+  "files": [],
+  "remaining": [
+    "Fresh Windows packaging and release verification pending",
+    "Unsigned and antivirus analysis incomplete",
+    "Real user project, live image pull, full installation and reboot not tested"
+  ]
+}

@@ -85,7 +85,8 @@ export interface Commands {
   compose_preview: Call<Id & { approved: boolean }, Compose.ComposePreview>;
   compose_discard: Call<Id, unknown>;
   compose_build_start: Call<Id, Compose.ComposeJob>;
-  compose_run_preview: Call<Id, Compose.ComposeRunPreview>;
+  compose_pull_start: Call<Id & { references: string[] }, Compose.ComposeJob>;
+  compose_run_preview: Call<Id, Compose.ComposeRunPreview | { missingImages: string[] }>;
   compose_run_start: Call<{ approval: string; approved: boolean }, Compose.ComposeJob>;
   compose_job_status: Call<Id, Compose.ComposeJob>;
   runtime_install_preview: Call<undefined, Runtime.RuntimeInstallPreview>;

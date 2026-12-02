@@ -237,6 +237,8 @@ button.metric:hover { border-color: var(--strong-border); background: var(--rais
 .image-build-panel .field { min-width: 200px; }
 .image-build-panel .section-heading h2 { margin-bottom: 0; }
 .build-result { margin-top: 18px; }
+.compose-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+.compose-details dd { margin: 0; overflow-wrap: anywhere; }
 .build-log-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .build-logs { height: 250px; border: 1px solid var(--border); border-radius: 6px; }
 .log-status { display: flex; justify-content: space-between; padding: 9px 14px; background: var(--subtle-bg); color: var(--dim); border-top: 1px solid var(--border); font-size: 0.769231rem; gap: 8px; }

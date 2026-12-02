@@ -38,7 +38,7 @@ export interface ComposeRunPreview extends ComposePreview {
 
 export interface ComposeJob {
   id: string;
-  operation: 'build' | 'run';
+  operation: 'build' | 'pull' | 'run';
   project: string;
   state: 'running' | 'completed' | 'failed';
   logs: string;
