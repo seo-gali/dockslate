@@ -27,7 +27,7 @@ function harness() {
   handlers.compose_pick_env_file = () => ({ path: 'D:/demo/deploy/production.env' });
   const exports = {};
   const compiled = ts.transpileModule(fs.readFileSync('src/ComposeImport.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(compiled, { exports, require: name => name === 'react' ? react : name === './api' ? { backend: async (command, args) => { calls.push({ command, args }); return handlers[command]?.(args); } } : { errorMessage: String } });
+  vm.runInNewContext(compiled, { exports, require: name => name === 'react' ? react : name === './api' ? { backend: async (command, args) => { calls.push({ command, args }); return handlers[command]?.(args); } } : { errorMessage: String, t: String } });
   return { calls, handlers, render() { index = 0; return exports.useComposeImport(); } };
 }
 
@@ -46,24 +46,47 @@ test('selecting Compose waits for configuration approval and a separate build re
   assert.equal(h.calls.at(-1).command, 'compose_build_start');
 });
 
-test('a failed preview keeps its file selection and environment selection clears the old error', async () => {
+test('choosing an environment file rechecks the configuration and clears required input fields', async () => {
   const h = harness();
   await h.render().choose('compose');
   h.render().setTrusted(true);
-  h.handlers.compose_preview = () => { throw Error('POSTGRES_PASSWORD missing'); };
+  h.handlers.compose_preview = () => ({ missingVariable: 'POSTGRES_PASSWORD' });
   await h.render().load();
-  assert.match(h.render().error, /POSTGRES_PASSWORD/);
+  assert.deepEqual(Array.from(h.render().requiredVariables), ['POSTGRES_PASSWORD']);
   assert.equal(h.render().selection.token, 'selection');
   assert.equal(h.calls.some(call => call.command === 'compose_discard'), false);
   h.handlers.compose_preview = () => ({ token: 'selection', project: 'demo' });
   await h.render().chooseEnvironment();
   assert.equal(h.render().error, null);
+  assert.equal(h.render().requiredVariables.length, 0);
   assert.equal(h.render().environmentPath, 'D:/demo/deploy/production.env');
   assert.deepEqual(h.calls.slice(-2).map(call => call.command), ['compose_pick_env_file', 'compose_preview']);
   assert.equal(h.render().preview.project, 'demo');
   await h.render().discard();
   assert.equal(h.render().selection, null);
   assert.equal(h.render().environmentPath, null);
+});
+
+test('required Compose values can be supplied in the same file flow before build or run', async () => {
+  const h = harness();
+  h.handlers.compose_preview = ({ values }) => {
+    if (!values?.POSTGRES_PASSWORD) return { missingVariable: 'POSTGRES_PASSWORD' };
+    if (!values?.DUCKDNS_TOKEN) return { missingVariable: 'DUCKDNS_TOKEN' };
+    return { token: 'selection', hasBuild: true };
+  };
+  await h.render().choose('compose');
+  h.render().setTrusted(true);
+  await h.render().load();
+  await h.render().load({ POSTGRES_PASSWORD: 'fixture-password' });
+  assert.deepEqual(Array.from(h.render().requiredVariables), ['POSTGRES_PASSWORD', 'DUCKDNS_TOKEN']);
+  assert.equal(h.render().preview, null);
+  assert.equal(h.render().error, null);
+  await h.render().load({ POSTGRES_PASSWORD: 'fixture-password', DUCKDNS_TOKEN: 'fixture-token' });
+  assert.equal(h.render().preview.token, 'selection');
+  assert(h.calls.every(call => ['compose_pick_file', 'compose_preview'].includes(call.command)));
+  h.render().editValues();
+  assert.equal(h.render().preview, null);
+  assert.equal(h.render().requiredVariables.length, 2);
 });
 
 test('image-only Compose can prepare a missing image and still waits for run approval', async () => {

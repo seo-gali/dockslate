@@ -82,7 +82,7 @@ export interface Commands {
   volume_execute: Call<Approved, Resources.VolumeJob & { message?: string }>;
   compose_pick_file: Call<{ kind: 'dockerfile' | 'compose' }, Compose.ImportFileSelection>;
   compose_pick_env_file: Call<Id, { path: string | null }>;
-  compose_preview: Call<Id & { approved: boolean }, Compose.ComposePreview>;
+  compose_preview: Call<Id & { approved: boolean; values?: Record<string, string> }, Compose.ComposePreview | { missingVariable: string }>;
   compose_discard: Call<Id, unknown>;
   compose_build_start: Call<Id, Compose.ComposeJob>;
   compose_pull_start: Call<Id & { references: string[] }, Compose.ComposeJob>;

@@ -30,6 +30,7 @@ mod volumes;
 mod wsl;
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Mutex,
@@ -672,8 +673,12 @@ async fn compose_pick_env_file(id: String) -> Result<Value, String> {
     read(move || compose::pick_env_file(id)).await
 }
 #[tauri::command]
-async fn compose_preview(id: String, approved: bool) -> Result<Value, String> {
-    read(move || compose::preview(id, approved)).await
+async fn compose_preview(
+    id: String,
+    approved: bool,
+    values: Option<BTreeMap<String, String>>,
+) -> Result<Value, String> {
+    read(move || compose::preview(id, approved, values.unwrap_or_default())).await
 }
 #[tauri::command]
 async fn compose_build_start(id: String) -> Result<Value, String> {

@@ -1,6 +1,7 @@
 import { useEffect,useRef,useState } from 'react';
 import { backend,refreshDashboardAfterMutation } from './api';
 import { errorMessage } from './components';
+import { t } from './i18n';
 import type { ComposeJob,ComposePreview,ComposeRunPreview,ImportFileSelection } from './ipc/contracts/compose';
 export type { ComposeJob,ComposePreview,ComposeService,ImportFileSelection } from './ipc/contracts/compose';
 
@@ -20,6 +21,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const [selection, setSelection] = useState<ImportFileSelection | null>(null);
   const [environmentPath, setEnvironmentPath] = useState<string | null>(null);
   const [trusted, setTrusted] = useState(false);
+  const [requiredVariables, setRequiredVariables] = useState<string[]>([]);
   const [preview, setPreview] = useState<ComposePreview | null>(null);
   const [job, setJob] = useState<ComposeJob | null>(null);
   const [approval, setApproval] = useState<ComposeRunPreview | null>(null);
@@ -69,7 +71,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
       selectedToken = selected.token;
       if (selection?.token) await backend('compose_discard', { id: selection.token });
       setPreview(null); setJob(null); setApproval(null); setMissingImages([]);
-      setSelection(null); setEnvironmentPath(null); setTrusted(false);
+      setSelection(null); setEnvironmentPath(null); setTrusted(false); setRequiredVariables([]);
       if (kind === 'dockerfile') {
         if (!callbacks.current.onDockerfileSelected) throw new Error('Dockerfile 빌드 연결이 없습니다. 이미지 빌드에서 파일을 선택하세요.');
         await callbacks.current.onDockerfileSelected(selected);
@@ -88,9 +90,22 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     }
     finally { request.current = false; setWorking(false); }
   };
-  const review = async (id: string) => {
+  const editValues = () => {
     setPreview(null); setJob(null); setApproval(null); setMissingImages([]);
-    setPreview(await backend('compose_preview', { id, approved: true }));
+    setError(null); setPollError(null);
+  };
+  const review = async (id: string, values?: Record<string, string>) => {
+    editValues();
+    const result = await backend('compose_preview', { id, approved: true, values });
+    if ('missingVariable' in result) {
+      const { missingVariable } = result;
+      setRequiredVariables(names => names.includes(missingVariable) ? names : [...names, missingVariable]);
+      if (values && Object.hasOwn(values, missingVariable)) {
+        setError(`${missingVariable}: ${t('입력한 값을 적용할 수 없습니다. 값을 확인하거나 환경 파일을 선택하세요.')}`);
+      }
+    } else {
+      setPreview(result);
+    }
   };
   const chooseEnvironment = async () => {
     if (!selection?.token || busy || request.current) return;
@@ -99,15 +114,16 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
       const value = await backend('compose_pick_env_file', { id: selection.token });
       if (value.path) {
         setEnvironmentPath(value.path);
+        setRequiredVariables([]);
         if (trusted) await review(selection.token);
       }
     } catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
-  const load = async () => {
+  const load = async (values?: Record<string, string>) => {
     if (!selection?.token || !trusted || busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
-    try { await review(selection.token); }
+    try { await review(selection.token, values); }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
@@ -147,9 +163,13 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const discard = async () => {
     if (!selection?.token || busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
-    try { await backend('compose_discard', { id: selection.token }); setSelection(null); setEnvironmentPath(null); setTrusted(false); setPreview(null); setJob(null); setApproval(null); setMissingImages([]); }
+    try {
+      await backend('compose_discard', { id: selection.token });
+      setSelection(null); setEnvironmentPath(null); setTrusted(false); setRequiredVariables([]);
+      editValues();
+    }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
-  return { selection, environmentPath, trusted, setTrusted, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
+  return { selection, environmentPath, trusted, setTrusted, requiredVariables, editValues, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
 }

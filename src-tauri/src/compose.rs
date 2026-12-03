@@ -28,6 +28,7 @@ struct Selection {
     source: Vec<u8>,
     env_file: Option<PathBuf>,
     env_pins: Vec<File>,
+    requested_values: BTreeSet<String>,
     reference_pins: Vec<File>,
     project: String,
     prepared: Option<Prepared>,
@@ -234,6 +235,7 @@ pub fn pick_file(kind: String) -> Result<Value, String> {
             source,
             env_file: None,
             env_pins: Vec::new(),
+            requested_values: BTreeSet::new(),
             reference_pins: Vec::new(),
             prepared: None,
             run: None,
@@ -277,6 +279,7 @@ pub fn pick_env_file(id: String) -> Result<Value, String> {
     let selection = selected(&mut guard, &id)?;
     selection.env_file = Some(file.clone());
     selection.env_pins = pins;
+    selection.requested_values.clear();
     selection.reference_pins.clear();
     selection.prepared = None;
     selection.run = None;
@@ -431,6 +434,70 @@ fn verify(client: &crate::docker::Client) -> Result<(), String> {
     }
     Ok(())
 }
+enum ComposeOutput {
+    Completed(Vec<u8>),
+    MissingVariable(String),
+}
+
+fn required_variable(stderr: &str) -> Option<&str> {
+    let name = stderr.lines().find_map(|line| {
+        line.strip_prefix("error while interpolating ")?
+            .split_once(": required variable ")?
+            .1
+            .split_once(" is missing a value")
+            .map(|(name, _)| name)
+    })?;
+    let mut bytes = name.bytes();
+    (name.len() <= 128
+        && bytes.next().is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+    .then_some(name)
+}
+
+fn inline_environment(
+    values: &BTreeMap<String, String>,
+    requested: &BTreeSet<String>,
+) -> Result<Vec<u8>, String> {
+    if values.len() > 128 {
+        return Err("환경 변수가 너무 많습니다. 환경 파일을 선택하세요.".into());
+    }
+    let mut dotenv = String::new();
+    for (name, value) in values {
+        if !requested.contains(name)
+            || value.is_empty()
+            || value.len() > 16384
+            || value.chars().any(char::is_control)
+        {
+            return Err("요청된 환경 변수에 비어 있지 않은 한 줄 값을 입력하거나 환경 파일을 선택하세요.".into());
+        }
+        dotenv.push_str(name);
+        dotenv.push_str("=\"");
+        for character in value.chars() {
+            match character {
+                '$' => dotenv.push_str("$$"),
+                '\\' => dotenv.push_str("\\\\"),
+                '"' => dotenv.push_str("\\\""),
+                _ => dotenv.push(character),
+            }
+        }
+        dotenv.push_str("\"\n");
+    }
+    if dotenv.len() > FILE_LIMIT as usize {
+        return Err("환경 값이 너무 큽니다. 환경 파일을 선택하세요.".into());
+    }
+    Ok(dotenv.into_bytes())
+}
+
+const CONFIG_WITH_VALUES: &str = r#"
+file=$(/usr/bin/mktemp /dev/shm/dockslate-compose.XXXXXXXXXX) || exit 1
+exec 3<>"$file" || { /usr/bin/rm -- "$file"; exit 1; }
+/usr/bin/rm -- "$file" || exit 1
+IFS= read -r size || exit 1
+/usr/bin/head -c "$size" >&3 || exit 1
+"$@" --env-file "/proc/$$/fd/3" config --format json --no-path-resolution
+exit $?
+"#;
+
 fn command(
     client: &crate::docker::Client,
     root: &str,
@@ -438,7 +505,8 @@ fn command(
     config: &[u8],
     operation: &str,
     env_file: Option<&str>,
-) -> Result<Vec<u8>, String> {
+    values: &[u8],
+) -> Result<ComposeOutput, String> {
     let mutation = operation != "config";
     verify(client)?;
     if mutation {
@@ -477,6 +545,19 @@ fn command(
             "COMPOSE_BAKE=false",
             "BUILDX_BUILDER=default",
             "DOCKER_BUILDKIT=1",
+        ]
+        .into_iter()
+        .map(String::from),
+    );
+    if !values.is_empty() {
+        arguments.extend(
+            ["/bin/sh", "-c", CONFIG_WITH_VALUES, "dockslate-compose"]
+                .into_iter()
+                .map(String::from),
+        );
+    }
+    arguments.extend(
+        [
             "/usr/bin/docker",
             "--host",
             "unix:///var/run/docker.sock",
@@ -505,6 +586,7 @@ fn command(
         arguments.extend(["--project-name", project].into_iter().map(String::from));
     }
     match operation {
+        "config" if !values.is_empty() => {}
         "config" => arguments.extend(
             ["config", "--format", "json", "--no-path-resolution"]
                 .into_iter()
@@ -534,27 +616,24 @@ fn command(
         ),
         _ => unreachable!(),
     }
-    let output = crate::process::execute(&system_wsl()?, &arguments, Some(config), Duration::from_secs(seconds + 10), OUTPUT_LIMIT)
+    let mut input = Vec::new();
+    let stdin = if values.is_empty() {
+        config
+    } else {
+        input.extend(format!("{}\n", values.len()).bytes());
+        input.extend_from_slice(values);
+        input.extend_from_slice(config);
+        &input
+    };
+    let output = crate::process::execute(&system_wsl()?, &arguments, Some(stdin), Duration::from_secs(seconds + 10), OUTPUT_LIMIT)
         .map_err(|_| if mutation { "Compose 작업이 시간 또는 출력 한도를 초과했습니다. 부분 결과가 남을 수 있으므로 전체 새로고침 후 확인하세요.".to_owned() } else { "Compose 구성을 제한 시간 안에 읽을 수 없습니다.".to_owned() })?;
     if !output.status.success() {
         if operation == "config" {
-            let message = String::from_utf8_lossy(&output.stderr);
-            if let Some(name) = message
-                .split("required variable ")
-                .nth(1)
-                .and_then(|value| value.split_whitespace().next())
-                .filter(|name| {
-                    !name.is_empty()
-                        && name
-                            .bytes()
-                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-                })
-            {
-                return Err(if env_file.is_some() {
-                    format!("선택한 환경 파일로 필수 변수 {name}의 값을 확인할 수 없습니다. 변수 이름과 값을 확인하거나 다른 환경 파일을 선택하세요.")
-                } else {
-                    format!("필수 환경 변수 {name}가 필요합니다. 이 Compose를 실행할 때 쓰는 환경 파일을 선택하세요. 선택하면 구성을 다시 확인합니다.")
-                });
+            if let Some(name) = required_variable(&String::from_utf8_lossy(&output.stderr)) {
+                if name.starts_with("COMPOSE_") {
+                    return Err(format!("필수 변수 {name}을(를) 환경 파일에 설정한 뒤 선택하세요."));
+                }
+                return Ok(ComposeOutput::MissingVariable(name.into()));
             }
         }
         if operation == "pull" {
@@ -563,7 +642,7 @@ fn command(
         return Err(format!("Compose {operation} 작업 실패 (종료 코드 {}). 원본 구성 또는 전용 WSL의 Compose 지원을 확인하세요. 비밀 값 보호를 위해 원본 명령 출력은 표시하지 않습니다.{}", output.status.code().map_or_else(|| "미확인".into(), |code| code.to_string()), if mutation { " 부분 생성된 리소스가 있을 수 있으므로 전체 새로고침으로 확인하세요." } else { "" }));
     }
     verify(client)?;
-    Ok(output.stdout)
+    Ok(ComposeOutput::Completed(output.stdout))
 }
 fn valid_name(name: &str) -> bool {
     !name.is_empty()
@@ -1094,7 +1173,7 @@ fn no_collisions(
     }
     Ok(())
 }
-pub fn preview(id: String, approved: bool) -> Result<Value, String> {
+pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> Result<Value, String> {
     if !approved {
         return Err("프로젝트 구성과 참조 파일 읽기를 먼저 승인하세요.".into());
     }
@@ -1108,6 +1187,7 @@ pub fn preview(id: String, approved: bool) -> Result<Value, String> {
     selection.prepared = None;
     selection.run = None;
     selection.built = false;
+    let values = inline_environment(&values, &selection.requested_values)?;
     let (has_project_name, pins) = source_safe(&selection.source, &selection.root)?;
     selection.reference_pins = pins;
     let client = crate::docker::connected()?;
@@ -1117,7 +1197,7 @@ pub fn preview(id: String, approved: bool) -> Result<Value, String> {
         .as_ref()
         .map(|path| client.transport.build_path(&display(path)?))
         .transpose()?;
-    let bytes = command(
+    let bytes = match command(
         &client,
         &root,
         if has_project_name {
@@ -1128,9 +1208,17 @@ pub fn preview(id: String, approved: bool) -> Result<Value, String> {
         &selection.source,
         "config",
         env_file.as_deref(),
-    )?;
-    let config: Value =
+        &values,
+    )? {
+        ComposeOutput::Completed(bytes) => bytes,
+        ComposeOutput::MissingVariable(name) => {
+            selection.requested_values.insert(name.clone());
+            return Ok(json!({"missingVariable": name}));
+        }
+    };
+    let mut config: Value =
         serde_json::from_slice(&bytes).map_err(|_| "Compose 정규화 JSON을 읽을 수 없습니다.")?;
+    replace_compose_dollars(&mut config, "$$", "$");
     let project = config["name"]
         .as_str()
         .filter(|name| valid_name(name))
@@ -1146,17 +1234,40 @@ pub fn preview(id: String, approved: bool) -> Result<Value, String> {
     selection.built = false;
     Ok(result)
 }
-pub(crate) fn literal_values(value: &mut Value) {
+fn replace_compose_dollars(value: &mut Value, from: &str, to: &str) {
     match value {
-        Value::String(value) => *value = value.replace('$', "$$"),
-        Value::Array(values) => values.iter_mut().for_each(literal_values),
-        Value::Object(values) => values.values_mut().for_each(literal_values),
+        Value::String(value) => *value = value.replace(from, to),
+        Value::Array(values) => values.iter_mut().for_each(|value| replace_compose_dollars(value, from, to)),
+        Value::Object(values) => values.values_mut().for_each(|value| replace_compose_dollars(value, from, to)),
         _ => {}
     }
 }
 #[cfg(test)]
 mod configuration_tests {
     use super::*;
+
+    #[test]
+    fn compose_reports_only_the_required_variable_name() {
+        let stderr = "warning: fixture\nerror while interpolating services.db.environment.PASSWORD: required variable POSTGRES_PASSWORD is missing a value: help: required variable PRIVATE_TEXT is missing a value";
+        assert_eq!(required_variable(stderr), Some("POSTGRES_PASSWORD"));
+        assert_eq!(
+            required_variable("dotenv error: required variable PRIVATE_TEXT is missing a value"),
+            None
+        );
+    }
+
+    #[test]
+    fn compose_inline_environment_encodes_literal_values_for_requested_keys() {
+        let requested = BTreeSet::from(["DEMO".to_owned()]);
+        let mut values = BTreeMap::from([("DEMO".to_owned(), r#"  ab${HOME} # '"\테스트\"#.to_owned())]);
+        assert_eq!(
+            String::from_utf8(inline_environment(&values, &requested).unwrap()).unwrap(),
+            concat!(r#"DEMO="  ab$${HOME} # '\"\\테스트\\""#, "\n"),
+        );
+        assert!(inline_environment(&values, &BTreeSet::new()).is_err());
+        values.insert("DEMO".into(), "first\nINJECT=second".into());
+        assert!(inline_environment(&values, &requested).is_err());
+    }
 
     #[test]
     fn compose_pull_targets_only_missing_images_and_keeps_build_outputs_local() {
@@ -1262,6 +1373,7 @@ mod configuration_tests {
             env_file: None,
             project: "another-project".into(),
             env_pins: Vec::new(),
+            requested_values: BTreeSet::new(),
             reference_pins: Vec::new(),
             prepared: None,
             run: None,
@@ -1322,6 +1434,7 @@ mod configuration_tests {
             env_file: None,
             project: "example".into(),
             env_pins: Vec::new(),
+            requested_values: BTreeSet::new(),
             reference_pins: Vec::new(),
             prepared: None,
             run: None,
@@ -1366,13 +1479,15 @@ mod configuration_tests {
         assert!(!public.contains("printf"));
         assert!(!public.contains("healthcheck"));
         let mut escaped = service.clone();
-        literal_values(&mut escaped);
+        replace_compose_dollars(&mut escaped, "$", "$$");
         assert_eq!(
             escaped["environment"]["PASSWORD"],
             "example-p$${secret}$$$$\\!"
         );
         assert_eq!(escaped["command"][2], "printf '%s' \"$$PASSWORD\"");
         assert_eq!(escaped["healthcheck"]["test"][1], "test -n \"$$PASSWORD\"");
+        replace_compose_dollars(&mut escaped, "$$", "$");
+        assert_eq!(escaped, service);
     }
 }
 fn finish(id: &str, result: Result<(), String>) {
@@ -1463,14 +1578,14 @@ pub fn build_start(id: String) -> Result<Value, String> {
         let root = client.transport.build_path(&display(&selection.root)?)?;
         let project = selection.project.clone();
         let mut config = prepared.config.clone();
-        literal_values(&mut config);
+        replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config).map_err(|_| "빌드 구성을 준비할 수 없습니다.")?;
         selection.run = None;
         let job_id = token()?;
         drop(guard);
         launch(job_id, "build", project.clone(), move || {
             let _pins = pins;
-            command(&client, &root, &project, &config, "build", None)?;
+            command(&client, &root, &project, &config, "build", None, &[])?;
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
                 return Err("빌드 중 소스 폴더가 변경되었습니다. 실행을 차단했습니다. 파일을 다시 선택하세요.".into());
@@ -1600,13 +1715,13 @@ pub fn pull_start(id: String, references: Vec<String>) -> Result<Value, String> 
         let root = client.transport.build_path(&display(&selection.root)?)?;
         let project = selection.project.clone();
         let mut config = json!({"services":pull});
-        literal_values(&mut config);
+        replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config)
             .map_err(|_| "이미지 다운로드 구성을 준비할 수 없습니다.")?;
         drop(guard);
         launch(token()?, "pull", project.clone(), move || {
             if !missing.is_empty() {
-                command(&client, &root, &project, &config, "pull", None)?;
+                command(&client, &root, &project, &config, "pull", None, &[])?;
             }
             for reference in missing {
                 if image_id(&client, &reference)?.is_none() {
@@ -1740,14 +1855,14 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
         let root = client.transport.build_path(&display(&selection.root)?)?;
         let project = selection.project.clone();
         let mut config = run.config;
-        literal_values(&mut config);
+        replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config).map_err(|_| "실행 구성을 준비할 수 없습니다.")?;
         let job_id = token()?;
         drop(guard);
         launch(job_id, "run", project.clone(), move || {
             let _pins = pins;
             no_collisions(&prepared, &client, &project, false)?;
-            command(&client, &root, &project, &config, "up", None)?;
+            command(&client, &root, &project, &config, "up", None, &[])?;
             let expected = prepared.config["services"]
                 .as_object()
                 .ok_or("실행할 서비스 목록을 확인할 수 없습니다.")?;
