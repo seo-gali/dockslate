@@ -1,8 +1,8 @@
 {
-  "version": "0.1.26",
-  "observedAt": "2026-12-03T10:35:54.416Z",
-  "sourceCommit": "583e78f2dba2c9d4b6c74025edb5ba00b1503e7b",
-  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/47085631577",
+  "version": "0.1.27",
+  "observedAt": "2026-12-03T15:31:20.406Z",
+  "sourceCommit": "f7354645fd956af9a229ed8cd4ed0c6e0a37914f",
+  "githubRun": "https://github.com/seo-gali/dockslate/actions/runs/47136892935",
   "checks": {
     "windowsReleaseBuildExit": 0,
     "rustCheckExit": 0,
@@ -12,13 +12,13 @@
     "installerPathFixturesPassed": true,
     "installerRemovalFixturesPassed": true,
     "nativeFrontend": {
-      "version": "0.1.26",
-      "observedAt": "2026-12-03T10:39:23.815Z",
+      "version": "0.1.27",
+      "observedAt": "2026-12-03T15:35:06.292Z",
       "devServerReachable": false,
       "cases": [
         {
           "kind": "portable",
-          "artifactSha256": "A76579A60204CC9742FC17B1D4441D5ACE326399071B736720AB3576E4DFAB20",
+          "artifactSha256": "B7B334323ABE38A11A6603BED9BFCCA6FDB94292C1EA5F45BFD99231F58498E2",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -33,43 +33,43 @@
               "url": "http://tauri.localhost/",
               "status": 200,
               "type": "Document",
-              "requestId": "AA76760747D346908B70CCECA59C09C1"
+              "requestId": "BAD5982012A19769D28AF3DB357F1271"
             },
             {
               "url": "http://tauri.localhost/assets/index-D7rfobcM.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "11756.14"
+              "requestId": "21236.14"
             },
             {
-              "url": "http://tauri.localhost/assets/index-NOB98wwd.js",
+              "url": "http://tauri.localhost/assets/index-B0r1iGR9.js",
               "status": 200,
               "type": "Script",
-              "requestId": "11756.13"
+              "requestId": "21236.13"
             },
             {
               "url": "http://tauri.localhost/favicon.ico",
               "status": 200,
               "type": "Other",
-              "requestId": "11756.17"
-            },
-            {
-              "url": "http://tauri.localhost/assets/Overview-BjMz8iSg.js",
-              "status": 200,
-              "type": "Script",
-              "requestId": "11756.25"
+              "requestId": "21236.17"
             },
             {
               "url": "http://tauri.localhost/assets/EngineSetup-CAh6N3oy.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "11756.27"
+              "requestId": "21236.27"
             },
             {
-              "url": "http://tauri.localhost/assets/EngineSetup-Ctc1_hxl.js",
+              "url": "http://tauri.localhost/assets/Overview-CdtWarjt.js",
               "status": 200,
               "type": "Script",
-              "requestId": "11756.26"
+              "requestId": "21236.25"
+            },
+            {
+              "url": "http://tauri.localhost/assets/EngineSetup-D8uEUVDE.js",
+              "status": 200,
+              "type": "Script",
+              "requestId": "21236.26"
             }
           ],
           "installerMode": true,
@@ -99,7 +99,7 @@
         },
         {
           "kind": "installer-payload",
-          "artifactSha256": "A76579A60204CC9742FC17B1D4441D5ACE326399071B736720AB3576E4DFAB20",
+          "artifactSha256": "B7B334323ABE38A11A6603BED9BFCCA6FDB94292C1EA5F45BFD99231F58498E2",
           "passed": true,
           "page": {
             "href": "http://tauri.localhost/",
@@ -114,43 +114,43 @@
               "url": "http://tauri.localhost/",
               "status": 200,
               "type": "Document",
-              "requestId": "F0FCCE4DFE7AC0F444B71EEAA7353677"
+              "requestId": "F47BBD26864578D23EA7F21FF2A35FD3"
             },
             {
               "url": "http://tauri.localhost/assets/index-D7rfobcM.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "20724.19"
+              "requestId": "22896.19"
             },
             {
-              "url": "http://tauri.localhost/assets/index-NOB98wwd.js",
+              "url": "http://tauri.localhost/assets/index-B0r1iGR9.js",
               "status": 200,
               "type": "Script",
-              "requestId": "20724.18"
+              "requestId": "22896.18"
             },
             {
               "url": "http://tauri.localhost/favicon.ico",
               "status": 200,
               "type": "Other",
-              "requestId": "20724.22"
+              "requestId": "22896.22"
             },
             {
-              "url": "http://tauri.localhost/assets/Overview-BjMz8iSg.js",
+              "url": "http://tauri.localhost/assets/Overview-CdtWarjt.js",
               "status": 200,
               "type": "Script",
-              "requestId": "20724.30"
+              "requestId": "22896.30"
             },
             {
               "url": "http://tauri.localhost/assets/EngineSetup-CAh6N3oy.css",
               "status": 200,
               "type": "Stylesheet",
-              "requestId": "20724.32"
+              "requestId": "22896.32"
             },
             {
-              "url": "http://tauri.localhost/assets/EngineSetup-Ctc1_hxl.js",
+              "url": "http://tauri.localhost/assets/EngineSetup-D8uEUVDE.js",
               "status": 200,
               "type": "Script",
-              "requestId": "20724.31"
+              "requestId": "22896.31"
             }
           ],
           "installerMode": true,
@@ -187,13 +187,13 @@
   "artifacts": [
     {
       "name": "dockslate.exe",
-      "bytes": 5546496,
-      "sha256": "A76579A60204CC9742FC17B1D4441D5ACE326399071B736720AB3576E4DFAB20"
+      "bytes": 5551616,
+      "sha256": "B7B334323ABE38A11A6603BED9BFCCA6FDB94292C1EA5F45BFD99231F58498E2"
     },
     {
       "name": "docker.exe",
       "bytes": 325632,
-      "sha256": "7C7374E43B1DEA9CFFBE60D611622200B1FB72537BC19C4B0F97AC9376027AE2"
+      "sha256": "334A04F47EF224ED06070A97DE81A61C94B29F8838811569D8077B925FD755E1"
     }
   ],
   "engineChanged": false,
