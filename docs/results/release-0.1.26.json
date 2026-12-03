@@ -1,7 +1,7 @@
 {
   "version": "0.1.26",
   "observedAt": "2026-12-03T10:40:49.038Z",
-  "status": "Windows packages verified locally. Public distribution pending.",
+  "status": "Unsigned 0.1.26 prerelease published with incomplete antivirus disclosed; public files and old release hashes verified; website transition pending",
   "files": [
     {
       "file": "DockSlate_0.1.26_x64-setup.exe",
@@ -504,5 +504,96 @@
     "Real user Compose execution, registry download and database operations unverified.",
     "Full installer, reboot, rollback and real WSL data removal unverified.",
     "Dependency versions unchanged. Previously recorded dependency advisory matches remain."
-  ]
+  ],
+  "published": true,
+  "github": {
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.26",
+    "tag": "v0.1.26",
+    "sourceCommit": "6da39a42362adcc3fc941a6c4412d61cfc57eb23",
+    "checksumSourcePath": ".github/release026-SHA256SUMS.txt",
+    "binaryBuildSourceCommit": "583e78f2dba2c9d4b6c74025edb5ba00b1503e7b",
+    "prerelease": true,
+    "draft": false,
+    "publisherRunId": 47088470958,
+    "metadataSource": "Official public GitHub Release HTML, expanded asset SHA-256 and Git tag; REST limit respected",
+    "metadataReceipts": [
+      {
+        "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.26",
+        "status": 200,
+        "bytes": 146410,
+        "sha256": "345A0AD66CCD0496843D04B6892BA11186390C3F9500CB7DF5363E6C02EE596B",
+        "observedAt": "2026-12-03T10:43:52.080Z"
+      },
+      {
+        "url": "https://github.com/seo-gali/dockslate/releases/expanded_assets/v0.1.26",
+        "status": 200,
+        "bytes": 20618,
+        "sha256": "717C926723361EACA3C52D7C9160B798DC7EC517D725EBBD5E05E1DD6B3CD790",
+        "observedAt": "2026-12-03T10:43:52.393Z"
+      },
+      {
+        "url": "https://github.com/seo-gali/dockslate/releases/expanded_assets/v0.1.25",
+        "status": 200,
+        "bytes": 20618,
+        "sha256": "6179C12BC8CF6ECFCEBE28C97E6CAB72F93CA766A272176FE858C0C46F5CDDDD",
+        "observedAt": "2026-12-03T10:44:05.325Z"
+      }
+    ],
+    "assets": [
+      {
+        "name": "DockSlate_0.1.26_x64-setup.exe",
+        "bytes": 41258394,
+        "sha256": "62BBC06FD338A84C005D24BA517F60364BBD8FB674484C2E187CA52CDDE4E0CD"
+      },
+      {
+        "name": "DockSlate-0.1.26-windows-x64.zip",
+        "bytes": 56294783,
+        "sha256": "FA9062FB4F1B4DE2B8A16196D671CC249CB06D89CD59E3324D4C7E1C635F23D4"
+      },
+      {
+        "name": "DockSlate-0.1.26-third-party-licenses.zip",
+        "bytes": 5281109,
+        "sha256": "4B9CD126FE8438CF7933083A33C8121F0E9D39BFFE582DD4D48E6709FECBE578"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 304,
+        "sha256": "AE9EC9CAB9238559892E3D5CF353DECBA2DE3070CAE62F19CB969BBEE8CAF082"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "DockSlate_0.1.26_x64-setup.exe",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.26/DockSlate_0.1.26_x64-setup.exe",
+        "status": 200,
+        "bytes": 41258394,
+        "sha256": "62BBC06FD338A84C005D24BA517F60364BBD8FB674484C2E187CA52CDDE4E0CD",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.26-windows-x64.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.26/DockSlate-0.1.26-windows-x64.zip",
+        "status": 200,
+        "bytes": 56294783,
+        "sha256": "FA9062FB4F1B4DE2B8A16196D671CC249CB06D89CD59E3324D4C7E1C635F23D4",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "DockSlate-0.1.26-third-party-licenses.zip",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.26/DockSlate-0.1.26-third-party-licenses.zip",
+        "status": 200,
+        "bytes": 5281109,
+        "sha256": "4B9CD126FE8438CF7933083A33C8121F0E9D39BFFE582DD4D48E6709FECBE578",
+        "githubDigestMatches": true
+      },
+      {
+        "file": "SHA256SUMS.txt",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.26/SHA256SUMS.txt",
+        "status": 200,
+        "bytes": 304,
+        "sha256": "AE9EC9CAB9238559892E3D5CF353DECBA2DE3070CAE62F19CB969BBEE8CAF082",
+        "githubDigestMatches": true
+      }
+    ]
+  }
 }

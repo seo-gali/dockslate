@@ -1,6 +1,6 @@
 # 문서 안내
 
-현재 공개 배포본은 **0.1.25 미서명 개발판 · 백신 검사 미완료**다. Docker Desktop 데이터·실행 설정 가져오기를 제거했고 일반 Dockerfile·Compose 파일 빌드와 실행은 유지한다. 과거 기록은 해당 버전·파일 해시의 사실이다.
+현재 공개 배포본은 **0.1.26 미서명 개발판 · 백신 검사 미완료**다. Docker Desktop 데이터·실행 설정 가져오기를 제거했고 일반 Dockerfile·Compose 파일 빌드와 실행은 유지한다. 과거 기록은 해당 버전·파일 해시의 사실이다.
 
 동작 안내는 현재 소스가 기준이다. 가져오기 제거는 0.1.20에 포함됐으며 기존 공개 0.1.19 파일은 보존했다. 구현·공개 파일과 남은 검증은 [구현·검증 상태](REQUEST_STATUS.md)에서 확인한다.
 
@@ -20,10 +20,11 @@
 
 ## 현재 배포와 검증 상태
 
-현재 파일·백신·원격 게시의 기준은 0.1.25 행이다. 나머지 릴리스 행은 이전 버전의 이력이며 현재 설치 파일의 검사로 합산하지 않는다.
+현재 파일·백신·원격 게시의 기준은 0.1.26 행이다. 나머지 릴리스 행은 이전 버전의 이력이며 현재 설치 파일의 검사로 합산하지 않는다.
 
 | 문서 | 읽는 범위 |
 | --- | --- |
+| [0.1.26 공개·파일 대조](results/public-distribution-0.1.26.json) · [제작·검사](results/release-0.1.26.json) | Compose 필수 환경 값 입력과 화면 정렬 |
 | [0.1.25 공개·파일 대조](results/public-distribution-0.1.25.json) · [제작·검사](results/release-0.1.25.json) | 환경 파일 재확인과 Compose 이미지 내려받기 |
 | [0.1.24 공개·파일 대조](results/public-distribution-0.1.24.json) · [제작·검사](results/release-0.1.24.json) | Compose 변수·앵커·환경 파일·이름 보존 |
 | [0.1.23 공개·파일 대조](results/public-distribution-0.1.23.json) · [제작·검사](results/release-0.1.23.json) | 시작·숨김 조회 최적화와 메모리 용량 표시 |
@@ -72,4 +73,4 @@
 
 [IObit 제출 초안](results/iobit-access-review-draft.md)은 미전송 문서이며 제출 승인이나 원래 경고의 원인 확정이 아니다. [라이선스 자료](../licenses/README.md)는 원문·소스·고지 목록을 관리한다.
 
-[개발판 고지](../licenses/THIRD_PARTY_NOTICES.md)는 0.1.25이다. 과거 버전의 고지는 해당 Release에 포함된 파일을 기준으로 확인한다. [예전 docs 경로의 고지](downloads/THIRD_PARTY_NOTICES.md)는 0.1.5 호환 스냅샷으로 보존하며 현재 버전 안내로 사용하지 않는다.
+[개발판 고지](../licenses/THIRD_PARTY_NOTICES.md)는 0.1.26이다. 과거 버전의 고지는 해당 Release에 포함된 파일을 기준으로 확인한다. [예전 docs 경로의 고지](downloads/THIRD_PARTY_NOTICES.md)는 0.1.5 호환 스냅샷으로 보존하며 현재 버전 안내로 사용하지 않는다.
