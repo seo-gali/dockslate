@@ -1,0 +1,77 @@
+{
+  "version": "0.1.26",
+  "observedAt": "2026-12-03T10:40:49.037Z",
+  "status": "blocked",
+  "reason": "Antivirus results are unavailable for the new files. The provided links perform a hash lookup.",
+  "files": [
+    {
+      "file": "DockSlate_0.1.26_x64-setup.exe",
+      "bytes": 41258394,
+      "sha256": "62BBC06FD338A84C005D24BA517F60364BBD8FB674484C2E187CA52CDDE4E0CD",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/62bbc06fd338a84c005d24ba517f60364bbd8fb674484c2e187ca52cdde4e0cd"
+    },
+    {
+      "file": "DockSlate-0.1.26-windows-x64.zip",
+      "bytes": 56294783,
+      "sha256": "FA9062FB4F1B4DE2B8A16196D671CC249CB06D89CD59E3324D4C7E1C635F23D4",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/fa9062fb4f1b4de2b8a16196d671cc249cb06d89cd59e3324d4c7e1c635f23d4"
+    },
+    {
+      "file": "DockSlate.exe",
+      "bytes": 5546496,
+      "sha256": "A76579A60204CC9742FC17B1D4441D5ACE326399071B736720AB3576E4DFAB20",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/a76579a60204cc9742fc17b1d4441d5ace326399071b736720ab3576e4dfab20"
+    },
+    {
+      "file": "bin/docker.exe",
+      "bytes": 325632,
+      "sha256": "7C7374E43B1DEA9CFFBE60D611622200B1FB72537BC19C4B0F97AC9376027AE2",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/7c7374e43b1dea9cffbe60d611622200b1fb72537bc19c4b0f97ac9376027ae2"
+    }
+  ],
+  "publicationApprovals": [],
+  "unverifiedPublicationApproval": {
+    "userApproved": true,
+    "userAnswer": "배포 해",
+    "version": "0.1.26",
+    "scope": "Publish the requested 0.1.26 fix as an unsigned development prerelease with disclosed incomplete antivirus status.",
+    "files": [
+      {
+        "file": "DockSlate_0.1.26_x64-setup.exe",
+        "bytes": 41258394,
+        "sha256": "62BBC06FD338A84C005D24BA517F60364BBD8FB674484C2E187CA52CDDE4E0CD"
+      },
+      {
+        "file": "DockSlate-0.1.26-windows-x64.zip",
+        "bytes": 56294783,
+        "sha256": "FA9062FB4F1B4DE2B8A16196D671CC249CB06D89CD59E3324D4C7E1C635F23D4"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5546496,
+        "sha256": "A76579A60204CC9742FC17B1D4441D5ACE326399071B736720AB3576E4DFAB20"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 325632,
+        "sha256": "7C7374E43B1DEA9CFFBE60D611622200B1FB72537BC19C4B0F97AC9376027AE2"
+      }
+    ]
+  }
+}
