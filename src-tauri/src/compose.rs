@@ -498,6 +498,80 @@ IFS= read -r size || exit 1
 exit $?
 "#;
 
+fn build_failure(planning: bool, code: Option<i32>, stdout: &[u8], stderr: &[u8]) -> String {
+    let stdout = String::from_utf8_lossy(stdout);
+    let stderr = String::from_utf8_lossy(stderr);
+    let has = |phrase: &str| stderr.contains(phrase) || stdout.contains(phrase);
+    let cause = if planning && code == Some(124) {
+        "30초 안에 빌드 계획을 만들지 못했습니다. 전용 엔진과 기본 빌더 상태를 확인하세요."
+    } else if code == Some(124) {
+        "15분 안에 빌드를 완료하지 못했습니다. 빌드 기록에서 지연된 단계를 확인하세요."
+    } else if has("Cannot connect to the Docker daemon")
+        || has("failed to dial gRPC")
+        || has("failed to list workers")
+        || (has("Error response from daemon") && has("buildx_buildkit_default"))
+    {
+        "Buildx가 전용 엔진의 빌더에 연결하지 못했습니다. 빌더 관리에서 default 상태를 확인하고 다시 빌드하세요."
+    } else if has("failed to update builder last activity time")
+        || has("failed to create builder")
+        || has("no builder ")
+        || has("failed to get builder")
+        || has("'buildx' is not a docker command")
+    {
+        "Buildx 빌더를 준비하지 못했습니다. 설정의 런타임 상태와 빌더 관리에서 default 상태를 확인하세요."
+    } else if has("failed to resolve source metadata")
+        || has("pull access denied")
+        || has("failed to authorize")
+        || has("toomanyrequests")
+    {
+        "빌드에 필요한 이미지를 레지스트리에서 가져오지 못했습니다. Dockerfile의 FROM 이미지 태그, 네트워크와 접근 권한을 확인하세요."
+    } else if has("failed to read dockerfile")
+        || has("unable to open Dockerfile")
+        || has("unable to prepare context")
+        || has("excluded by .dockerignore")
+        || (has("failed to calculate checksum") && has("not found"))
+    {
+        "Dockerfile 또는 빌드에 필요한 파일을 읽지 못했습니다. 빌드 폴더, COPY 경로와 .dockerignore를 확인하세요."
+    } else if has("additional privileges requested") {
+        "빌드가 허용 범위 밖의 파일 또는 추가 권한을 요청했습니다. Dockerfile과 빌드 폴더가 선택한 프로젝트 안에 있는지 확인하세요."
+    } else if has("did not complete successfully: exit code:") {
+        "Dockerfile 명령이 실패했습니다. 빌드 기록에서 실패한 명령과 단계를 확인하세요."
+    } else if has("buildx Docker CLI plugin not found")
+        || has("compose build requires buildx")
+        || has("failed to get version of buildx")
+    {
+        "Compose가 필요한 Buildx를 사용할 수 없습니다. 설정의 런타임 상태와 빌드의 빌더 관리를 확인하세요."
+    } else if planning {
+        "빌드가 시작되기 전에 실패했습니다. 전용 런타임의 Compose와 default 빌더 상태를 확인하세요."
+    } else {
+        "빌드 기록에서 실패한 작업의 상세를 확인하세요. 기록이 없으면 빌더 관리에서 default 빌더 상태를 확인하세요."
+    };
+    let code = code.map_or_else(|| "미확인".into(), |code| code.to_string());
+    let stage = if planning { "빌드 계획" } else { "빌드" };
+    format!("Compose {stage} 실패 (종료 코드 {code}). {cause}")
+}
+
+fn run_failure(code: Option<i32>, stderr: &[u8]) -> String {
+    let stderr = String::from_utf8_lossy(stderr);
+    let cause = if code == Some(124) {
+        "2분 안에 서비스를 시작하지 못했습니다. 의존 서비스가 준비되었는지 확인하세요."
+    } else if stderr.contains("port is already allocated")
+        || stderr.contains("address already in use")
+    {
+        "공개 포트가 이미 사용 중입니다. Compose의 포트와 사용 중인 서비스를 확인하세요."
+    } else if stderr.contains("is unhealthy")
+        || stderr.contains("dependency failed to start")
+        || stderr.contains("didn't complete successfully")
+        || stderr.contains("is missing dependency")
+    {
+        "의존 서비스가 정상 상태에 도달하지 못했거나 초기화 명령이 실패했습니다. 컨테이너 상태와 로그를 확인하세요."
+    } else {
+        "Docker가 서비스 생성 또는 시작 중 오류를 반환했습니다. 컨테이너에서 생성된 서비스의 상태를 확인하세요."
+    };
+    let code = code.map_or_else(|| "미확인".into(), |code| code.to_string());
+    format!("Compose 실행 실패 (종료 코드 {code}). {cause} 생성된 컨테이너·볼륨·네트워크가 남아 있을 수 있습니다.")
+}
+
 fn command(
     client: &crate::docker::Client,
     root: &str,
@@ -507,13 +581,13 @@ fn command(
     env_file: Option<&str>,
     values: &[u8],
 ) -> Result<ComposeOutput, String> {
-    let mutation = operation != "config";
+    let mutation = !matches!(operation, "config" | "plan");
     verify(client)?;
     if mutation {
         client.transport.verify_tool_start()?;
     }
     let seconds = match operation {
-        "config" => 30,
+        "config" | "plan" => 30,
         "build" | "pull" => 900,
         "up" => 120,
         _ => return Err("지원하지 않는 Compose 작업입니다.".into()),
@@ -542,7 +616,6 @@ fn command(
             "HOME=/nonexistent",
             "DOCKER_CONFIG=/nonexistent/dockslate-import",
             "COMPOSE_DISABLE_ENV_FILE=1",
-            "COMPOSE_BAKE=false",
             "BUILDX_BUILDER=default",
             "DOCKER_BUILDKIT=1",
         ]
@@ -557,33 +630,31 @@ fn command(
         );
     }
     arguments.extend(
-        [
-            "/usr/bin/docker",
-            "--host",
-            "unix:///var/run/docker.sock",
-            "compose",
-            "--ansi",
-            "never",
-            "--progress",
-            "plain",
-        ]
-        .into_iter()
-        .map(String::from),
+        ["/usr/bin/docker", "--host", "unix:///var/run/docker.sock"]
+            .into_iter()
+            .map(String::from),
     );
-    arguments.extend(
-        [
-            "--env-file",
-            env_file.unwrap_or("/dev/null"),
-            "--project-directory",
-            root,
-            "--file",
-            "-",
-        ]
-        .into_iter()
-        .map(String::from),
-    );
-    if operation != "config" || !project.is_empty() {
-        arguments.extend(["--project-name", project].into_iter().map(String::from));
+    if operation != "build" {
+        arguments.extend(
+            [
+                "compose",
+                "--ansi",
+                "never",
+                "--progress",
+                "plain",
+                "--env-file",
+                env_file.unwrap_or("/dev/null"),
+                "--project-directory",
+                root,
+                "--file",
+                "-",
+            ]
+            .into_iter()
+            .map(String::from),
+        );
+        if operation != "config" || !project.is_empty() {
+            arguments.extend(["--project-name", project].into_iter().map(String::from));
+        }
     }
     match operation {
         "config" if !values.is_empty() => {}
@@ -592,8 +663,13 @@ fn command(
                 .into_iter()
                 .map(String::from),
         ),
+        "plan" => arguments.extend(
+            ["build", "--builder", "default", "--print"]
+                .into_iter()
+                .map(String::from),
+        ),
         "build" => arguments.extend(
-            ["build", "--builder", "default"]
+            ["buildx", "bake", "--builder", "default", "--progress", "plain", "--file", "-"]
                 .into_iter()
                 .map(String::from),
         ),
@@ -626,7 +702,13 @@ fn command(
         &input
     };
     let output = crate::process::execute(&system_wsl()?, &arguments, Some(stdin), Duration::from_secs(seconds + 10), OUTPUT_LIMIT)
-        .map_err(|_| if mutation { "Compose 작업이 시간 또는 출력 한도를 초과했습니다. 부분 결과가 남을 수 있으므로 전체 새로고침 후 확인하세요.".to_owned() } else { "Compose 구성을 제한 시간 안에 읽을 수 없습니다.".to_owned() })?;
+        .map_err(|_| match operation {
+            "config" => "Compose 구성을 제한 시간 안에 읽을 수 없습니다.",
+            "plan" => "Compose 빌드 계획을 제한 시간 또는 출력 한도 안에 준비하지 못했습니다.",
+            "build" => "Compose 빌드가 시간 또는 출력 한도를 초과했습니다. 이미지 목록에서 결과를 확인하세요.",
+            "pull" => "Compose 이미지 다운로드가 시간 또는 출력 한도를 초과했습니다. 이미지 목록에서 받은 항목을 확인하세요.",
+            _ => "Compose 실행이 시간 또는 출력 한도를 초과했습니다. 생성된 컨테이너·볼륨·네트워크가 남아 있을 수 있습니다.",
+        }.to_owned())?;
     if !output.status.success() {
         if operation == "config" {
             if let Some(name) = required_variable(&String::from_utf8_lossy(&output.stderr)) {
@@ -635,11 +717,15 @@ fn command(
                 }
                 return Ok(ComposeOutput::MissingVariable(name.into()));
             }
+            return Err("Compose가 구성을 읽지 못했습니다. YAML 문법과 선택한 환경 파일을 확인하세요.".into());
         }
         if operation == "pull" {
             return Err("이미지를 내려받지 못했습니다. 이미지 이름과 태그, 네트워크 및 레지스트리 접근 권한을 확인한 뒤 다시 시도하세요.".into());
         }
-        return Err(format!("Compose {operation} 작업 실패 (종료 코드 {}). 원본 구성 또는 전용 WSL의 Compose 지원을 확인하세요. 비밀 값 보호를 위해 원본 명령 출력은 표시하지 않습니다.{}", output.status.code().map_or_else(|| "미확인".into(), |code| code.to_string()), if mutation { " 부분 생성된 리소스가 있을 수 있으므로 전체 새로고침으로 확인하세요." } else { "" }));
+        if matches!(operation, "plan" | "build") {
+            return Err(build_failure(operation == "plan", output.status.code(), &output.stdout, &output.stderr));
+        }
+        return Err(run_failure(output.status.code(), &output.stderr));
     }
     verify(client)?;
     Ok(ComposeOutput::Completed(output.stdout))
@@ -1247,6 +1333,41 @@ mod configuration_tests {
     use super::*;
 
     #[test]
+    fn compose_build_failure_reports_the_stage_without_echoing_output() {
+        for (code, stdout, stderr, expected) in [
+            (1, "", "failed to solve: failed to resolve source metadata for fixture", "FROM"),
+            (1, "#4 ERROR: failed to calculate checksum: fixture not found", "", "COPY"),
+            (1, "", "process \"fixture\" did not complete successfully: exit code: 1", "Dockerfile 명령"),
+            (1, "", "failed to dial gRPC: fixture", "빌더에 연결하지"),
+            (1, "", "failed to update builder last activity time: fixture", "빌더를 준비하지"),
+            (1, "", "additional privileges requested: fixture", "추가 권한"),
+            (1, "", "failed to execute bake: exit status 1 fixture", "빌더 관리"),
+            (124, "", "fixture", "15분"),
+        ] {
+            let message = build_failure(false, Some(code), stdout.as_bytes(), stderr.as_bytes());
+            assert!(message.contains(expected), "{message}");
+            assert!(!message.contains("fixture"));
+        }
+        let message = build_failure(true, Some(124), b"", b"fixture");
+        assert!(message.starts_with("Compose 빌드 계획 실패"));
+        assert!(message.contains("30초"));
+        assert!(!message.contains("fixture"));
+    }
+
+    #[test]
+    fn compose_run_failure_uses_a_safe_reason_and_identifies_possible_partial_creation() {
+        for (input, expected) in [
+            ("bind: address already in use fixture", "공개 포트"),
+            ("service fixture didn't complete successfully", "의존 서비스"),
+        ] {
+            let message = run_failure(Some(1), input.as_bytes());
+            assert!(message.contains(expected));
+            assert!(message.contains("컨테이너·볼륨·네트워크"));
+            assert!(!message.contains("fixture"));
+        }
+    }
+
+    #[test]
     fn compose_reports_only_the_required_variable_name() {
         let stderr = "warning: fixture\nerror while interpolating services.db.environment.PASSWORD: required variable POSTGRES_PASSWORD is missing a value: help: required variable PRIVATE_TEXT is missing a value";
         assert_eq!(required_variable(stderr), Some("POSTGRES_PASSWORD"));
@@ -1585,7 +1706,20 @@ pub fn build_start(id: String) -> Result<Value, String> {
         drop(guard);
         launch(job_id, "build", project.clone(), move || {
             let _pins = pins;
-            command(&client, &root, &project, &config, "build", None, &[])?;
+            let ComposeOutput::Completed(plan) =
+                command(&client, &root, &project, &config, "plan", None, &[])?
+            else {
+                return Err("Compose 빌드 계획을 가져오지 못했습니다.".into());
+            };
+            let definition: Value = serde_json::from_slice(&plan)
+                .map_err(|_| "Compose가 올바른 JSON 빌드 계획을 반환하지 않았습니다.")?;
+            if !definition["group"]["default"]["targets"]
+                .as_array()
+                .is_some_and(|targets| !targets.is_empty())
+            {
+                return Err("Compose 빌드 계획에 빌드할 서비스가 없습니다.".into());
+            }
+            command(&client, &root, &project, &plan, "build", None, &[])?;
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
                 return Err("빌드 중 소스 폴더가 변경되었습니다. 실행을 차단했습니다. 파일을 다시 선택하세요.".into());

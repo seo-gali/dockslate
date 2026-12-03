@@ -1,0 +1,9 @@
+{
+    "status":  "Windows packaging pending",
+    "version":  "0.1.27",
+    "sourceChanges":  [
+                          "Compose build plan and direct Buildx diagnostics",
+                          "Retry with confirmed configuration",
+                          "Distinct Compose run diagnostics"
+                      ]
+}

@@ -129,7 +129,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   };
   const build = async () => {
     if (!preview?.hasBuild || busy || request.current) return;
-    request.current = true; setWorking(true); setError(null);
+    request.current = true; setWorking(true); setError(null); setPollError(null);
     try { setJob(await backend('compose_build_start', { id: preview.token })); }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }

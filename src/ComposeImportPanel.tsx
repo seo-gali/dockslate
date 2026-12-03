@@ -97,6 +97,8 @@ export function ComposeImportPanel({ compose, connected, blocked = false, childr
           <strong className={compose.job.state === 'failed' ? 'danger' : compose.job.state === 'completed' ? 'success' : 'accent'} role="status">
             Compose {compose.job.operation === 'build' ? t("빌드") : compose.job.operation === 'pull' ? t("이미지 다운로드") : t("실행")} · {compose.job.state === 'running' ? t("진행 중") : compose.job.state === 'completed' ? t("완료") : t("실패")}
           </strong>
+          {compose.job.operation === 'build' && compose.job.state === 'failed' &&
+            <button className="button primary" disabled={disabled} onClick={() => void compose.build()}>{t("다시 빌드")}</button>}
           {reviewRun}
         </div>
         {compose.job.logs && <p className="usage-note">{t(compose.job.logs)}</p>}

@@ -89,6 +89,21 @@ test('required Compose values can be supplied in the same file flow before build
   assert.equal(h.render().requiredVariables.length, 2);
 });
 
+test('a failed Compose build can retry the same confirmed configuration', async () => {
+  const h = harness();
+  await h.render().choose('compose');
+  h.render().setTrusted(true);
+  await h.render().load();
+  h.handlers.compose_build_start = () => ({ id: 'failed', operation: 'build', state: 'failed', error: 'Fixture failed' });
+  await h.render().build();
+  assert.equal(h.render().job.state, 'failed');
+  h.handlers.compose_build_start = () => ({ id: 'retry', operation: 'build', state: 'running' });
+  await h.render().build();
+  assert.equal(h.render().job.id, 'retry');
+  assert.deepEqual(h.calls.map(call => call.command), ['compose_pick_file', 'compose_preview', 'compose_build_start', 'compose_build_start']);
+  assert.equal(h.calls.at(-1).args.id, 'selection');
+});
+
 test('image-only Compose can prepare a missing image and still waits for run approval', async () => {
   const h = harness();
   h.handlers.compose_preview = () => ({ token: 'selection', hasBuild: false });
