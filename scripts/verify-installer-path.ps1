@@ -42,12 +42,14 @@ try {
         $checks.Add('CLI registration: foreign-only and missing command rejected')
     } finally { $env:Path = $savedPath }
     $fixture = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($scratch)
-    foreach ($case in @(
-        @{name='1199-character expandable PATH'; length=1199; kind='ExpandString'},
-        @{name='10000-character string PATH'; length=10000; kind='String'},
-        @{name='empty PATH'; length=0; kind='ExpandString'},
-        @{name='absent PATH'; length=-1; kind='ExpandString'}
-    )) {
+    $maxOriginalLength = 32766 - 1 - $bin.Length
+    $cases = @(@{name='absent PATH'; length=-1; kind='ExpandString'})
+    foreach ($kind in @('String', 'ExpandString')) {
+        foreach ($length in @(0, 64, 1023, 1024, 1199, 2047, 2048, 10000, $maxOriginalLength)) {
+            $cases += @{name="$length-character $kind PATH"; length=$length; kind=$kind}
+        }
+    }
+    foreach ($case in $cases) {
         $environmentKey = $fixture.CreateSubKey($case.name + '\Environment')
         $installerKey = $fixture.CreateSubKey($case.name + '\Installer')
         try {
@@ -95,11 +97,16 @@ try {
         try { Update-DockSlateUserPath $environmentKey $installerKey install $bin } catch { $rejected = $true }
         Assert-Path ($rejected -and $environmentKey.GetValue('Path') -eq 42 -and $installerKey.ValueCount -eq 0) 'An unsupported registry value was changed.'
         $checks.Add('unsupported registry type: rejected without changes')
-        $original = 'x' * 32760
-        $environmentKey.SetValue('Path', $original, [Microsoft.Win32.RegistryValueKind]::ExpandString)
-        $rejected = $false
-        try { Update-DockSlateUserPath $environmentKey $installerKey install $bin } catch { $rejected = $true }
-        Assert-Path ($rejected -and $environmentKey.GetValue('Path', $null, $options) -ceq $original -and $installerKey.ValueCount -eq 0) 'The Windows PATH limit was not enforced before changes.'
+        foreach ($kind in @([Microsoft.Win32.RegistryValueKind]::String, [Microsoft.Win32.RegistryValueKind]::ExpandString)) {
+            foreach ($length in @(($maxOriginalLength + 1), ($maxOriginalLength + 2), 32760)) {
+                $original = 'x' * $length
+                $environmentKey.SetValue('Path', $original, $kind)
+                $rejected = $false
+                try { Update-DockSlateUserPath $environmentKey $installerKey install $bin } catch { $rejected = $true }
+                Assert-Path ($rejected -and $environmentKey.GetValue('Path', $null, $options) -ceq $original -and $installerKey.ValueCount -eq 0) 'The Windows PATH limit was not enforced before changes.'
+                Assert-Path ($environmentKey.GetValueKind('Path') -eq $kind) 'Length rejection changed the registry type.'
+            }
+        }
         $checks.Add('Windows length limit: rejected without changes')
     } finally { $installerKey.Dispose(); $environmentKey.Dispose() }
 

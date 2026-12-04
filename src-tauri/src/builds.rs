@@ -1,3 +1,4 @@
+use crate::docker::text;
 use serde::Deserialize;
 use serde_json::{json, Value};
 #[path = "build_archive.rs"]
@@ -57,9 +58,6 @@ fn now() -> u64 {
 }
 pub fn is_busy() -> bool {
     ACTIVE.load(Ordering::Acquire)
-}
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value[key].as_str().unwrap_or("")
 }
 fn valid_name(name: &str) -> bool {
     !name.is_empty()

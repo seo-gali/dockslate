@@ -3,7 +3,7 @@ use crate::transport::Transport;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     sync::{
         atomic::{AtomicBool, Ordering},
         Mutex, OnceLock,
@@ -295,7 +295,7 @@ impl BuildEngine {
         Ok(id.into())
     }
 }
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or("")
 }
 fn array(value: &Value, key: &str) -> Vec<Value> {
@@ -646,22 +646,40 @@ fn project_dependencies(container: &Value) -> Result<Vec<(&str, &str)>, String> 
 }
 
 fn project_order(containers: &[Value]) -> Result<Vec<usize>, String> {
-    let mut pending: Vec<_> = (0..containers.len()).collect();
-    let mut order = Vec::with_capacity(containers.len());
+    let mut service_counts = HashMap::new();
     for container in containers {
+        let service = text(&container["Labels"], "com.docker.compose.service");
+        *service_counts.entry(service).or_insert(0usize) += 1;
+    }
+
+    let mut dependents: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut remaining = vec![0; containers.len()];
+    let mut ready = BTreeSet::new();
+    for (index, container) in containers.iter().enumerate() {
         for (service, _) in project_dependencies(container)? {
-            if !containers.iter().any(|candidate| text(&candidate["Labels"], "com.docker.compose.service") == service) {
+            if !service_counts.contains_key(service) {
                 return Err(format!("Compose 의존 서비스 {service}의 컨테이너가 없습니다. 원본 Compose 파일에서 실행하세요."));
             }
+            dependents.entry(service).or_default().push(index);
+            remaining[index] += 1;
+        }
+        if remaining[index] == 0 { ready.insert(index); }
+    }
+
+    let mut order = Vec::with_capacity(containers.len());
+    while let Some(index) = ready.pop_first() {
+        order.push(index);
+        let service = text(&containers[index]["Labels"], "com.docker.compose.service");
+        let count = service_counts.get_mut(service).unwrap();
+        *count -= 1;
+        if *count != 0 { continue; }
+        for dependent in dependents.remove(service).into_iter().flatten() {
+            remaining[dependent] -= 1;
+            if remaining[dependent] == 0 { ready.insert(dependent); }
         }
     }
-    while !pending.is_empty() {
-        let next = pending.iter().position(|index| {
-            project_dependencies(&containers[*index]).unwrap().iter().all(|(service, _)| {
-                !pending.iter().any(|dependency| text(&containers[*dependency]["Labels"], "com.docker.compose.service") == *service)
-            })
-        }).ok_or("Compose 의존 순서에 순환 참조가 있습니다.")?;
-        order.push(pending.remove(next));
+    if order.len() != containers.len() {
+        return Err("Compose 의존 순서에 순환 참조가 있습니다.".into());
     }
     Ok(order)
 }
@@ -782,13 +800,48 @@ mod container_project_security_tests {
         assert!(project_order(&[service("web","db:unsupported"),service("db","")]).is_err());
     }
     #[test]
+    fn project_order_matches_the_first_valid_order_for_every_three_service_graph() {
+        let services = ["app", "db", "migrate"];
+        let orders = [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]];
+        for graph in 0..512 {
+            let depends_on = |dependent, dependency| graph & (1 << (dependent * 3 + dependency)) != 0;
+            let containers: Vec<_> = services.iter().enumerate().map(|(index, name)| {
+                let dependencies = (0..services.len()).filter(|other| depends_on(index, *other))
+                    .map(|other| services[other]).collect::<Vec<_>>().join(",");
+                service(name, &dependencies)
+            }).collect();
+            let expected = orders.iter().find(|order| {
+                (0..services.len()).all(|dependent| (0..services.len()).all(|dependency| {
+                    !depends_on(dependent, dependency) ||
+                        order.iter().position(|index| *index == dependency)
+                            < order.iter().position(|index| *index == dependent)
+                }))
+            });
+            assert_eq!(project_order(&containers).ok().as_deref(), expected.map(|order| order.as_slice()), "graph {graph}");
+        }
+    }
+    #[test]
     fn failed_project_step_never_runs_a_following_dependency_or_service() {
-        let mut called = Vec::new();
-        let results = project_steps(&[1,2,0], |index| { called.push(index); if index == 2 {Err("start failed".into())} else {Ok(json!({"outcome":"completed"}))} });
-        assert_eq!(called, vec![1,2]);
-        assert!(results[0].1.is_ok());
-        assert!(results[1].1.is_err());
-        assert!(results[2].1.as_ref().unwrap_err().contains("실행하지 않았습니다"));
+        for length in 0..=16 {
+            let order: Vec<_> = (0..length).rev().collect();
+            for failure in 0..=length {
+                let mut called = Vec::new();
+                let results = project_steps(&order, |index| {
+                    let position = called.len();
+                    called.push(index);
+                    if position == failure { Err("start failed".into()) } else { Ok(Value::Null) }
+                });
+                assert_eq!(called, order[..length.min(failure + 1)]);
+                assert_eq!(results.len(), order.len());
+                for (position, (index, result)) in results.iter().enumerate() {
+                    assert_eq!(*index, order[position]);
+                    assert_eq!(result.is_ok(), position < failure);
+                    if position > failure {
+                        assert!(result.as_ref().unwrap_err().contains("실행하지 않았습니다"));
+                    }
+                }
+            }
+        }
     }
 }
 

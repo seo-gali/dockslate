@@ -1,5 +1,5 @@
 use crate::{
-    docker::{self, Client},
+    docker::{self, text, Client},
     resources::{approval_token, encode, now_ms, object_id, EngineBinding, APPROVAL_TTL},
 };
 use serde::{Deserialize, Serialize};
@@ -47,9 +47,6 @@ struct Approval {
 static APPROVALS: OnceLock<Mutex<HashMap<String, Approval>>> = OnceLock::new();
 fn approvals() -> &'static Mutex<HashMap<String, Approval>> {
     APPROVALS.get_or_init(|| Mutex::new(HashMap::new()))
-}
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value[key].as_str().unwrap_or("")
 }
 fn inspect(client: &Client, id: &str) -> Result<Value, String> {
     if !object_id(id) {

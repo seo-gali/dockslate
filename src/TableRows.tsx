@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { getLocale, t } from './i18n';
 
 type Value = string | number | null | undefined;
@@ -15,12 +15,15 @@ export interface TableControls {
 export function useTableRows<T>(input: readonly T[], columns: readonly Column<T>[]) {
   const [sort, setSort] = useState<{ index: number; descending: boolean } | null>(null);
   const [filters, setFilters] = useState<Record<number, string>>({});
-  const collator = new Intl.Collator(getLocale(), { numeric: true, sensitivity: 'base' });
-  const compare = (a: Value, b: Value) => typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b));
-  const rows = input.filter(row => columns.every((column, index) => !filters[index] || String(column?.value(row) ?? '') === filters[index]));
+  const locale = getLocale();
+  const collator = useMemo(() => new Intl.Collator(locale, { numeric: true, sensitivity: 'base' }), [locale]);
+  const activeFilters = columns.flatMap((column, index) => filters[index] ? [{ column, term: filters[index] }] : []);
+  const filtered = activeFilters.length ? input.filter(row => activeFilters.every(({ column, term }) => String(column?.value(row) ?? '') === term)) : null;
+  let rows: readonly T[] = filtered ?? input;
   if (sort && columns[sort.index]) {
     const value = columns[sort.index]!.value;
-    rows.sort((a, b) => {
+    const compare = (a: Value, b: Value) => typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b));
+    rows = (filtered ?? [...input]).sort((a, b) => {
       const left = value(a), right = value(b);
       const missingLeft = left == null || typeof left === 'number' && !Number.isFinite(left);
       const missingRight = right == null || typeof right === 'number' && !Number.isFinite(right);

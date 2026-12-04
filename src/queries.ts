@@ -94,14 +94,25 @@ async function measureContainers(containers: Container[], connected: boolean, ge
   } finally { metricRunning = false; }
 }
 
-export function updateContainerStatus(id: string, state: string) {
-  const rows = (queries[containersIndex].data as Container[] | null)?.map(row => row.id === id ? { ...row, state, status: state } : row);
-  if (!rows) return;
-  publish(containersIndex, { ...queries[containersIndex], data: rows });
+export function updateContainerStatuses(updates: readonly { id: string; state?: string }[]) {
+  const containers = queries[containersIndex].data as Container[] | null;
+  if (!containers) return;
+  const states = new Map<string, string>();
+  for (const { id, state } of updates) if (state !== undefined) states.set(id, state);
+  if (!states.size) return;
   const overview = queries[overviewIndex].data as OverviewData | null;
+  let running = 0, stopped = 0;
+  const rows = containers.map(row => {
+    const updated = states.get(row.id);
+    const state = updated ?? row.state;
+    if (overview) {
+      if (state === 'running') running++;
+      else if (state === 'exited' || state === 'created' || state === 'dead') stopped++;
+    }
+    return updated === undefined ? row : { ...row, state, status: state };
+  });
+  publish(containersIndex, { ...queries[containersIndex], data: rows });
   if (overview) {
-    let running = 0, stopped = 0;
-    for (const row of rows) { if (row.state === 'running') running++; else if (['exited','created','dead'].includes(row.state)) stopped++; }
     publish(overviewIndex, { ...queries[overviewIndex], data: { ...overview, containersRunning: running, containersStopped: stopped } });
   }
 }

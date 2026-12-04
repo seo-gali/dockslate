@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { connectDebugger } from '../native-verification.mjs';
+import { connectDebugger, observeWslPreviewResponses } from '../native-verification.mjs';
 
 class DebuggerSocket extends EventTarget {
   static OPEN = 1;
@@ -56,4 +56,39 @@ test('explicit cleanup rejects unfinished requests instead of leaving promises p
   const pending = connection.send('NoResponse');
   connection.close();
   await assert.rejects(pending, /Verification ended/);
+});
+
+test('native verification reads only successful WSL preview bodies and validates each supported encoding', async t => {
+  const original = globalThis.WebSocket; globalThis.WebSocket = DebuggerSocket;
+  t.after(() => { globalThis.WebSocket = original; });
+  const client = await connectDebugger('ws://localhost/devtools');
+  t.after(() => client.close());
+  observeWslPreviewResponses(client);
+  const socket = DebuggerSocket.current;
+  const preview = { checks: [{ name: 'fixture' }] };
+  let sequence = 0;
+  for (const command of ['wsl_preview', 'containers_list']) {
+    for (const method of ['Network.loadingFinished', 'Network.loadingFailed']) {
+      for (const base64 of [false, true]) {
+        for (const body of [JSON.stringify(preview), JSON.stringify(JSON.stringify(preview)), '{"checks":null}']) {
+          const requestId = String(++sequence);
+          socket.receive({ method: 'Network.requestWillBeSent', params: { requestId, request: { method: 'POST', url: 'http://ipc.localhost/' + command } } });
+          const previous = socket.last;
+          socket.receive({ method, params: { requestId } });
+          const call = client.calls.at(-1);
+          if (command !== 'wsl_preview' || method === 'Network.loadingFailed') {
+            assert.equal(socket.last, previous);
+            assert.equal(call.bodyRead, undefined);
+            continue;
+          }
+          assert.equal(socket.last.method, 'Network.getResponseBody');
+          assert.equal(socket.last.params.requestId, requestId);
+          socket.receive({ id: socket.last.id, result: { body: base64 ? Buffer.from(body).toString('base64') : body, base64Encoded: base64 } });
+          await call.bodyRead;
+          if (body.includes('"checks":null')) assert.match(call.responseReadError, /no checks/);
+          else assert.deepEqual(call.preview, preview);
+        }
+      }
+    }
+  }
 });

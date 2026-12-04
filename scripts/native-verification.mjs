@@ -17,6 +17,20 @@ export async function connectNative(portFile) {
   return connectDebugger(target.webSocketDebuggerUrl);
 }
 
+export function observeWslPreviewResponses(client) {
+  return client.onEvent(({ method, params }) => {
+    if (method !== 'Network.loadingFinished') return;
+    const call = client.calls.findLast(entry => entry.requestId === params.requestId);
+    if (call?.command !== 'wsl_preview') return;
+    call.bodyRead = client.send('Network.getResponseBody', { requestId: call.requestId }).then(response => {
+      let preview = response.base64Encoded ? Buffer.from(response.body, 'base64').toString('utf8') : response.body;
+      for (let count = 0; count < 2 && typeof preview === 'string'; count++) preview = JSON.parse(preview);
+      if (!Array.isArray(preview?.checks)) throw new Error('Actual wsl_preview response has no checks');
+      call.preview = preview;
+    }).catch(error => { call.responseReadError = error.message; });
+  });
+}
+
 export async function connectDebugger(address) {
   const url = new URL(address);
   if (!['ws:', 'wss:'].includes(url.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password) throw new Error('A local debugger socket is required');

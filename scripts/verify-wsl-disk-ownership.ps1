@@ -33,6 +33,13 @@ function Assert-Rejected([scriptblock]$command, [string]$message) {
     try { $null = & $command } catch { $rejected = $true }
     Assert-Result $rejected $message
 }
+function Get-PathVariants([string]$path) {
+    foreach ($spelling in @($path, $path.ToUpperInvariant())) {
+        foreach ($prefix in @('', '\\?\')) {
+            foreach ($suffix in @('', '\')) { $prefix + $spelling + $suffix }
+        }
+    }
+}
 function Write-FixtureJson([string]$file, $value) {
     $resolved = [IO.Path]::GetFullPath($file)
     Assert-Result ($resolved.StartsWith($fixtureRoot + '\', [StringComparison]::OrdinalIgnoreCase)) 'Fixture writes must remain in the verification directory.'
@@ -61,7 +68,7 @@ try {
     foreach ($drive in $drives) {
         foreach ($user in $fixtureUsers) {
             $normal = $drive.Name + 'Users\' + $user + '\AppData\Local\DockSlateData\runtime\wsl'
-            foreach ($variant in @($normal, ('\\?\' + $normal), $normal.ToUpperInvariant(), ($normal + '\'))) {
+            foreach ($variant in (Get-PathVariants $normal)) {
                 $paths = Get-OwnedRuntimePaths $variant
                 Assert-Result ($paths.installPath.Equals($normal, [StringComparison]::OrdinalIgnoreCase)) 'The registered install directory changed during path resolution.'
                 Assert-Result ($paths.runtimeRoot.Equals([IO.Path]::GetDirectoryName($normal), [StringComparison]::OrdinalIgnoreCase)) 'The registered runtime parent was not resolved.'
@@ -77,7 +84,7 @@ try {
     foreach ($user in $fixtureUsers) {
         $fixture = New-OwnedFixture $user
         try {
-            foreach ($variant in @($fixture.install, ('\\?\' + $fixture.install), $fixture.install.ToUpperInvariant(), ($fixture.install + '\'))) {
+            foreach ($variant in (Get-PathVariants $fixture.install)) {
                 $fixture.entry.basePath = $variant
                 $owner = Get-OwnedRuntime $fixture.entry
                 Assert-Result ($owner.owner -ceq 'DockSlate' -and $owner.path.Equals($fixture.install, [StringComparison]::OrdinalIgnoreCase)) 'The current verified registration was rejected.'

@@ -1,4 +1,4 @@
-use crate::docker::{self, Client};
+use crate::docker::{self, text, Client};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -431,6 +431,3 @@ pub fn network_create(name: String, internal: bool) -> Result<Value, String> {
     }
     serde_json::to_value(crate::contracts::NetworkCreated { id, name, internal }).map_err(|error| error.to_string())
 }
-
-
-fn text<'a>(value: &'a Value, key: &str) -> &'a str { value[key].as_str().unwrap_or("") }

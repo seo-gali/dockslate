@@ -7,7 +7,7 @@ import ts from 'typescript';
 const source = fs.readFileSync(new URL('../../src/queries.ts', import.meta.url), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function harness(input = source) {
-  const calls = [], effects = [], stops = [];
+  const calls = [], effects = [], stops = [], notifications = [];
   const engine = { state: 'connected', cpuCount: 2, memoryTotalBytes: 4e9 };
   const data = { engine_status: engine, overview: { engine }, containers_list: [], images_list: [], disk_usage: {}, runtime_status: {}, wsl_inventory: { disks: [] }, volumes_list: [], networks_list: [], installer_setup_mode: false, builds_snapshot: { builders: [], selectedBuilder: '' } };
   const handlers = {};
@@ -22,13 +22,13 @@ function harness(input = source) {
     useCallback: callback => callback,
     useState: initial => [initial, () => {}],
     useEffect: effect => effects.push(effect),
-    useSyncExternalStore: (subscribe, snapshot) => { stops.push(subscribe(() => {})); return snapshot(); },
+    useSyncExternalStore: (subscribe, snapshot) => { stops.push(subscribe(() => notifications.push(snapshot()))); return snapshot(); },
   };
   const exports = {};
   vm.runInNewContext(ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports, require: name => name === 'react' ? react : name === './ipc/client' ? { backend } : { errorMessage: String }, console,
   });
-  return { api: exports, calls, data, handlers, flush: async () => { for (const effect of effects.splice(0)) effect(); await settle(); }, stop: () => { for (const stop of stops.splice(0)) stop(); } };
+  return { api: exports, calls, data, handlers, notifications, flush: async () => { for (const effect of effects.splice(0)) effect(); await settle(); }, stop: () => { for (const stop of stops.splice(0)) stop(); } };
 }
 
 test('startup skips unvisited WSL, BuildKit and container metrics', async () => {
@@ -133,18 +133,83 @@ test('returning during an obsolete metrics request queues a fresh measurement', 
   h.stop();
 });
 
-test('event changes pass their merged mask and leave unrelated query data intact', async () => {
+test('overlapping Docker events merge valid bits and update only the affected queries', async () => {
   const h = harness(); h.api.useBackendQuery('engine_status'); await h.flush();
-  const before = h.api.useBackendQuery('images_list').data;
-  let release;
-  h.handlers.docker_events_snapshot = args => args.mask === 8 ? new Promise(resolve => { release = resolve; }) : Promise.resolve({ volumes_list: { Ok: [] }, disk_usage: { Ok: {} }, overview: { Ok: {} } });
-  const first = h.api.refreshDockerChanges(8); await settle();
-  const second = h.api.refreshDockerChanges(4);
-  release({ containers_list: { Ok: [] }, networks_list: { Ok: [] } });
-  await first; await second;
-  assert.deepEqual(h.calls.filter(call => call.command === 'docker_events_snapshot').map(call => call.args.mask), [8, 4]);
-  assert.equal(h.api.useBackendQuery('images_list').data, before);
-  h.stop();
+  const read = name => {
+    const state = h.api.useBackendQuery(name);
+    assert.equal(state.error, null);
+    return state.data;
+  };
+  const interests = Object.entries({
+    engine_status: 16, overview: 23, containers_list: 25, images_list: 19, disk_usage: 23,
+    volumes_list: 21, networks_list: 25, runtime_status: 0, installer_setup_mode: 0,
+  });
+  for (let first = 1; first < 32; first++) {
+    for (let later = 0; later < 32; later++) {
+      const before = interests.map(([name]) => read(name));
+      const masks = [];
+      const responses = new Map();
+      let release;
+      h.handlers.docker_events_snapshot = ({ mask }) => {
+        masks.push(mask);
+        const data = Object.fromEntries(interests.map(([name]) => [name, {
+          Ok: Array.isArray(h.data[name]) ? [] : typeof h.data[name] === 'object' ? { ...h.data[name] } : h.data[name],
+        }]));
+        responses.set(mask, data);
+        return masks.length > 1 ? data : new Promise(resolve => { release = () => resolve(data); });
+      };
+      const requests = [h.api.refreshDockerChanges(first | 64), h.api.refreshDockerChanges(later & 21), h.api.refreshDockerChanges(later & 10)];
+      assert.deepEqual(masks, [first]);
+      release();
+      await Promise.all(requests);
+      assert.deepEqual(masks, later ? [first, later] : [first]);
+      for (const [index, [name, interestsMask]] of interests.entries()) {
+        const expected = interestsMask & later ? later : interestsMask & first ? first : 0;
+        const current = read(name);
+        if (expected) assert.equal(current, responses.get(expected)[name].Ok, `first ${first}, later ${later}, query ${name}`);
+        else assert.equal(current, before[index]);
+      }
+      h.stop();
+      await h.flush();
+    }
+  }
+});
+
+test('bulk status updates match sequential updates and publish each query once', async () => {
+  const h = harness();
+  const initial = [
+    { id: 'web', state: 'running', status: 'initial web' },
+    { id: 'db', state: 'exited', status: 'initial db' },
+    { id: 'web', state: 'created', status: 'second web' },
+    { id: 'worker', state: 'paused', status: 'initial worker' },
+  ];
+  h.data.containers_list = initial;
+  h.data.overview = { ...h.data.overview, containersRunning: 1, containersStopped: 2 };
+  const candidates = [undefined, 'running', 'created', 'exited', 'dead', 'paused'];
+  for (const first of candidates) {
+    for (const second of candidates) {
+      for (const last of candidates) {
+        await h.api.refreshDashboard();
+        h.api.useBackendQuery('containers_list');
+        h.api.useBackendQuery('overview');
+        h.notifications.length = 0;
+        const updates = [
+          { id: 'web', state: first }, { id: 'db', state: second },
+          { id: 'missing', state: second }, { id: 'web', state: last },
+        ];
+        const expected = updates.reduce((rows, { id, state }) => state === undefined ? rows :
+          rows.map(row => row.id === id ? { ...row, state, status: state } : row), initial);
+        h.api.updateContainerStatuses(updates);
+        assert.equal(h.notifications.length, updates.some(item => item.state !== undefined) ? 2 : 0);
+        assert.deepEqual(Array.from(h.api.useBackendQuery('containers_list').data, row => ({ ...row })), expected);
+        const overview = h.api.useBackendQuery('overview').data;
+        assert.equal(overview.containersRunning, expected.filter(row => row.state === 'running').length);
+        assert.equal(overview.containersStopped, expected.filter(row => ['exited', 'created', 'dead'].includes(row.state)).length);
+        h.stop();
+        await h.flush();
+      }
+    }
+  }
 });
 
 test('first-file builds wait for a valid builder and block unavailable selections', async () => {

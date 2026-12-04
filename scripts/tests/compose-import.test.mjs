@@ -4,6 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
+const compiled = ts.transpileModule(fs.readFileSync('src/ComposeImport.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+
 function harness() {
   const slots = [], calls = [], handlers = {};
   let index = 0;
@@ -26,7 +28,6 @@ function harness() {
   handlers.compose_build_start = () => ({ id: 'job', operation: 'build', state: 'running' });
   handlers.compose_pick_env_file = () => ({ path: 'D:/demo/deploy/production.env' });
   const exports = {};
-  const compiled = ts.transpileModule(fs.readFileSync('src/ComposeImport.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(compiled, { exports, require: name => name === 'react' ? react : name === './api' ? { backend: async (command, args) => { calls.push({ command, args }); return handlers[command]?.(args); } } : { errorMessage: String, t: String } });
   return { calls, handlers, render() { index = 0; return exports.useComposeImport(); } };
 }
@@ -90,18 +91,37 @@ test('required Compose values can be supplied in the same file flow before build
 });
 
 test('a failed Compose build can retry the same confirmed configuration', async () => {
-  const h = harness();
-  await h.render().choose('compose');
-  h.render().setTrusted(true);
-  await h.render().load();
-  h.handlers.compose_build_start = () => ({ id: 'failed', operation: 'build', state: 'failed', error: 'Fixture failed' });
-  await h.render().build();
-  assert.equal(h.render().job.state, 'failed');
-  h.handlers.compose_build_start = () => ({ id: 'retry', operation: 'build', state: 'running' });
-  await h.render().build();
-  assert.equal(h.render().job.id, 'retry');
-  assert.deepEqual(h.calls.map(call => call.command), ['compose_pick_file', 'compose_preview', 'compose_build_start', 'compose_build_start']);
-  assert.equal(h.calls.at(-1).args.id, 'selection');
+  for (const retryState of ['running', 'completed']) {
+    for (const failureCount of [1, 2, 3]) {
+      for (let faults = 0; faults < 2 ** failureCount; faults++) {
+        const h = harness();
+        await h.render().choose('compose');
+        h.render().setTrusted(true);
+        await h.render().load();
+        for (let attempt = 0; attempt < failureCount; attempt++) {
+          const rejects = (faults & (1 << attempt)) !== 0;
+          h.handlers.compose_build_start = () => {
+            if (rejects) throw new Error('Fixture failed');
+            return { id: `failed-${attempt}`, operation: 'build', state: 'failed', error: 'Fixture failed' };
+          };
+          await h.render().build();
+          assert.equal(h.render().preview.token, 'selection');
+          if (rejects) assert.match(h.render().error, /Fixture failed/);
+          else assert.equal(h.render().job.state, 'failed');
+        }
+        h.handlers.compose_build_start = () => ({ id: 'retry', operation: 'build', state: retryState });
+        await h.render().build();
+        assert.equal(h.render().job.id, 'retry');
+        assert.equal(h.render().job.state, retryState);
+        assert.equal(h.render().error, null);
+        const [pick, preview, ...builds] = h.calls;
+        assert.equal(pick.command, 'compose_pick_file');
+        assert.equal(preview.command, 'compose_preview');
+        assert.equal(builds.length, failureCount + 1);
+        assert(builds.every(call => call.command === 'compose_build_start' && call.args.id === 'selection'));
+      }
+    }
+  }
 });
 
 test('image-only Compose can prepare a missing image and still waits for run approval', async () => {

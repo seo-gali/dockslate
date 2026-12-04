@@ -1,3 +1,7 @@
+use crate::{
+    docker::text,
+    resources::{encode, now_ms},
+};
 use serde_json::{json, Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -9,7 +13,7 @@ use std::{
         Mutex, OnceLock,
     },
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 
 const FILE_LIMIT: u64 = 1024 * 1024;
@@ -59,15 +63,6 @@ fn jobs() -> &'static Mutex<Option<Value>> {
 }
 pub fn is_busy() -> bool {
     ACTIVE.load(Ordering::Acquire)
-}
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value[key].as_str().unwrap_or("")
 }
 fn token() -> Result<String, String> {
     #[cfg(windows)]
@@ -1154,18 +1149,6 @@ fn context_snapshot(contexts: &[PathBuf]) -> Result<(String, Vec<File>), String>
         pins,
     ))
 }
-fn encoded(value: &str) -> String {
-    value
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
-                (byte as char).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
-}
 fn no_collisions(
     prepared: &Prepared,
     client: &crate::docker::Client,
@@ -1471,7 +1454,7 @@ mod configuration_tests {
         let root = std::env::temp_dir().join(format!(
             "dockslate-compose-env-{}-{}",
             std::process::id(),
-            now()
+            now_ms()
         ));
         fs::create_dir(&root).unwrap();
         fs::write(root.join("app.env"), "VALUE=fake-only\n").unwrap();
@@ -1539,7 +1522,7 @@ mod configuration_tests {
         let root = std::env::temp_dir().join(format!(
             "dockslate-compose-test-{}-{}",
             std::process::id(),
-            now()
+            now_ms()
         ));
         fs::create_dir(&root).unwrap();
         fs::write(root.join("Dockerfile"), "FROM scratch\n").unwrap();
@@ -1592,23 +1575,33 @@ mod configuration_tests {
 
     #[test]
     fn compose_literals_escape_once_and_public_summary_omits_values() {
-        let service = json!({"image":"demo/app:latest","environment":{"PASSWORD":"example-p${secret}$$\\!"},"command":["sh","-c","printf '%s' \"$PASSWORD\""],"healthcheck":{"test":["CMD-SHELL","test -n \"$PASSWORD\""]}});
-        let summary = service_summary("web", &service, Value::Null);
-        assert_eq!(summary["environmentKeys"], json!(["PASSWORD"]));
-        let public = summary.to_string();
-        assert!(!public.contains("secret"));
-        assert!(!public.contains("printf"));
-        assert!(!public.contains("healthcheck"));
-        let mut escaped = service.clone();
-        replace_compose_dollars(&mut escaped, "$", "$$");
-        assert_eq!(
-            escaped["environment"]["PASSWORD"],
-            "example-p$${secret}$$$$\\!"
-        );
-        assert_eq!(escaped["command"][2], "printf '%s' \"$$PASSWORD\"");
-        assert_eq!(escaped["healthcheck"]["test"][1], "test -n \"$$PASSWORD\"");
-        replace_compose_dollars(&mut escaped, "$$", "$");
-        assert_eq!(escaped, service);
+        let fragments = ["", "$", "$$", "${VAR}", "'", "\"", "\\", "&", "한"];
+        for first in fragments {
+            for second in fragments {
+                for third in fragments {
+                    let password = format!("fixture-password-{first}{second}{third}");
+                    let service = json!({
+                        "image": "demo/app:latest",
+                        "environment": { "PASSWORD": password },
+                        "command": ["sh", "-c", "printf '%s' \"$PASSWORD\""],
+                        "healthcheck": { "test": ["CMD-SHELL", "test -n \"$PASSWORD\""] }
+                    });
+                    let summary = service_summary("web", &service, Value::Null);
+                    assert_eq!(summary["environmentKeys"], json!(["PASSWORD"]));
+                    let public = summary.to_string();
+                    assert!(!public.contains("fixture-password"));
+                    assert!(!public.contains("printf"));
+                    assert!(!public.contains("healthcheck"));
+                    let mut escaped = service.clone();
+                    replace_compose_dollars(&mut escaped, "$", "$$");
+                    assert_eq!(escaped["environment"]["PASSWORD"], password.replace('$', "$$"));
+                    assert_eq!(escaped["command"][2], "printf '%s' \"$$PASSWORD\"");
+                    assert_eq!(escaped["healthcheck"]["test"][1], "test -n \"$$PASSWORD\"");
+                    replace_compose_dollars(&mut escaped, "$$", "$");
+                    assert_eq!(escaped, service);
+                }
+            }
+        }
     }
 }
 fn finish(id: &str, result: Result<(), String>) {
@@ -1621,7 +1614,7 @@ fn finish(id: &str, result: Result<(), String>) {
                 "failed"
             });
             job["error"] = json!(result.err());
-            job["finishedAt"] = json!(now());
+            job["finishedAt"] = json!(now_ms());
             job["logs"] = json!(match (job["operation"].as_str(), completed) {
                 (_, false) => "",
                 (Some("build"), true) =>
@@ -1645,7 +1638,7 @@ fn launch(
         "pull" => "전용 엔진에 없는 이미지를 레지스트리에서 받는 중입니다. 최대 15분 동안 실행합니다.",
         _ => "승인된 Compose 서비스와 새 볼륨·네트워크를 생성하고 시작합니다. 최대 2분 동안 실행합니다.",
     };
-    let initial = json!({"id":id,"operation":operation,"project":project,"state":"running","logs":logs,"error":null,"startedAt":now()});
+    let initial = json!({"id":id,"operation":operation,"project":project,"state":"running","logs":logs,"error":null,"startedAt":now_ms()});
     *jobs()
         .lock()
         .map_err(|_| "가져오기 작업을 기록할 수 없습니다.")? = Some(initial.clone());
@@ -1737,7 +1730,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
     outcome
 }
 fn image_id(client: &crate::docker::Client, reference: &str) -> Result<Option<String>, String> {
-    let image = match client.json("GET", &format!("/images/{}/json", encoded(reference))) {
+    let image = match client.json("GET", &format!("/images/{}/json", encode(reference))) {
         Ok(image) => image,
         Err(error) if error.starts_with("Docker HTTP 404:") => return Ok(None),
         Err(error) => {
