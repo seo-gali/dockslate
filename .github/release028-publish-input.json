@@ -1,0 +1,22 @@
+{
+  "version": "0.1.28",
+  "artifact": {
+    "id": 15862511442,
+    "bytes": 102562060,
+    "sha256": "670fa3b0516641b042ee42dd228c390331ff65c6606c36115acbfa58d0930fbb"
+  },
+  "required": [
+    {
+      "path": "docs/results/release-0.1.28.json",
+      "sha256": "F511E3D518FAB85C1E9D149362191755888C3B5DF2042891E9285357EEE0EBE4"
+    },
+    {
+      "path": "docs/results/virustotal-0.1.28.json",
+      "sha256": "F0E30E78DADCB14ECDAABBAB41D43DE22C42F754AA247AD0ABE16F07DF81F7CD"
+    },
+    {
+      "path": "docs/releases/v0.1.28.md",
+      "sha256": "78CFBD4F24C0D768700E684D818F0C91F4449CAE64848046B224E593D5987469"
+    }
+  ]
+}

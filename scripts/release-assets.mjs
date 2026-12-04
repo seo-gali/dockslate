@@ -11,7 +11,7 @@ const validAsset = asset => asset && validFile(asset.file) && /^[A-F0-9]{64}$/.t
 export function approvedUnverifiedPublication(version, scans, prerelease) {
   const approval = scans?.unverifiedPublicationApproval;
   const names = [`DockSlate_${version}_x64-setup.exe`, `DockSlate-${version}-windows-x64.zip`, 'DockSlate.exe', 'bin/docker.exe'];
-  return ['0.1.16', '0.1.17', '0.1.18', '0.1.19', '0.1.20', '0.1.21', '0.1.22', '0.1.23', '0.1.24', '0.1.25', '0.1.26', '0.1.27'].includes(version) && prerelease === true && scans?.status === 'blocked' &&
+  return ['0.1.16', '0.1.17', '0.1.18', '0.1.19', '0.1.20', '0.1.21', '0.1.22', '0.1.23', '0.1.24', '0.1.25', '0.1.26', '0.1.27', '0.1.28'].includes(version) && prerelease === true && scans?.status === 'blocked' &&
     approval?.userApproved === true && approval.version === version && approval.files?.length === names.length && scans.files?.length === names.length &&
     names.every(file => {
       const matches = scans.files.filter(scan => scan.file === file);

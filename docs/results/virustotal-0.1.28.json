@@ -1,0 +1,77 @@
+{
+  "version": "0.1.28",
+  "observedAt": "2026-12-04T16:40:53.555Z",
+  "status": "blocked",
+  "reason": "Local Defender is disabled and fresh VirusTotal analysis is unavailable for these hashes. The provided links perform a hash lookup.",
+  "files": [
+    {
+      "file": "DockSlate_0.1.28_x64-setup.exe",
+      "bytes": 41255271,
+      "sha256": "32DA49030E19358AF7DF958F40A54DD28E72A89B132B2D36377D3E8364671498",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/32da49030e19358af7df958f40a54dd28e72a89b132b2d36377d3e8364671498"
+    },
+    {
+      "file": "DockSlate-0.1.28-windows-x64.zip",
+      "bytes": 56301821,
+      "sha256": "A4E0ADF02ED8A8603DF1D1F8CC4EF3463520850305BBE87DB4290031F0B77B29",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/a4e0adf02ed8a8603df1d1f8cc4ef3463520850305bbe87db4290031f0b77b29"
+    },
+    {
+      "file": "DockSlate.exe",
+      "bytes": 5559808,
+      "sha256": "6BF48488CC104A33A81CD774B881A3F6B4767523907C5C07F0202D38643E34B5",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/6bf48488cc104a33a81cd774b881a3f6b4767523907c5c07f0202d38643e34b5"
+    },
+    {
+      "file": "bin/docker.exe",
+      "bytes": 325632,
+      "sha256": "7116160DC857C27F2DC8CBDC4A1F6D9078AE3E0EE8597B251EDD8D6F64F3572E",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null,
+      "detectionVendors": [],
+      "reportUrl": "https://www.virustotal.com/gui/file/7116160dc857c27f2dc8cbdc4a1f6d9078ae3e0ee8597b251edd8d6f64f3572e"
+    }
+  ],
+  "publicationApprovals": [],
+  "unverifiedPublicationApproval": {
+    "userApproved": true,
+    "userAnswer": "배포해",
+    "version": "0.1.28",
+    "scope": "Publish the requested 0.1.28 performance update as an unsigned development prerelease with disclosed incomplete antivirus status.",
+    "files": [
+      {
+        "file": "DockSlate_0.1.28_x64-setup.exe",
+        "bytes": 41255271,
+        "sha256": "32DA49030E19358AF7DF958F40A54DD28E72A89B132B2D36377D3E8364671498"
+      },
+      {
+        "file": "DockSlate-0.1.28-windows-x64.zip",
+        "bytes": 56301821,
+        "sha256": "A4E0ADF02ED8A8603DF1D1F8CC4EF3463520850305BBE87DB4290031F0B77B29"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5559808,
+        "sha256": "6BF48488CC104A33A81CD774B881A3F6B4767523907C5C07F0202D38643E34B5"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 325632,
+        "sha256": "7116160DC857C27F2DC8CBDC4A1F6D9078AE3E0EE8597B251EDD8D6F64F3572E"
+      }
+    ]
+  }
+}
