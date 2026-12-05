@@ -917,7 +917,7 @@ fn normalize(
         {
             return Err("각 서비스에 로컬 이미지 또는 빌드 구성이 필요합니다.".into());
         }
-        if let Some(mounts) = service["volumes"].as_array_mut() {
+        if let Some(mounts) = service.get_mut("volumes").and_then(Value::as_array_mut) {
             for mount in mounts {
                 keys(
                     mount,
