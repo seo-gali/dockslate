@@ -25,7 +25,11 @@ jobs:
       - name: Build and verify Windows packages
         if: github.event_name == 'workflow_dispatch' || hashFiles('.github/release-request.json') != ''
         shell: pwsh
-        run: ./scripts/build-windows-release.ps1 -AllowDownload -OutputDirectory .analysis/windows-delivery
+        run: |
+          New-Item -ItemType Directory -Path .analysis -Force | Out-Null
+          & pwsh -NoProfile -NonInteractive -File scripts/build-windows-release.ps1 -AllowDownload -OutputDirectory .analysis/windows-delivery *>&1 |
+            Tee-Object -FilePath .analysis/windows-build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'workflow_dispatch' || hashFiles('.github/release-request.json') != ''
         with:
@@ -38,4 +42,12 @@ jobs:
             .analysis/windows-delivery/artifacts.json
             .analysis/windows-delivery/build-receipt.json
           if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure() && hashFiles('.analysis/windows-build.log') != ''
+        with:
+          name: DockSlate-Windows-build-log
+          path: .analysis/windows-build.log
+          include-hidden-files: true
+          retention-days: 3
           overwrite: true

@@ -88,7 +88,9 @@ function Initialize-Nsis {
     [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $bootstrap $toolPins[0].file), $expanded)
     $source = Join-Path $expanded 'nsis-3.11'
     if (!(Test-Path -LiteralPath (Join-Path $source 'makensis.exe') -PathType Leaf)) { throw 'Unexpected NSIS archive layout.' }
-    $utility = Join-Path $source 'Plugins/x86-unicode/additional/nsis_tauri_utils.dll'
+    $plugins = Join-Path $source 'Plugins/x86-unicode/additional'
+    New-Item -ItemType Directory -Path $plugins -Force | Out-Null
+    $utility = Join-Path $plugins 'nsis_tauri_utils.dll'
     Copy-Item -LiteralPath (Join-Path $bootstrap $toolPins[1].file) -Destination $utility
     New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($toolRoot)) -Force | Out-Null
     Copy-Item -LiteralPath $source -Destination $toolRoot -Recurse

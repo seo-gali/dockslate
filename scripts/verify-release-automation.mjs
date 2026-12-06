@@ -65,6 +65,7 @@ const uploaded = [];
 const verifiedLegacy = new Set();
 const workflowIds = { 'workflow-pins.yml': 101, 'windows-packages.yml': 102, 'pages.yml': 103, 'publish-windows.yml': 104 };
 let sourceCommit;
+let pendingWorkflowRegistration = true;
 let remoteTag;
 let release;
 let archive;
@@ -116,6 +117,10 @@ async function request(raw, options = {}) {
     const workflow = /^\/actions\/workflows\/([^/]+)\/runs$/.exec(route);
     if (workflow) {
       const name = workflow[1];
+      if (name === 'windows-packages.yml' && pendingWorkflowRegistration) {
+        pendingWorkflowRegistration = false;
+        return new Response(null, { status: 404 });
+      }
       assert.equal(url.searchParams.get('branch'), 'main');
       assert.equal(url.searchParams.get('event'), 'push');
       const commit = url.searchParams.get('head_sha');

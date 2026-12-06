@@ -59,8 +59,8 @@ export function releaseGitHub({ token, request = fetch, pollMs = 20000, waitMs =
     async function resultFor(name) {
       if (completed.has(name)) return completed.get(name);
       const list = '/actions/workflows/' + name + '/runs?branch=main&event=push&head_sha=' + commit + '&per_page=10';
-      const result = await api(list);
-      const run = result.workflow_runs.find(item => item.head_sha === commit && item.head_branch === 'main' && item.event === 'push');
+      const result = await api(list, { allowMissing: true });
+      const run = result?.workflow_runs.find(item => item.head_sha === commit && item.head_branch === 'main' && item.event === 'push');
       if (!run || run.status !== 'completed') return null;
       assert(Number.isSafeInteger(run.id), 'Invalid GitHub run ID');
       assert(run.conclusion === 'success', name + ' ' + run.conclusion + ': ' + githubRoot + '/actions/runs/' + run.id);
