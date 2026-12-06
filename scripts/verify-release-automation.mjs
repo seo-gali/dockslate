@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runRelease } from './release-windows.mjs';
 import { githubRoot, pagesRoot, repository, sha256 } from './release-github.mjs';
-import { notesFor, packageNames, pageDocs, receiptFor, recordFor, requestFile, sourceFiles, worktree } from './release-worktree.mjs';
+import { approvalFile, notesFor, packageNames, pageDocs, receiptFor, recordFor, requestFile, sourceFiles, worktree } from './release-worktree.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const previous = JSON.parse(fs.readFileSync(path.join(root, 'site/release.json'))).version;
@@ -26,6 +26,7 @@ const token = 'release-automation-fixture';
 const tag = 'v' + version;
 const releaseId = 4001;
 const archiveId = 3001;
+const hostedPublication = process.env.DOCKSLATE_RELEASE_E2E_HOSTED === '1';
 
 git('init', '--initial-branch=main');
 git('init', '--bare', '--initial-branch=main', remote);
@@ -62,7 +63,7 @@ const evidence = [];
 const scheduled = new Set();
 const uploaded = [];
 const verifiedLegacy = new Set();
-const workflowIds = { 'workflow-pins.yml': 101, 'windows-packages.yml': 102, 'pages.yml': 103 };
+const workflowIds = { 'workflow-pins.yml': 101, 'windows-packages.yml': 102, 'pages.yml': 103, 'publish-windows.yml': 104 };
 let sourceCommit;
 let remoteTag;
 let release;
@@ -77,6 +78,8 @@ let failedSourceCheck = true;
 let rejectUpload = true;
 let damagedPublicDownload = true;
 let stalePage = true;
+let hostedInvocations = 0;
+let publishingOnRunner = false;
 
 function buildArchive() {
   const payload = path.join(sandbox, 'windows-payload');
@@ -103,7 +106,9 @@ async function request(raw, options = {}) {
   const method = options.method ?? 'GET';
   const isApi = url.origin === 'https://api.github.com';
   const isUpload = url.origin === 'https://uploads.github.com';
-  assert.equal(new Headers(options.headers).get('authorization'), isApi || isUpload ? 'Bearer ' + token : null);
+  const authenticated = isUpload || (isApi && (!hostedPublication || publishingOnRunner));
+  assert.equal(new Headers(options.headers).get('authorization'), authenticated ? 'Bearer ' + token : null);
+  if (isApi && !authenticated) assert.equal(method, 'GET');
   if (isApi || isUpload) {
     const apiPath = '/repos/' + repository;
     assert(url.pathname.startsWith(apiPath + '/'));
@@ -119,8 +124,8 @@ async function request(raw, options = {}) {
         assert(release && !release.draft);
         assert.equal(tree.exists(requestFile), false);
         siteCommit = commit;
-      } else {
-        assert.equal(commit, remoteGit('rev-parse', 'main'));
+      } else if (name !== 'publish-windows.yml') {
+        assert.equal(commit, publishingOnRunner ? sourceCommit : remoteGit('rev-parse', 'main'));
         assert.equal(JSON.parse(remoteGit('show', commit + ':' + requestFile)).version, version);
         sourceCommit = commit;
       }
@@ -128,7 +133,21 @@ async function request(raw, options = {}) {
       const key = name + ':' + commit;
       const seen = scheduled.has(key);
       scheduled.add(key);
-      const conclusion = name === 'workflow-pins.yml' && failedSourceCheck ? 'failure' : 'success';
+      let conclusion = name === 'workflow-pins.yml' && failedSourceCheck ? 'failure' : 'success';
+      if (name === 'publish-windows.yml' && seen) {
+        assert.equal(commit, remoteGit('log', '-1', '--format=%H', '--', approvalFile));
+        assert.equal(JSON.parse(remoteGit('show', commit + ':' + approvalFile)).sourceCommit, sourceCommit);
+        publishingOnRunner = true;
+        hostedInvocations++;
+        try {
+          await runRelease(['publish-approved'], { root: repo, token, request, pollMs: 5, waitMs: 2000, hosted: true });
+        } catch (error) {
+          assert.match(error.message, /upload returned HTTP 503|SHA-256 mismatch/);
+          conclusion = 'failure';
+        } finally {
+          publishingOnRunner = false;
+        }
+      }
       const run = { id: workflowIds[name], head_branch: 'main', event: 'push', conclusion };
       return json({ workflow_runs: [{ ...run, head_sha: '1'.repeat(40), status: 'completed' },
         { ...run, head_sha: commit, status: seen ? 'completed' : 'in_progress' }] });
@@ -214,7 +233,7 @@ async function request(raw, options = {}) {
   throw Error('Unexpected fixture request: ' + method + ' ' + url.origin + url.pathname);
 }
 
-const run = (...args) => runRelease(args, { root: repo, token, request, pollMs: 5, waitMs: 2000 });
+const run = (...args) => runRelease(args, { root: repo, token: hostedPublication ? '' : token, request, pollMs: 5, waitMs: 2000 });
 await run('prepare', version);
 assert.equal(tree.json('package.json').version, version);
 assert.deepEqual(fs.readFileSync(tree.locate('pnpm-lock.yaml')), fs.readFileSync(path.join(root, 'pnpm-lock.yaml')));
@@ -232,12 +251,24 @@ tree.write('src/fixture.ts', 'export const fixture = false;\n');
 git('add', 'src/fixture.ts');
 git('commit', '-m', 'fix: test recovery with a corrected source commit');
 failedSourceCheck = false;
-await assert.rejects(run('build', version), /SHA-256 mismatch/);
+const build = ['build', version];
+if (hostedPublication) {
+  await assert.rejects(run(...build), /rerun build with --artifact/);
+  const local = path.join(sandbox, 'downloaded-artifact.zip');
+  const invalid = Buffer.from(archive);
+  invalid[0] ^= 1;
+  fs.writeFileSync(local, invalid);
+  build.push('--artifact', local);
+  await assert.rejects(run(...build), /SHA-256 mismatch/);
+  fs.writeFileSync(local, archive);
+} else {
+  await assert.rejects(run(...build), /SHA-256 mismatch/);
+}
 assert.notEqual(remoteGit('rev-parse', 'main'), failedCommit);
 assert(JSON.parse(remoteGit('show', 'main:' + requestFile)).retryFrom);
 assert.equal(tree.json('site/release.json').version, previous);
 damagedArchive = false;
-const candidate = await run('build', version);
+const candidate = await run(...build);
 assert.equal(candidate.sourceCommit, remoteGit('rev-parse', 'main'));
 assert.equal(candidate.files.length, 4);
 assert.equal(candidate.scanFiles.length, 4);
@@ -248,11 +279,11 @@ tree.writeJson('.analysis/incorrect-scans.json', { version, files: candidate.sca
 await assert.rejects(run('publish', version, '--approve', candidate.approvalSha256, '--scans', incorrectScans), /mismatched antivirus report/);
 assert.equal(tagWrites, 0);
 const publish = ['publish', version, '--approve', candidate.approvalSha256, '--unverified'];
-await assert.rejects(run(...publish), /upload returned HTTP 503/);
+await assert.rejects(run(...publish), hostedPublication ? /publish-windows.yml failure/ : /upload returned HTTP 503/);
 assert.deepEqual(uploaded, [names[0]]);
 assert.equal(tree.json('site/release.json').version, previous);
 rejectUpload = false;
-await assert.rejects(run(...publish), /SHA-256 mismatch/);
+await assert.rejects(run(...publish), hostedPublication ? /publish-windows.yml failure/ : /SHA-256 mismatch/);
 assert.equal(tree.json('site/release.json').version, previous);
 damagedPublicDownload = false;
 const result = await run(...publish);
@@ -267,6 +298,8 @@ assert.equal(remoteGit('rev-parse', 'main'), result.evidenceCommit);
 assert.equal(tree.json('site/release.json').version, version);
 assert.equal(tree.json(recordFor(version)).websitePublished, true);
 assert.equal(tree.exists(requestFile), false);
+assert.equal(tree.exists(approvalFile), false);
+assert.equal(hostedInvocations, hostedPublication ? 3 : 0);
 assert.deepEqual(tree.read('docs/README.md').split('\n').filter(line => line.startsWith('| [' + version + ' 공개·파일 대조]')).length, 1);
 assert.equal(result.website.verifiedDownloads, 4);
 assert.equal(result.website.legacyLicenseRoutes, 4);
@@ -276,8 +309,9 @@ assert.equal(git('status', '--porcelain'), '');
 evidence.push('Invalid approval and scan report blocked, draft upload resumed, corrupt public download rejected, exact tag and public downloads verified, real Pages generator used, notice URLs preserved, request removed, repeated publish produced no extra writes');
 
 const report = {
-  passed: true, simulatedGitHub: true, productionPublished: false, version, fixture: sandbox,
+  passed: true, simulatedGitHub: true, productionPublished: false, hostedPublication, version, fixture: sandbox,
   sourceCommit, siteCommit, evidenceCommit: result.evidenceCommit, evidence,
 };
-fs.writeFileSync(path.join(analysis, 'release-automation-e2e.json'), JSON.stringify(report, null, 2) + '\n');
+const reportFile = hostedPublication ? 'release-automation-hosted-e2e.json' : 'release-automation-e2e.json';
+fs.writeFileSync(path.join(analysis, reportFile), JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
