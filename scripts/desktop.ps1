@@ -21,5 +21,5 @@ if ($Mode -eq 'verify') {
     exit 0
 }
 $scriptName = if ($Mode -eq 'build') { 'desktop:build' } else { 'desktop:dev' }
-& npm.cmd run $scriptName
+& corepack.cmd pnpm run $scriptName
 if ($LASTEXITCODE -ne 0) { throw "DockSlate $Mode failed (exit $LASTEXITCODE)." }

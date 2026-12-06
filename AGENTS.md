@@ -26,3 +26,11 @@
 | 웹사이트·검색 | [Pages와 검색 색인](docs/PAGES.md#검색-색인) |
 | 배포 준비 | [배포 전 점검](docs/CODING_STANDARDS.md#배포-전-점검) |
 | 외부 앱 조사 | [외부 앱 조사](docs/CODING_STANDARDS.md#외부-앱-조사) |
+
+## Windows 릴리스 자동화
+
+1. `main`에 배포할 소스와 [Windows 패키지 workflow](.github/workflows/windows-packages.yml)를 커밋한 뒤 `node scripts/release-windows.mjs prepare <버전>`을 실행합니다. 앱·설치기·잠금 파일·고지 버전을 맞추고 릴리스 노트 초안을 만듭니다. 작성한 노트가 있으면 `--notes <파일>`을 추가합니다.
+2. 푸시 승인을 확인한 뒤 `node scripts/release-windows.mjs build <버전>`을 실행합니다. 버전 준비 커밋을 푸시하고 같은 커밋의 소스 검사와 Windows 빌드를 기다립니다. EXE·포터블 ZIP·고지 ZIP과 체크섬을 받아 검증한 뒤 `approvalSha256`을 출력합니다.
+3. 제작 결과와 공개 승인을 확인한 뒤 `node scripts/release-windows.mjs publish <버전> --approve <approvalSha256> --scans <검사기록.json>`을 실행합니다. 미검사 파일의 개발판 공개가 승인되면 `--scans` 대신 `--unverified`를 사용합니다. 정확한 빌드 커밋에 태그를 달고 파일과 노트를 게시한 뒤 실제 다운로드, Pages와 이전 고지 주소를 확인합니다. 작업에 사용한 릴리스 요청 파일도 정리합니다.
+
+`build`와 `publish`에는 Git 푸시 권한이 필요합니다. `GH_TOKEN`을 제공하면 스크립트가 Actions 아티팩트 다운로드와 Release 게시를 직접 처리합니다. 개인 토큰이 없으면 빌드가 안내한 GitHub 주소에서 받은 원본 ZIP을 `build --artifact <ZIP>`으로 검증합니다. `publish`는 승인한 해시를 고정 게시 workflow에 넘기며 해당 작업의 단기 토큰으로 Release를 게시합니다. 검사 입력 형식과 E2E 실행 방법은 [GitHub 릴리스 자동화](docs/DEVELOPMENT.md#github-릴리스-자동화)를 따릅니다.

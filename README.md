@@ -50,14 +50,14 @@ docker buildx version
 
 ## 개발
 
-Node.js/npm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK가 필요합니다.
+Node.js 24/Corepack?pnpm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK가 필요합니다.
 
 ```powershell
-npm ci
+corepack pnpm install --frozen-lockfile --ignore-scripts
 .\scripts\desktop.ps1 -Mode dev
 ```
 
-앱 빌드는 `.\scripts\desktop.ps1 -Mode build`, 사이트 빌드는 `npm run build:site`입니다. [개발·빌드 안내](docs/DEVELOPMENT.md)에서 디렉터리 구성과 패키징 방법을 확인할 수 있습니다.
+앱 빌드는 `.\scripts\desktop.ps1 -Mode build`, 사이트 빌드는 `corepack pnpm run build:site`입니다. [개발·빌드 안내](docs/DEVELOPMENT.md)에서 디렉터리 구성과 패키징 방법을 확인할 수 있습니다.
 
 ## 문서와 배포 상태
 

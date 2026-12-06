@@ -31,7 +31,7 @@
 ## 빌드와 미리보기
 
 ```powershell
-npm run build:site
+corepack pnpm run build:site
 ```
 
 릴리스 명세의 EXE·포터블·고지 소스 ZIP을 크기·SHA-256으로 검증하고 공개판 고정 커밋의 `SHA256SUMS.txt`와 대조한 뒤 `site-dist/`를 만듭니다. 로컬 파일이 없으면 고정 Git 객체를 읽고, 그 객체도 없으면 해당 공개 GitHub Release에서 다운로드해 검증합니다. 이미 있는 로컬 파일이 다르면 실패하며 다른 사본으로 숨기지 않습니다. 지문표가 다르면 기존 출력 교체 전에 실패합니다. `site-dist/index.html`을 브라우저로 열어 확인합니다. 로컬 빌드는 게시·파일 업로드를 하지 않습니다. Git 객체가 없는 환경에서는 공개 파일 다운로드가 필요하며 검증용 임시 파일은 작업 후 삭제합니다.
@@ -42,7 +42,7 @@ npm run build:site
 
 현재 다운로드 버튼은 [GitHub Release](https://github.com/seo-gali/dockslate/releases/tag/v0.1.29)의 첨부 파일로 연결합니다. Release에는 설치 EXE·포터블 ZIP·고지 ZIP·`SHA256SUMS.txt`를 함께 올립니다. 0.1.29은 백신 검사 미완료를 각 다운로드 카드에 표시하고 [진행·승인 기록](results/virustotal-0.1.29.json)을 연결합니다. 검사 결과가 없는 파일을 탐지 0건으로 표시하지 않습니다. 사이트의 기존 `downloads/` 파일 주소와 체크섬 파일도 유지합니다.
 
-설치 EXE는 `scripts/build-installer.ps1`, 포터블은 `npm run package:local`로 별도 생성합니다. Pages workflow는 앱 설치 파일을 빌드하지 않습니다. `site-dist/`에는 공개 웹 파일과 다운로드만 포함하며 앱 소스·검증 자료·로컬 영상은 게시하지 않습니다.
+설치 EXE는 `scripts/build-installer.ps1`, 포터블은 `corepack pnpm run package:local`로 별도 생성합니다. Pages workflow는 앱 설치 파일을 빌드하지 않습니다. `site-dist/`에는 공개 웹 파일과 다운로드만 포함하며 앱 소스·검증 자료·로컬 영상은 게시하지 않습니다.
 
 실행 파일은 미서명 개발 버전입니다. 새 파일의 검사 결과와 과거 경고 조사는 각 버전·해시의 기록으로 구분합니다. [서명 상태](results/code-signing.md) · [패키지 고지 검증](results/license-delivery.json)
 

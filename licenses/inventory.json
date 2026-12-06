@@ -3,9 +3,9 @@
   "scope": "Windows x64 EXE and ZIP; normal/build Rust and installed npm graphs, CLI/Buildx vendor supersets and exact Compose embedded module list; external Linux downloads are separate",
   "inputs": [
     {
-      "file": "package-lock.json",
+      "file": "pnpm-lock.yaml",
       "normalization": "LF",
-      "sha256": "7a4ace8058c406c7bdcea7ee4d950a62fb5dd74341821565cedd9134304219d1"
+      "sha256": "f0d93700ef530ce421aaf0343a34fb89fab45ac256389fcb6e9a1bc3e74ac975"
     },
     {
       "file": "src-tauri/Cargo.lock",

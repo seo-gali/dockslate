@@ -4,8 +4,8 @@
   "version": "0.1.29",
   "identifier": "dev.dockslate.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "corepack pnpm run dev",
+    "beforeBuildCommand": "corepack pnpm run build",
     "devUrl": "http://127.0.0.1:1420",
     "frontendDist": "../dist"
   },

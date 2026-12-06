@@ -17,7 +17,7 @@
 
 `node scripts/check-comments.mjs`는 Git 추적 파일과 Git에 무시되지 않은 새 파일을 검사한다. 대상은 `src/`, `src-tauri/`, `scripts/`, `site/` 등의 직접 관리 코드와 YAML·TOML·Dockerfile·Git 설정이다. `docs/`, `licenses/`, `downloads/`와 Git 무시 생성물은 제외한다. 문자열·정규식·템플릿·here-document 속 내용은 바깥 언어의 주석으로 취급하지 않는다. 새 코드 언어를 도입하면 검사기의 대상과 해당 언어 검사를 함께 확장한다.
 
-기존 예외는 `scripts/comment-baseline.json`에 파일·내용·뒤따르는 코드의 지문과 개수로 고정한다. 같은 개수의 다른 주석으로 바꿔도 실패한다. 삭제는 허용하고 `node scripts/check-comments.mjs --ratchet`으로 기준선을 줄인다. 이 명령으로 새 주석을 기준선에 추가할 수 없다. `npm run check`와 소스 CI에서 같은 검사를 실행한다.
+기존 예외는 `scripts/comment-baseline.json`에 파일·내용·뒤따르는 코드의 지문과 개수로 고정한다. 같은 개수의 다른 주석으로 바꿔도 실패한다. 삭제는 허용하고 `node scripts/check-comments.mjs --ratchet`으로 기준선을 줄인다. 이 명령으로 새 주석을 기준선에 추가할 수 없다. `corepack pnpm run check`와 소스 CI에서 같은 검사를 실행한다.
 
 두 셸 진입점의 shebang과 여섯 `@ts-expect-error`는 실행·컴파일 지시문이다. 설명은 ADR로 옮기고 지시문만 남긴다. 지시문까지 지워서 실행 방식이나 음성 타입 검사의 의미를 바꾸지 않는다. 새 지시문이 필요하면 기능적 필요와 ADR을 검토하고 기준선 변경을 명시한다.
 

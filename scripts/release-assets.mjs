@@ -8,10 +8,13 @@ const requireFact = (value, message) => { if (!value) throw Error(message); };
 const validFile = file => /^[A-Za-z0-9_.-]+\.(exe|zip|txt|md)$/.test(file);
 const validAsset = asset => asset && validFile(asset.file) && /^[A-F0-9]{64}$/.test(asset.sha256) && Number.isSafeInteger(asset.bytes) && asset.bytes > 0 && asset.bytes <= 512 * 1024 * 1024;
 
-export function approvedUnverifiedPublication(version, scans, prerelease) {
+export function approvedUnverifiedPublication(version, scans, prerelease, binarySource) {
   const approval = scans?.unverifiedPublicationApproval;
   const names = [`DockSlate_${version}_x64-setup.exe`, `DockSlate-${version}-windows-x64.zip`, 'DockSlate.exe', 'bin/docker.exe'];
-  return ['0.1.16', '0.1.17', '0.1.18', '0.1.19', '0.1.20', '0.1.21', '0.1.22', '0.1.23', '0.1.24', '0.1.25', '0.1.26', '0.1.27', '0.1.28', '0.1.29'].includes(version) && prerelease === true && scans?.status === 'blocked' &&
+  const legacy = ['0.1.16', '0.1.17', '0.1.18', '0.1.19', '0.1.20', '0.1.21', '0.1.22', '0.1.23', '0.1.24', '0.1.25', '0.1.26', '0.1.27', '0.1.28', '0.1.29'].includes(version);
+  const automated = approval?.mechanism === 'release-automation-v1' && /^[a-f0-9]{40}$/.test(binarySource) &&
+    approval.sourceCommit === binarySource && /^[A-F0-9]{64}$/.test(approval.candidateSha256);
+  return (legacy || automated) && prerelease === true && scans?.status === 'blocked' &&
     approval?.userApproved === true && approval.version === version && approval.files?.length === names.length && scans.files?.length === names.length &&
     names.every(file => {
       const matches = scans.files.filter(scan => scan.file === file);
@@ -26,9 +29,12 @@ export function approvedUnverifiedPublication(version, scans, prerelease) {
 export function readPublishedRelease(root) {
   const release = read(path.join(root, 'site/release.json'));
   requireFact(/^\d+\.\d+\.\d+$/.test(release.version), 'Invalid public release version.');
-  const receipt = read(path.join(root, `docs/results/public-distribution-${release.version}.json`));
+  return validatePublishedRelease(release, read(path.join(root, `docs/results/public-distribution-${release.version}.json`)));
+}
+
+export function validatePublishedRelease(release, receipt) {
   requireFact(receipt.published === true && receipt.version === release.version && receipt.github?.tag === `v${release.version}`, 'Only an already published release may be used by the website.');
-  const unverifiedAntivirus = approvedUnverifiedPublication(release.version, receipt.virusTotal, receipt.github.prerelease);
+  const unverifiedAntivirus = approvedUnverifiedPublication(release.version, receipt.virusTotal, receipt.github.prerelease, receipt.github.binaryBuildSourceCommit);
   const approvals = [...(receipt.virusTotal?.publicationApprovals ?? []), ...(receipt.virusTotal?.publicationApproval ? [receipt.virusTotal.publicationApproval] : [])];
   const approvedDetection = scan => scan && (scan.file === 'DockSlate.exe' || (scan.file === release.zip.file && scan.sha256 === release.zip.sha256)) &&
     scan.completed === true && scan.totalEngines > 0 && receipt.github.prerelease === true &&
@@ -56,7 +62,7 @@ export function readPublishedRelease(root) {
   const sums = receipt.github.assets.find(entry => entry.name === 'SHA256SUMS.txt');
   requireFact(validAsset({ ...sums, file: sums?.name }), 'Published checksum receipt is missing.');
   const checksumSourcePath = receipt.github.checksumSourcePath ?? 'downloads/SHA256SUMS.txt';
-  requireFact(checksumSourcePath === 'downloads/SHA256SUMS.txt' || /^\.github\/release[0-9]+-SHA256SUMS\.txt$/.test(checksumSourcePath), 'Invalid published checksum source path.');
+  requireFact(['downloads/SHA256SUMS.txt', 'release-asset'].includes(checksumSourcePath) || /^\.github\/release[0-9]+-SHA256SUMS\.txt$/.test(checksumSourcePath), 'Invalid published checksum source path.');
   requireFact(validAsset(release.notices) && release.notices.file === 'THIRD_PARTY_NOTICES.md' && /^[a-f0-9]{40}$/.test(release.notices.sourceCommit) && release.notices.sourceCommit === receipt.github.sourceCommit, 'Published notices must identify the reviewed source commit.');
   return { release, receipt, unverifiedAntivirus, sums: { ...sums, file: sums.name, sourcePath: checksumSourcePath } };
 }
@@ -96,7 +102,7 @@ async function acquire(root, asset, candidate, object, url, destination) {
     requireFact(fs.lstatSync(candidate).isFile(), `Asset must be a regular file: ${candidate}`);
     await writeVerified(fs.createReadStream(candidate), asset, destination); return 'local';
   }
-  if (await fromGit(root, object, asset, destination)) return 'git';
+  if (object && await fromGit(root, object, asset, destination)) return 'git';
   const response = await fetch(url, { signal: AbortSignal.timeout(120000) });
   requireFact(response.ok && response.body, `Published asset download failed: ${asset.file} (${response.status})`);
   await writeVerified(response.body, asset, destination);
@@ -111,7 +117,8 @@ export async function stagePublishedAssets(root, published, destination) {
   for (const asset of [...['installer', 'zip', 'licenses'].map(key => release[key]), sums]) {
     const candidate = asset.file === 'SHA256SUMS.txt' ? null : path.join(root, 'downloads', asset.file);
     const sourcePath = asset.file === 'SHA256SUMS.txt' ? sums.sourcePath : `downloads/${asset.file}`;
-    origins.push(await acquire(root, asset, candidate, `${source}:${sourcePath}`, base + asset.file, path.join(destination, asset.file)));
+    const object = sourcePath === 'release-asset' ? null : `${source}:${sourcePath}`;
+    origins.push(await acquire(root, asset, candidate, object, base + asset.file, path.join(destination, asset.file)));
   }
   const expected = ['installer', 'zip', 'licenses'].map(key => release[key].sha256 + '  ' + release[key].file).join('\n') + '\n';
   requireFact(fs.readFileSync(path.join(destination, sums.file), 'utf8').replaceAll('\r\n', '\n') === expected, 'Published checksums differ from public release metadata.');

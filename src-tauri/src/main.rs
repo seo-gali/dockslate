@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(all(not(debug_assertions), dev))]
-compile_error!("Release GUI builds require embedded frontend assets. Use npm run desktop:build or --features tauri/custom-protocol.");
+compile_error!("Release GUI builds require embedded frontend assets. Use corepack pnpm run desktop:build or --features tauri/custom-protocol.");
 
 mod builds;
 mod cli_platform;
@@ -614,7 +614,7 @@ fn verify_read_only(report: &str, context: &tauri::Context<tauri::Wry>) -> Resul
         return Err("검증 보고서는 지정된 프로젝트 결과 파일에만 저장할 수 있습니다".into());
     }
     if tauri::is_dev() || context.assets().get(&"index.html".into()).is_none() {
-        return Err("배포용 화면이 EXE에 내장되지 않았습니다. npm run desktop:build로 다시 빌드하세요.".into());
+        return Err("배포용 화면이 EXE에 내장되지 않았습니다. corepack pnpm run desktop:build로 다시 빌드하세요.".into());
     }
     let result = serde_json::json!({
         "frontendEmbedded": true,

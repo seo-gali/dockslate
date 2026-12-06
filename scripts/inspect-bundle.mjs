@@ -10,7 +10,7 @@ const sizes = files.map(name => {
   return { name, bytes: bytes.length, gzipBytes: gzipSync(bytes).length };
 });
 const entry = sizes.filter(file => /^index-.*\.js$/.test(file.name)).sort((a, b) => b.bytes - a.bytes)[0];
-if (!entry) throw new Error('Run npm run build first');
+if (!entry) throw new Error('Run corepack pnpm run build first');
 function staticDependencies(name, result = new Set()) {
   if (result.has(name)) return result;
   result.add(name);

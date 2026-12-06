@@ -25,7 +25,7 @@ for (const key of ['installer', 'zip', 'licenses']) {
   values[`${prefix}_URL`] = assetUrl + encodeURIComponent(asset.file);
   if (key !== 'licenses') {
     values[`${prefix}_VIRUSTOTAL_URL`] = published.unverifiedAntivirus
-      ? `https://github.com/seo-gali/dockslate/blob/${published.receipt.github.sourceCommit}/docs/results/virustotal-${release.version}.json`
+      ? `https://github.com/seo-gali/dockslate/blob/${published.receipt.github.checksumSourcePath === 'release-asset' ? 'main' : published.receipt.github.sourceCommit}/docs/results/virustotal-${release.version}.json`
       : 'https://www.virustotal.com/gui/file/' + asset.sha256.toLowerCase() + '/detection';
     values[`${prefix}_SCAN_LABEL`] = published.unverifiedAntivirus ? '백신 검사 미완료 · 진행 기록' : 'VirusTotal 검사 결과';
   }

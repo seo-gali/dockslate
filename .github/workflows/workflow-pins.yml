@@ -24,10 +24,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
-      - run: npm ci
-      - run: npm run check
+          package-manager-cache: false
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+      - run: corepack pnpm run check
       - run: node scripts/check-secrets.mjs --history
-      - run: npm audit --audit-level=high --ignore-scripts
+      - run: corepack pnpm audit --audit-level high
   windows:
     if: github.event_name != 'schedule'
     runs-on: windows-latest
@@ -39,9 +40,10 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
-      - run: npm ci
-      - run: npm run build
-      - run: npm run check:windows
+          package-manager-cache: false
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+      - run: corepack pnpm run build
+      - run: corepack pnpm run check:windows
   dependency-review:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -53,5 +55,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
-      - run: npm audit --package-lock-only --audit-level=high --ignore-scripts
+          package-manager-cache: false
+      - run: corepack pnpm audit --audit-level high
       - run: node scripts/check-dependency-advisories.mjs

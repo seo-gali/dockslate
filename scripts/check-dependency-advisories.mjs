@@ -31,6 +31,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const response=await fetch('https://api.osv.dev/v1/querybatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({queries}),signal:AbortSignal.timeout(120000)});
   if(!response.ok) throw Error('OSV query failed: HTTP '+response.status);
   const findings=advisoryFindings(queries,await response.json());
-  console.log(JSON.stringify({checkedAt:new Date().toISOString(),queries:queries.length,findings,scope:'All Cargo registry versions, Windows CLI/plugin vendor modules and Go runtime; version matches require target and code-path review. npm is checked separately by npm audit.'},null,2));
+  console.log(JSON.stringify({checkedAt:new Date().toISOString(),queries:queries.length,findings,scope:'All Cargo registry versions, Windows CLI/plugin vendor modules and Go runtime; version matches require target and code-path review. JavaScript packages are checked separately by pnpm audit.'},null,2));
   if(findings.length) process.exitCode=1;
 }

@@ -7,7 +7,7 @@ fn read_only_verification_rejects_development_frontend() {
     let context = tauri::generate_context!();
     assert_eq!(
         crate::verify_read_only("docs/results/native-verification.json", &context).unwrap_err(),
-        "배포용 화면이 EXE에 내장되지 않았습니다. npm run desktop:build로 다시 빌드하세요."
+        "배포용 화면이 EXE에 내장되지 않았습니다. corepack pnpm run desktop:build로 다시 빌드하세요."
     );
 }
 

@@ -1,4 +1,7 @@
-param([string]$OutputDirectory = 'downloads')
+param(
+    [string]$OutputDirectory = 'downloads',
+    [string]$BuildReceipt = 'docs/results/installer-engine-integration.json'
+)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -28,7 +31,7 @@ if (Test-Path -LiteralPath $existingExe -PathType Leaf) {
 if ($LASTEXITCODE -ne 0) { throw 'License inventory verification failed.' }
 $nativeRoot = Join-Path $projectRoot 'src-tauri\target\windows-docker'
 $nativeManifest = Get-Content -LiteralPath (Join-Path $nativeRoot 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$buildRecord = Join-Path $projectRoot 'docs\results\installer-engine-integration.json'
+$buildRecord = [IO.Path]::Combine($projectRoot, $BuildReceipt)
 if (!(Test-Path -LiteralPath $exeSource)) { throw 'Build the Windows executable first: scripts/desktop.ps1 -Mode build' }
 if (!(Test-Path -LiteralPath $launcherSource -PathType Leaf)) { throw 'Build the Docker CLI launcher first: scripts/build-cli.ps1' }
 $build = Get-Content -LiteralPath $buildRecord -Raw -Encoding UTF8 | ConvertFrom-Json
