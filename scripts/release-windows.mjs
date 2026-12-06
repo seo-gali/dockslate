@@ -53,11 +53,15 @@ function extractArtifact(tree, state, archive) {
   const archiveFile = path.join(folder, 'windows-packages.zip');
   fs.writeFileSync(archiveFile, verifyBytes(archive.bytes, archive.receipt), { flag: 'wx' });
   const tar = (...args) => execFileSync('tar', args, { cwd: folder, windowsHide: true, maxBuffer: 128 * 1024 * 1024 });
-  const names = [...packageNames(state.version), sumName, ...packageMetadata];
-  const entries = tar('-tf', archiveFile).toString('utf8').trim().split(/\r?\n/);
-  assert.deepEqual(entries.toSorted(), names.toSorted(), 'Unexpected Windows artifact entries');
-  for (const name of names) {
-    fs.writeFileSync(path.join(folder, name), tar('-xOf', archiveFile, name), { flag: 'wx' });
+  try {
+    const names = [...packageNames(state.version), sumName, ...packageMetadata];
+    const entries = tar('-tf', archiveFile).toString('utf8').trim().split(/\r?\n/);
+    assert.deepEqual(entries.toSorted(), names.toSorted(), 'Unexpected Windows artifact entries');
+    for (const name of names) {
+      fs.writeFileSync(path.join(folder, name), tar('-xOf', archiveFile, name), { flag: 'wx' });
+    }
+  } finally {
+    fs.unlinkSync(archiveFile);
   }
   return path.relative(tree.root, folder).split(path.sep).join('/');
 }

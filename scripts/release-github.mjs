@@ -28,7 +28,7 @@ async function collect(response, length) {
   return Buffer.concat(chunks, size);
 }
 
-export function releaseGitHub({ token, request = fetch, pollMs = 20000, waitMs = 70 * 60000 }) {
+export function releaseGitHub({ token, request = fetch, pollMs = token ? 20000 : 120000, waitMs = 70 * 60000 }) {
   const apiRoot = 'https://api.github.com/repos/' + repository;
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'DockSlate-release-automation', 'X-GitHub-Api-Version': '2022-11-28' };
   if (token) headers.Authorization = 'Bearer ' + token;

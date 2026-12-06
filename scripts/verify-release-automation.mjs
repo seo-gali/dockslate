@@ -277,6 +277,7 @@ const candidate = await run(...build);
 assert.equal(candidate.sourceCommit, remoteGit('rev-parse', 'main'));
 assert.equal(candidate.files.length, 4);
 assert.equal(candidate.scanFiles.length, 4);
+assert(!fs.existsSync(path.join(candidate.directory, 'windows-packages.zip')));
 evidence.push('Exact-commit Actions polling, corrected source rebuilt after a failed check, corrupt artifact rejected, verified artifact downloaded');
 await assert.rejects(run('publish', version, '--approve', '0'.repeat(64), '--unverified'), /exact approval SHA-256/);
 const incorrectScans = tree.locate('.analysis/incorrect-scans.json');
