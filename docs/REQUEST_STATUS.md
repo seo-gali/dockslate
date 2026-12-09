@@ -19,13 +19,13 @@
 
 ## 현재 공개 파일
 
-공개 파일은 **0.1.32 미서명 개발판 · 백신 검사 미완료**입니다. [공식 다운로드](https://seo-gali.github.io/dockslate/)
+공개 파일은 **0.1.33 미서명 개발판 · 백신 검사 미완료**입니다. [공식 다운로드](https://seo-gali.github.io/dockslate/)
 
 | 기록 | 확인한 범위 |
 | --- | --- |
-| [0.1.32 공개 기록](results/public-distribution-0.1.32.json) | 공개 EXE·포터블 ZIP·고지 ZIP·체크섬의 실제 다운로드 크기와 SHA-256 |
-| [0.1.32 제작·검증](results/release-0.1.32.json) | Windows Actions, 패키지와 Pages 게시 대조 |
-| [백신 검사·공개 기록](results/virustotal-0.1.32.json) | 백신 검사 미완료 상태와 파일별 SHA-256 |
+| [0.1.33 공개 기록](results/public-distribution-0.1.33.json) | 공개 EXE·포터블 ZIP·고지 ZIP·체크섬의 실제 다운로드 크기와 SHA-256 |
+| [0.1.33 제작·검증](results/release-0.1.33.json) | Windows 빌드, 패키지 검증과 홈페이지 게시 기록 |
+| [백신 검사·공개 기록](results/virustotal-0.1.33.json) | 백신 검사 미완료 상태와 파일별 SHA-256 |
 
 ## 실제 확인 범위
 
