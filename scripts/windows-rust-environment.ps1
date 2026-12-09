@@ -2,7 +2,12 @@ function Restore-DockSlateRustEnvironment {
     param([hashtable]$SavedEnvironment)
 
     foreach ($name in $SavedEnvironment.Keys) {
-        [Environment]::SetEnvironmentVariable($name, $SavedEnvironment[$name], 'Process')
+        $value = $SavedEnvironment[$name]
+        if ($null -eq $value) {
+            Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+        } else {
+            [Environment]::SetEnvironmentVariable($name, $value, 'Process')
+        }
     }
 }
 
