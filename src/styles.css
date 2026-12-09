@@ -369,6 +369,8 @@ select option { color: var(--text); background: var(--surface); }
 .settings-properties { display: grid; grid-template-columns: 125px minmax(0, 1fr); font-size: 0.923077rem; margin: 0; padding: 18px; gap: 18px 14px; }
 .settings-properties dt { color: var(--muted); }
 .settings-properties dd { margin: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.host-port-group { border-top: 1px solid var(--border); }
+.host-port-note { padding: 8px 18px 14px; }
 .settings-help { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .settings-help h3 { font-size: 0.923077rem; font-weight: 600; margin-bottom: 6px; }
 .settings-help p { font-size: 0.923077rem; color: var(--muted); line-height: 1.8; }

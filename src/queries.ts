@@ -120,18 +120,20 @@ export function updateContainerStatuses(updates: readonly { id: string; state?: 
 export function refreshDashboard(): Promise<void> {
   if (dashboardRequest) return dashboardRequest;
   const generation = ++metricsGeneration;
+  const includeWsl = listeners[wslIndex].length > 0;
   for (let index = 0; index < queryCommands.length; index++) {
+    if (index === wslIndex && !includeWsl) continue;
     versions[index]++;
     publish(index, { ...queries[index], loading: true, error: null });
   }
   if (listeners[buildsIndex].length) void pollDashboardCommand(buildsIndex);
   dashboardRequest = (async () => {
     try {
-      const snapshot = await backend('dashboard_snapshot', { includeWsl: listeners[wslIndex].length > 0 });
+      const snapshot = await backend('dashboard_snapshot', { includeWsl });
       revision++;
       for (let index = 0; index < dashboardCommands.length; index++) {
+        if (index === wslIndex && !includeWsl) continue;
         const result = snapshot[dashboardCommands[index]];
-        if (index === wslIndex && !result) continue;
         const error = !result || result.Err !== undefined || !Object.prototype.hasOwnProperty.call(result, 'Ok') ? result?.Err ?? '전체 조회 결과에 이 항목이 없습니다.' : null;
         publish(index, { data: error ? queries[index].data : result!.Ok, error, loading: false, revision });
       }
@@ -141,7 +143,10 @@ export function refreshDashboard(): Promise<void> {
       else publishMetrics({ ...metricState, loading: false, error: queries[engineIndex].error ?? queries[containersIndex].error });
     } catch (failure) {
       const error = errorMessage(failure);
-      for (let index = 0; index < dashboardCommands.length; index++) publish(index, { ...queries[index], loading: false, error });
+      for (let index = 0; index < dashboardCommands.length; index++) {
+        if (index === wslIndex && !includeWsl) continue;
+        publish(index, { ...queries[index], loading: false, error });
+      }
       initialized = true;
       publishMetrics({ ...metricState, loading: false, error });
     } finally { dashboardRequest = null; }

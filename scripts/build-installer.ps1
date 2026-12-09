@@ -2,7 +2,8 @@
 param(
     [switch]$AllowToolDownload,
     [switch]$SkipBuild,
-    [switch]$CheckToolsOnly
+    [switch]$CheckToolsOnly,
+    [switch]$UseSystemRust
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,20 +60,15 @@ if (!$toolsReady -and !$AllowToolDownload) {
 & node.exe (Join-Path $PSScriptRoot 'verify-license-inventory.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'License inventory verification failed.' }
 
-$processVariables = @('CARGO_HOME', 'RUSTUP_HOME', 'PATH', 'CARGO_NET_OFFLINE', 'CARGO_TARGET_DIR', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY')
+$processVariables = @('CARGO_NET_OFFLINE', 'CARGO_TARGET_DIR', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY')
 $savedVariables = @{}
 foreach ($name in $processVariables) { $savedVariables[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $previousLocation = Get-Location
+. "$PSScriptRoot/windows-rust-environment.ps1"
+$rustEnvironment = $null
 try {
     Set-Location -LiteralPath $projectRoot
-    $localCargo = Join-Path $projectRoot '.tools\cargo\bin\cargo.exe'
-    if (Test-Path -LiteralPath $localCargo -PathType Leaf) {
-        $env:CARGO_HOME = Join-Path $projectRoot '.tools\cargo'
-        $env:RUSTUP_HOME = Join-Path $projectRoot '.tools\rustup'
-        $env:PATH = [IO.Path]::GetDirectoryName($localCargo) + ';' + $env:PATH
-    } elseif (!(Get-Command cargo.exe -ErrorAction SilentlyContinue)) {
-        throw 'Rust MSVC is missing. No Rust toolchain download was attempted.'
-    }
+    $rustEnvironment = Initialize-DockSlateRustEnvironment -ProjectRoot $projectRoot -UseSystemRust:$UseSystemRust
     $env:CARGO_NET_OFFLINE = 'true'
     $env:CARGO_TARGET_DIR = $targetRoot
     if (!$AllowToolDownload) {
@@ -85,7 +81,7 @@ try {
     if (!$SkipBuild) {
         $launcherBuilder = Join-Path $PSScriptRoot 'build-cli.ps1'
         if (!(Test-Path -LiteralPath $launcherBuilder -PathType Leaf)) { throw 'The local Docker CLI launcher build script is missing.' }
-        & $launcherBuilder
+        & $launcherBuilder -UseSystemRust:$UseSystemRust
         if ($LASTEXITCODE -ne 0) { throw "Docker CLI launcher build failed (exit $LASTEXITCODE)." }
         & node.exe $cliEntry build --no-bundle --ci -- --locked --offline
         if ($LASTEXITCODE -ne 0) { throw "DockSlate build failed (exit $LASTEXITCODE)." }
@@ -121,6 +117,7 @@ try {
         runtimeInstalled = $false
     } | ConvertTo-Json
 } finally {
+    if ($rustEnvironment) { Restore-DockSlateRustEnvironment $rustEnvironment }
     Set-Location -LiteralPath $previousLocation
     foreach ($name in $processVariables) { [Environment]::SetEnvironmentVariable($name, $savedVariables[$name], 'Process') }
 }

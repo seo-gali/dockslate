@@ -96,6 +96,10 @@ export interface Commands {
   runtime_reinstall: Call<{ approved: boolean; korean: boolean }, { cancelled: boolean }>;
   startup_settings: Call<undefined, Runtime.StartupSettings>;
   startup_set: Call<{ startEngine: boolean; startApp: boolean }, Runtime.StartupSettings>;
+  host_ports_status: Call<{ refresh: boolean }, Runtime.HostPortsStatus>;
+  host_ports_set: Call<{ enabled: boolean; approved: boolean }, Runtime.HostPortsStatus>;
+  host_ports_set_exception: Call<{ port: number; exception: Runtime.HostPortException | null; approved: boolean }, Runtime.HostPortsStatus>;
+  host_ports_firewall: Call<{ address: string; port: number; allow: boolean; approved: boolean }, { ok: boolean }>;
   desktop_restart_elevated: Call<{ approved: boolean }, unknown>;
   wsl_preview: Call<{ diskId: string }, Core.WslPreview>;
   wsl_shutdown_preview: Call<{ diskId: string }, Wsl.ShutdownPreview>;

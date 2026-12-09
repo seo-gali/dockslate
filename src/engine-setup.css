@@ -4,7 +4,7 @@
 .setup-topbar strong { font-size: 1.4rem; }
 .setup-topbar select { width: 140px; }
 .setup-intro { margin: 32px 0 24px; }
-.setup-intro h1 { margin: 14px 0 10px; }
+.setup-intro h1 { margin: 0 0 10px; }
 .setup-intro p, .setup-note { color: var(--muted); line-height: 1.7; }
 .setup-components { display: grid; grid-template-columns: 1fr 1fr; padding: 0; gap: 16px; margin: 0 0 24px; list-style: none; }
 .setup-components li { display: flex; gap: 14px; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }

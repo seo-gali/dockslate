@@ -3,6 +3,7 @@ param(
     [string]$OutputDirectory,
     [switch]$AllowDownload,
     [switch]$VerifyOnly,
+    [switch]$UseSystemRust,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedChecksumSha256
 )
 
@@ -97,10 +98,11 @@ function Initialize-Nsis {
 }
 
 $savedVariables = @{}
-foreach ($name in @('PATH', 'CARGO_HOME', 'RUSTUP_HOME', 'CARGO_TARGET_DIR', 'LOCALAPPDATA', 'COREPACK_HOME', 'COREPACK_ENABLE_NETWORK')) {
+foreach ($name in @('CARGO_TARGET_DIR', 'LOCALAPPDATA', 'COREPACK_HOME', 'COREPACK_ENABLE_NETWORK')) {
     $savedVariables[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 Push-Location -LiteralPath $root
+$rustEnvironment = $null
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $env:LOCALAPPDATA = Join-Path $newOutput.FullName 'native-profile'
@@ -108,12 +110,8 @@ try {
     if (!$AllowDownload) { $env:COREPACK_ENABLE_NETWORK = '0' }
     New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
     $env:CARGO_TARGET_DIR = $target
-    $localCargo = Join-Path $root '.tools/cargo/bin/cargo.exe'
-    if (Test-Path -LiteralPath $localCargo -PathType Leaf) {
-        $env:CARGO_HOME = Join-Path $root '.tools/cargo'
-        $env:RUSTUP_HOME = Join-Path $root '.tools/rustup'
-        $env:PATH = [IO.Path]::GetDirectoryName($localCargo) + ';' + $env:PATH
-    }
+    . "$PSScriptRoot/windows-rust-environment.ps1"
+    $rustEnvironment = Initialize-DockSlateRustEnvironment -ProjectRoot $root -UseSystemRust:$UseSystemRust
     if ($AllowDownload) {
         Invoke-Checked corepack.cmd @('pnpm', 'install', '--frozen-lockfile', '--ignore-scripts')
         Invoke-Checked cargo.exe @('fetch', '--locked', '--manifest-path', 'src-tauri/Cargo.toml')
@@ -126,8 +124,10 @@ try {
     Invoke-Checked node.exe @('scripts/verify-license-inventory.mjs')
     Invoke-Checked node.exe @('scripts/verify-compose-config.mjs')
     $windowsPowerShell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-    Invoke-Checked $windowsPowerShell @('-NoProfile', '-NonInteractive', '-File', 'scripts/check-windows.ps1', '-Offline')
-    & "$PSScriptRoot/build-cli.ps1"
+    $windowsCheck = @('-NoProfile', '-NonInteractive', '-File', 'scripts/check-windows.ps1', '-Offline')
+    if ($UseSystemRust) { $windowsCheck += '-UseSystemRust' }
+    Invoke-Checked $windowsPowerShell $windowsCheck
+    & "$PSScriptRoot/build-cli.ps1" -UseSystemRust:$UseSystemRust
     Invoke-Checked corepack.cmd @('pnpm', 'run', 'desktop:build', '--ci', '--', '--locked', '--offline')
 
     $receiptPath = Join-Path $output 'build-receipt.json'
@@ -142,12 +142,13 @@ try {
         checks = @{ windowsReleaseBuildExit = 0; rustCheckExit = 0; frontendBuildExit = 0; latestNativeFlowExecuted = $false }
     }
     [IO.File]::WriteAllText($receiptPath, ($receipt | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
-    & "$PSScriptRoot/build-installer.ps1" -SkipBuild
+    & "$PSScriptRoot/build-installer.ps1" -SkipBuild -UseSystemRust:$UseSystemRust
     Copy-Item -LiteralPath (Join-Path $target "release/bundle/nsis/$installer") -Destination (Join-Path $output $installer)
     [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $root 'licenses'), (Join-Path $output $legal), [IO.Compression.CompressionLevel]::Optimal, $false)
     & "$PSScriptRoot/package-local.ps1" -OutputDirectory ($output.Substring($rootPrefix.Length)) -BuildReceipt $receiptPath
     [ordered]@{ version = $version; directory = $output; files = @(Get-VerifiedFiles); buildReceipt = $receiptPath } | ConvertTo-Json -Depth 4
 } finally {
+    if ($rustEnvironment) { Restore-DockSlateRustEnvironment $rustEnvironment }
     foreach ($name in $savedVariables.Keys) { [Environment]::SetEnvironmentVariable($name, $savedVariables[$name], 'Process') }
     Pop-Location
 }

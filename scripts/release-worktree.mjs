@@ -20,6 +20,11 @@ export const packageNames = version => [
   'DockSlate-' + version + '-third-party-licenses.zip',
 ];
 export const validVersion = value => typeof value === 'string' && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value);
+export const cargoVersionPatterns = {
+  'src-tauri/Cargo.toml': /^(version = )"(\d+\.\d+\.\d+)"/m,
+  'src-tauri/Cargo.lock': /(name = "dockslate"\r?\nversion = )"(\d+\.\d+\.\d+)"/,
+};
+export const noticeVersion = /^(DockSlate )(\d+\.\d+\.\d+)(?= · Windows x64)|^(\*\*\[[^\r\n]+\]\(https:\/\/seo-gali\.github\.io\/dockslate\/downloads\/DockSlate-)(\d+\.\d+\.\d+)(?=-third-party-licenses\.zip\)\*\*$)/gm;
 
 export function worktree(root) {
   const locate = file => path.join(root, file);
@@ -94,10 +99,9 @@ export function prepareRelease(tree, version, suppliedNotes) {
       return prefix + '"' + version + '"';
     });
   };
-  const cargo = updateRust('src-tauri/Cargo.toml', /^(version = )"(\d+\.\d+\.\d+)"/m);
-  const cargoLock = updateRust('src-tauri/Cargo.lock', /(name = "dockslate"\r?\nversion = )"(\d+\.\d+\.\d+)"/);
+  const cargo = updateRust('src-tauri/Cargo.toml', cargoVersionPatterns['src-tauri/Cargo.toml']);
+  const cargoLock = updateRust('src-tauri/Cargo.lock', cargoVersionPatterns['src-tauri/Cargo.lock']);
   const notices = tree.read('licenses/THIRD_PARTY_NOTICES.md');
-  const noticeVersion = /^(DockSlate )(\d+\.\d+\.\d+)(?= · Windows x64)|^(\*\*\[[^\r\n]+\]\(https:\/\/seo-gali\.github\.io\/dockslate\/downloads\/DockSlate-)(\d+\.\d+\.\d+)(?=-third-party-licenses\.zip\)\*\*$)/gm;
   assert.equal([...notices.matchAll(noticeVersion)].length, 2, 'Missing the current version or download link in third-party notices');
   const updatedNotices = notices.replace(noticeVersion, (_, title, versionInTitle, link, versionInLink) => {
     const actual = versionInTitle ?? versionInLink;

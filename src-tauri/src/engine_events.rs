@@ -158,7 +158,7 @@ pub fn start(app: tauri::AppHandle, stream_id: String, engine_id: String) -> Res
                 Ok(message) => {
                     let state = message["state"].as_str().unwrap_or("");
                     match state {
-                        "ready" => { pending = 0; if emit(&app, &worker, "ready", 31).is_err() { break; } }
+                        "ready" => { pending = 0; crate::host_ports::engine_changed(); if emit(&app, &worker, "ready", 31).is_err() { break; } }
                         "changed" => { if let Some(mask) = message["mask"].as_u64().filter(|mask| (1..=31).contains(mask)) { pending |= mask as u8; } }
                         "reconnecting" => { pending = 0; if emit(&app, &worker, "reconnecting", 0).is_err() { break; } }
                         _ => break,
@@ -172,6 +172,7 @@ pub fn start(app: tauri::AppHandle, stream_id: String, engine_id: String) -> Res
                 checked = Instant::now();
             }
             if pending != 0 && flushed.elapsed() >= Duration::from_millis(250) {
+                if pending & 9 != 0 { crate::host_ports::engine_changed(); }
                 if emit(&app, &worker, "changed", pending).is_err() { break; }
                 pending = 0; flushed = Instant::now();
             }

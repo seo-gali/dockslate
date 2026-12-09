@@ -256,6 +256,7 @@ pub(crate) fn poll_operation() -> Result<Option<Value>, String> {
             };
             guard.last_operation = Some(result);
             ACTIVE.store(false, Ordering::Release);
+            crate::host_ports::runtime_changed();
         } else {
             return Ok(Some(
                 json!({"state":active.state,"message":"The owned runtime operation is still running.","processId":active.command.child.id(),"startedAt":active.started_at}),

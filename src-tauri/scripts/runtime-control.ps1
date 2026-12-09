@@ -409,7 +409,7 @@ try {
                 $null = [IO.Directory]::CreateDirectory($runtimeRoot)
                 Assert-PlainPath $runtimeRoot
                 if (@(Get-ChildItem -LiteralPath $runtimeRoot -Force).Count -ne 0) { throw 'The runtime target contains unowned files. Installation is blocked.' }
-                $marker = [ordered]@{ schema = 1; owner = 'DockSlate'; distribution = $distribution; installId = [guid]::NewGuid().ToString(); installPath = $installPath; registrationId = $null; rootfsSha256 = $rootfsHash; engineVersion = $engineVersion; state = 'installing'; stage = 'downloading' }
+                $marker = [ordered]@{ schema = 1; owner = 'DockSlate'; distribution = $distribution; installId = [guid]::NewGuid().ToString(); installPath = $installPath; registrationId = $null; rootfsSha256 = $rootfsHash; engineVersion = $engineVersion; state = 'installing'; stage = 'downloading'; hostPortPublishingDefault = $true }
                 $markerStream = [IO.File]::Open((Join-Path $runtimeRoot 'ownership.json'), [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
                 try { $bytes = [Text.UTF8Encoding]::new($false).GetBytes(($marker | ConvertTo-Json -Compress)); $markerStream.Write($bytes, 0, $bytes.Length) }
                 finally { $markerStream.Dispose() }

@@ -17,8 +17,8 @@
   <a class="skip-link" href="#main">본문으로 이동</a>
   <header class="header"><div class="header-inner wrap">
     <a class="brand" href="#top"><img src="./icon.svg" width="30" height="30" alt=""><span>DockSlate</span></a>
-    <nav aria-label="주요 메뉴"><a href="#download">다운로드</a><a href="#features">기능</a><a href="#start">사용 방법</a><a href="#faq">FAQ</a></nav>
-    <a class="source-link" href="https://github.com/seo-gali/dockslate">GitHub ↗</a>
+    <nav aria-label="주요 메뉴"><a href="#download">다운로드</a><a href="#features">기능</a><a href="#start">사용 방법</a><a href="#faq">자주 묻는 질문</a></nav>
+    <a class="source-link" href="https://github.com/seo-gali/dockslate">GitHub</a>
   </div></header>
   <main id="main" class="wrap">
     <section class="section download-section" id="download" aria-labelledby="download-title">
@@ -29,14 +29,14 @@
         <article class="download-card">
           <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4V4Zm4 16h8m-4-4v4"/></svg>
           <h2>Windows 설치판</h2><p class="file-meta">EXE · {{INSTALLER_SIZE}}</p>
-          <a class="button primary download-button" data-download="installer" href="{{INSTALLER_URL}}" download>설치 EXE 다운로드 <span aria-hidden="true">↓</span></a>
+          <a class="button primary download-button" data-download="installer" href="{{INSTALLER_URL}}" download>설치 EXE 다운로드</a>
           <details class="checksum"><summary>SHA-256</summary><code id="installer-hash">{{INSTALLER_SHA256}}</code><button type="button" data-copy-target="installer-hash" aria-label="설치 EXE SHA-256 복사">복사</button></details>
           <p class="file-meta"><a href="{{INSTALLER_VIRUSTOTAL_URL}}" aria-label="설치 EXE {{INSTALLER_SCAN_LABEL}}">{{INSTALLER_SCAN_LABEL}}</a></p>
         </article>
         <article class="download-card">
           <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 9-4 9 4v12l-9 4-9-4V6Zm0 0 9 4 9-4m-9 4v12"/></svg>
           <h2>포터블 ZIP</h2><p class="file-meta">ZIP · {{ZIP_SIZE}}</p>
-          <a class="button secondary download-button" data-download="zip" href="{{ZIP_URL}}" download>포터블 ZIP 다운로드 <span aria-hidden="true">↓</span></a>
+          <a class="button secondary download-button" data-download="zip" href="{{ZIP_URL}}" download>포터블 ZIP 다운로드</a>
           <details class="checksum"><summary>SHA-256</summary><code id="zip-hash">{{ZIP_SHA256}}</code><button type="button" data-copy-target="zip-hash" aria-label="포터블 ZIP SHA-256 복사">복사</button></details>
           <p class="file-meta"><a href="{{ZIP_VIRUSTOTAL_URL}}" aria-label="포터블 ZIP {{ZIP_SCAN_LABEL}}">{{ZIP_SCAN_LABEL}}</a></p>
         </article>
@@ -66,7 +66,7 @@ docker compose version
 docker buildx version</code></pre></div>
       </div>
       <div class="guide-panel" id="panel-container" role="tabpanel" aria-labelledby="tab-container" tabindex="0">
-        <ol class="steps"><li><strong>이미지 → Docker Hub</strong>에서 검색·선택하고 태그를 확인해 Pull을 실행합니다.</li><li>로컬 이미지에서 실행을 누르고 이름과 내 PC 포트를 설정합니다.</li><li>컨테이너를 생성한 뒤 목록에서 상태·로그를 확인합니다.</li></ol>
+        <ol class="steps"><li><strong>이미지 → Docker Hub</strong>에서 검색하고 태그를 확인한 뒤 이미지 받기를 누릅니다.</li><li>로컬 이미지에서 실행을 누르고 이름과 내 PC 포트를 설정합니다.</li><li>컨테이너를 생성한 뒤 목록에서 상태·로그를 확인합니다.</li></ol>
         <div class="terminal"><div class="terminal-heading"><span>CLI</span><button type="button" data-copy-target="container-command" aria-label="컨테이너 예시 명령어 복사">복사</button></div><pre><code id="container-command">docker run --name my-web -p 127.0.0.1:8080:80 nginx:stable</code></pre></div>
       </div>
       <div class="guide-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build" tabindex="0">
@@ -82,7 +82,7 @@ docker compose version</code></pre></div>
       </div>
     </section>
     <section class="section faq-section" id="faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">FAQ</h2>
+      <h2 id="faq-title">자주 묻는 질문</h2>
       <div class="faq-list">
         <details><summary>Docker Desktop을 따로 설치해야 하나요?</summary><p>필요하지 않습니다. DockSlate는 전용 WSL 2 배포판에서 Moby 기반 Docker Engine을 실행합니다. 최초 엔진 설치에는 인터넷이 필요합니다.</p></details>
         <details><summary>자동 시작과 트레이는 어떻게 사용하나요?</summary><p>설정 → 자동 시작에서 엔진 시작과 Windows 로그인 시 앱 열기를 각각 선택합니다. 창의 X는 트레이로 숨기며, 트레이 메뉴의 완전 종료는 엔진·컨테이너를 중지하지 않습니다.</p></details>

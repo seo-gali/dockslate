@@ -34,16 +34,22 @@ pub fn set(start_engine: bool, start_app: bool) -> Result<Value, String> {
         .map_err(|_| "자동 시작 설정을 변경하고 있습니다.")?;
     platform(Some((start_engine, start_app))).map(|settings| settings.value())
 }
-pub fn from_login(mode: &str) -> Result<bool, String> {
+pub enum Login {
+    Skip,
+    Window,
+    Tray,
+}
+
+pub fn from_login(mode: &str) -> Result<Login, String> {
     if !["engine", "app", "both"].contains(&mode) {
         return Err("지원하지 않는 자동 시작 방식입니다.".into());
     }
     let settings = platform(None)?;
     if settings.conflict || settings.mode() != Some(mode) {
-        return Ok(false);
+        return Ok(Login::Skip);
     }
     if settings.start_app {
-        return Ok(true);
+        return Ok(Login::Window);
     }
     let current = crate::runtime::status()?;
     if current["state"] == "stopped" {
@@ -65,7 +71,7 @@ pub fn from_login(mode: &str) -> Result<bool, String> {
                     .unwrap_or("엔진 연결을 확인하지 못했습니다.")
                     .into());
             }
-            return Ok(false);
+            return Ok(if crate::host_ports::enabled() { Login::Tray } else { Login::Skip });
         }
         if ![Some("starting"), Some("stopped")].contains(&status["state"].as_str())
             || Instant::now() >= deadline

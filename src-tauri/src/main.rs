@@ -12,6 +12,7 @@ mod container_edit;
 mod desktop;
 mod docker;
 mod engine_events;
+mod host_ports;
 mod image_build;
 mod image_pull;
 mod image_removal;
@@ -105,6 +106,26 @@ async fn startup_set(start_engine: bool, start_app: bool) -> Result<Value, Strin
         value["engineFromLogin"] = Value::Bool(ENGINE_FROM_LOGIN.load(Ordering::Acquire));
         Ok(value)
     }).await
+}
+
+#[tauri::command]
+fn host_ports_status(refresh: bool) -> Result<Value, String> {
+    host_ports::status(refresh)
+}
+
+#[tauri::command]
+async fn host_ports_set(enabled: bool, approved: bool) -> Result<Value, String> {
+    read(move || host_ports::set_enabled(enabled, approved)).await
+}
+
+#[tauri::command]
+async fn host_ports_set_exception(port: u16, exception: Option<host_ports::Exception>, approved: bool) -> Result<Value, String> {
+    read(move || host_ports::set_exception(port, exception, approved)).await
+}
+
+#[tauri::command]
+async fn host_ports_firewall(address: String, port: u16, allow: bool, approved: bool) -> Result<Value, String> {
+    read(move || host_ports::firewall(address, port, allow, approved)).await
 }
 
 async fn read<F>(operation: F) -> Result<Value, String>
@@ -708,6 +729,7 @@ async fn compose_discard(id: String) -> Result<Value, String> {
 fn main() {
     let mut arguments = std::env::args().skip(1);
     let first = arguments.next();
+    let mut tray_login = false;
     if first.as_deref() == Some("--installer-uninstall") {
         let korean = match arguments.next().as_deref() { None | Some("ko") => true, Some("en") => false, _ => std::process::exit(2) };
         if arguments.next().is_some() { std::process::exit(2); }
@@ -721,8 +743,9 @@ fn main() {
         let mode = arguments.next().unwrap_or_default();
         if arguments.next().is_some() { std::process::exit(2); }
         match startup::from_login(&mode) {
-            Ok(true) => ENGINE_FROM_LOGIN.store(mode == "both", Ordering::Release),
-            Ok(false) => return,
+            Ok(startup::Login::Window) => ENGINE_FROM_LOGIN.store(mode == "both", Ordering::Release),
+            Ok(startup::Login::Tray) => tray_login = true,
+            Ok(startup::Login::Skip) => return,
             Err(error) => { eprintln!("DockSlate startup: {error}"); std::process::exit(1); }
         }
     }
@@ -749,7 +772,12 @@ fn main() {
             std::process::exit(1);
         }
     }
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    if tray_login {
+        if let Some(window) = context.config_mut().app.windows.iter_mut().find(|window| window.label == "main") {
+            window.visible = false;
+        }
+    }
     if first.as_deref() == Some("--verify-read-only") {
         let report = arguments
             .next()
@@ -761,7 +789,11 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .setup(tray::setup)
+        .setup(|app| {
+            tray::setup(app)?;
+            if !installer_setup_mode() { host_ports::start(app.handle().clone()); }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
  network_delete_preview, network_delete_execute, image_removal_preview, image_removal_execute, compose_pick_file, compose_pick_env_file, compose_preview, compose_build_start, compose_pull_start, compose_run_preview, compose_run_start, compose_job_status, compose_discard,
             volumes_list, volume_inspect, volume_create, volume_clone, volume_browse, volume_file_preview,
@@ -779,6 +811,10 @@ fn main() {
             installer_setup_finish,
             startup_settings,
             startup_set,
+            host_ports_status,
+            host_ports_set,
+            host_ports_set_exception,
+            host_ports_firewall,
             overview,
             containers_list,
             container_inspect,

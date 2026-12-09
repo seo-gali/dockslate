@@ -14,5 +14,6 @@
 | [0008](0008-runtime-reinstallation.md) | 손상된 전용 엔진의 승인된 초기화와 재설치 |
 | [0009](0009-resource-selection-and-table-layout.md) | 볼륨·네트워크 선택 삭제와 표 갱신 비용 감소 |
 | [0010](0010-compose-project-import.md) | Compose 이름 보존·환경 파일 선택·구성 읽기 승인 |
+| [0011](0011-windows-host-port-publishing.md) | WSL NAT 포트 전달과 Windows 방화벽 승인 |
 
 [주석 정책](../COMMENT_POLICY.md) · [원문별 분류](../results/comment-review.json) · [열린 구현 이슈](../issues/tray-probe-private-messages.md)

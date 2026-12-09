@@ -31,3 +31,34 @@ export interface StartupSettings {
   autoStartAllowed: boolean;
   engineFromLogin: boolean;
 }
+
+export type HostPortException = 'exclude' | 'requireOriginalIp';
+
+export interface HostPortsStatus {
+  enabled: boolean;
+  checked: boolean;
+  engineAvailable: boolean;
+  elevated: boolean;
+  mode: string;
+  error?: string;
+  preferenceError?: string | null;
+  exceptions: { port: number; mode: HostPortException }[];
+  rules: { address: string; port: number; active: boolean }[];
+  ports: {
+    container: string;
+    containerId: string;
+    guestAddress: string;
+    port: number;
+    containerPort: number;
+    protocol: string;
+    state: 'local' | 'mirrored' | 'unsupported' | 'unverified' | 'guestOnly' | 'noInterface' | 'candidate' | 'excluded' | 'directRequired';
+    loopbackListening: boolean;
+    bindings: {
+      address: string;
+      interface: string;
+      state: 'forwarding' | 'off' | 'conflict' | 'bindConflict' | 'bindFailed' | 'ambiguous' | 'limit';
+      pid: number | null;
+      firewall: 'unknown' | 'disabled' | 'policyBlock' | 'ruleActive' | 'ruleInactive' | 'defaultBlock';
+    }[];
+  }[];
+}

@@ -612,6 +612,9 @@ pub(super) fn run(korean: bool) -> Result<bool, String> {
     .map(|name| local.join("DockSlate").join(name))
     .to_vec();
     extras.extend([
+        local.join("DockSlateData/host-port-publishing"),
+        local.join("DockSlateData/host-ports.json"),
+        local.join("DockSlateData/host-ports.lock"),
         local.join("dev.dockslate.desktop"),
         roaming.join("dev.dockslate.desktop"),
     ]);

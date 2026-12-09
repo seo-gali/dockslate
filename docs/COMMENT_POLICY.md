@@ -15,10 +15,10 @@
 
 ## 검사와 ratchet
 
-`node scripts/check-comments.mjs`는 Git 추적 파일과 Git에 무시되지 않은 새 파일을 검사한다. 대상은 `src/`, `src-tauri/`, `scripts/`, `site/` 등의 직접 관리 코드와 YAML·TOML·Dockerfile·Git 설정이다. `docs/`, `licenses/`, `downloads/`와 Git 무시 생성물은 제외한다. 문자열·정규식·템플릿·here-document 속 내용은 바깥 언어의 주석으로 취급하지 않는다. 새 코드 언어를 도입하면 검사기의 대상과 해당 언어 검사를 함께 확장한다.
+검사 범위와 언어별 처리 방식은 [주석 검사기](../scripts/comment-policy.mjs)에 있다. 새 코드 언어를 도입하면 검사 범위와 해당 언어 검사를 함께 확장한다.
 
 기존 예외는 `scripts/comment-baseline.json`에 파일·내용·뒤따르는 코드의 지문과 개수로 고정한다. 같은 개수의 다른 주석으로 바꿔도 실패한다. 삭제는 허용하고 `node scripts/check-comments.mjs --ratchet`으로 기준선을 줄인다. 이 명령으로 새 주석을 기준선에 추가할 수 없다. `corepack pnpm run check`와 소스 CI에서 같은 검사를 실행한다.
 
-두 셸 진입점의 shebang과 여섯 `@ts-expect-error`는 실행·컴파일 지시문이다. 설명은 ADR로 옮기고 지시문만 남긴다. 지시문까지 지워서 실행 방식이나 음성 타입 검사의 의미를 바꾸지 않는다. 새 지시문이 필요하면 기능적 필요와 ADR을 검토하고 기준선 변경을 명시한다.
+실행·컴파일 지시문은 [기준선](../scripts/comment-baseline.json)에서 찾는다. 설명을 ADR에 옮길 때도 실행 방식과 음성 타입 검사를 보존한다. 새 지시문에는 기능적 필요와 기준선 변경 근거를 기록한다.
 
-`node scripts/check-comments.mjs --inventory`로 현재 목록을 JSON으로 얻는다. 정리 전 전체 분류·원문·이동 위치·줄 수는 [검토 기록](results/comment-review.json), 남은 구현 과제는 [트레이 검사 이슈](issues/tray-probe-private-messages.md)에 기록한다. 재실행에는 저장소의 `.agents/skills/delete-comment/SKILL.md`를 사용한다.
+`node scripts/check-comments.mjs --inventory`로 현재 목록을 JSON으로 얻는다. 정리 전 전체 분류·원문·이동 위치·줄 수는 [검토 기록](results/comment-review.json), 남은 구현 과제는 [트레이 검사 이슈](issues/tray-probe-private-messages.md)에 기록한다.

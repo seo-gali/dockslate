@@ -1,13 +1,13 @@
-param([switch]$Offline)
+param([switch]$Offline, [switch]$UseSystemRust)
 $ErrorActionPreference='Stop'
 $checkRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $previousLocation=Get-Location
-$savedCargo=$env:CARGO_HOME;$savedRustup=$env:RUSTUP_HOME;$savedPath=$env:PATH
+. "$PSScriptRoot/windows-rust-environment.ps1"
+$rustEnvironment=$null
 $fixture=Join-Path $checkRoot ('.analysis\process-check-'+[guid]::NewGuid().ToString('N'))
 try{
  Set-Location -LiteralPath $checkRoot
- $cargo=Join-Path $checkRoot '.tools\cargo\bin\cargo.exe'
- if(Test-Path -LiteralPath $cargo){$env:CARGO_HOME=Join-Path $checkRoot '.tools\cargo';$env:RUSTUP_HOME=Join-Path $checkRoot '.tools\rustup';$env:PATH=[IO.Path]::GetDirectoryName($cargo)+';'+$env:PATH}
+ $rustEnvironment=Initialize-DockSlateRustEnvironment -ProjectRoot $checkRoot -UseSystemRust:$UseSystemRust
  & cargo.exe check --locked $(if($Offline){'--offline'}) --manifest-path src-tauri/Cargo.toml
  if($LASTEXITCODE -ne 0){throw 'Locked Rust source check failed.'}
  & cargo.exe test --locked $(if($Offline){'--offline'}) --manifest-path src-tauri/Cargo.toml -- --test-threads=1
@@ -23,7 +23,8 @@ try{
  & $exe $fixture
  if($LASTEXITCODE -ne 0){throw 'Process verification failed.'}
 }finally{
- $env:CARGO_HOME=$savedCargo;$env:RUSTUP_HOME=$savedRustup;$env:PATH=$savedPath;Set-Location -LiteralPath $previousLocation
+ if($rustEnvironment){Restore-DockSlateRustEnvironment $rustEnvironment}
+ Set-Location -LiteralPath $previousLocation
  if(Test-Path -LiteralPath $fixture){
   $target=[IO.Path]::GetFullPath($fixture)
   if([IO.Path]::GetDirectoryName($target) -cne (Join-Path $checkRoot '.analysis')){throw 'Invalid fixture cleanup target.'}

@@ -34,6 +34,14 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 
 `build-windows-release.ps1`은 `package.json` 버전으로 소스·Windows 검사, 앱·CLI 빌드, 설치 EXE·포터블 ZIP·고지 ZIP 생성과 SHA-256 대조를 실행합니다. 결과와 새 `build-receipt.json`은 `.analysis/pkg-<버전>-<ID>/`에 저장합니다. `-AllowDownload`로 잠금 파일에 맞는 pnpm·Rust 의존성과 고정 해시가 있는 Docker·NSIS 도구를 받습니다. 설치된 의존성과 검증한 캐시가 있으면 이 옵션 없이 실행할 수 있습니다.
 
+일반 PowerShell의 `cargo +stable check`는 통과하는데 저장소의 `.tools` Rust에서 파일 접근 오류가 나면, 로컬 릴리스 빌드에 `-UseSystemRust`를 지정합니다.
+
+```powershell
+.\scripts\build-windows-release.ps1 -UseSystemRust
+```
+
+이 옵션은 설치된 시스템 Rust MSVC stable과 시스템 Cargo 캐시를 Windows 검사부터 CLI·앱·설치기 빌드까지 사용합니다. `check-windows.ps1`, `build-cli.ps1`, `build-installer.ps1`, `desktop.ps1`을 개별 실행할 때도 같은 옵션을 쓸 수 있습니다. 러스트업으로 관리하는 시스템에서는 stable MSVC 툴체인이 이미 설치되어 있어야 합니다. 옵션을 생략하면 `.tools` 툴체인이 있는 경우 우선 사용합니다.
+
 이미 만든 파일의 해시를 검증할 때는 `.\scripts\build-windows-release.ps1 -VerifyOnly -OutputDirectory <결과폴더>`를 실행합니다. 공개 기록의 체크섬 파일 해시가 있으면 `-ExpectedChecksumSha256`으로 함께 대조합니다.
 
 원격에서는 릴리스 요청 커밋으로 [Build Windows packages workflow](../.github/workflows/windows-packages.yml)가 시작됩니다. GitHub Actions에서 수동으로 실행해 특정 커밋의 파일을 포장할 수도 있습니다. 홈페이지 빌드는 `corepack pnpm run build:site`로 공개 파일과 고지 해시를 확인합니다.

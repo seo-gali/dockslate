@@ -7,6 +7,7 @@ const tests = fs.readdirSync(new URL('./tests/', import.meta.url)).filter(file =
 for (const args of [
   ['scripts/check-comments.mjs'],
   ['scripts/check-workflow-pins.mjs'],
+  ['scripts/check-project-contracts.mjs'],
   ['scripts/check-ipc.mjs'],
   ['scripts/check-secrets.mjs'],
   ['scripts/check-docs.mjs'],
