@@ -371,6 +371,8 @@ select option { color: var(--text); background: var(--surface); }
 .settings-properties dd { margin: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .host-port-group { border-top: 1px solid var(--border); }
 .host-port-note { padding: 8px 18px 14px; }
+.host-port-firewall { overflow-wrap: anywhere; }
+.host-port-firewall li + li { margin-top: 8px; }
 .settings-help { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .settings-help h3 { font-size: 0.923077rem; font-weight: 600; margin-bottom: 6px; }
 .settings-help p { font-size: 0.923077rem; color: var(--muted); line-height: 1.8; }

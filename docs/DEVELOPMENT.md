@@ -9,6 +9,7 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 
 | 작업 | 명령 |
 | --- | --- |
+| 문서 링크·제목 검사 | `node scripts/check-docs.mjs` |
 | 엔진 비접촉 검사 | `corepack pnpm run check` |
 | 주석 추가 방지 검사 | `node scripts/check-comments.mjs` |
 | Windows 소스·프로세스 검사 | `corepack pnpm run check:windows -Offline` |
@@ -22,9 +23,9 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 
 배포용 앱은 `tauri build`로 화면 파일을 EXE에 내장합니다. Rust 명령을 직접 사용한다면 `--features tauri/custom-protocol`이 필요합니다. 현재 `main.rs`의 컴파일 검사는 이 옵션이 없는 GUI release 빌드를 거부하므로 `cargo build --release`만으로는 GUI 배포물을 만들 수 없습니다. CLI 전용 `--bin docker` 빌드는 별개입니다. 읽기 전용 검증도 내장 `index.html`을 확인합니다. `.\scripts\desktop.ps1 -Mode verify`는 이미 만들어진 EXE를 실행하며 전체 설치·제거 검사를 대신하지 않습니다. WebView2는 앱 화면을 표시하는 런타임이며 Edge 브라우저 설치를 요구하지 않습니다.
 
-0.1.15 공개 파일에서 개발 서버 연결 거부를 재현했으며, 수정 소스의 실제 설치 화면과 내장 자산 검사는 [화면 내장 오류 검증](results/embedded-frontend-20261127.json)에 기록했습니다. 수정은 0.1.16부터 반영했습니다. 현재 [0.1.32 공개 파일](results/public-distribution-0.1.32.json)은 미서명·백신 검사 미완료 개발판입니다.
+화면 내장 검사의 재현 경로는 [화면 내장 오류 검증](results/embedded-frontend-20261127.json), 공개 파일의 제작·검사 결과는 [구현과 검증 상태](REQUEST_STATUS.md#현재-공개-파일)에 있습니다.
 
-사이트 생성은 앱 개발 버전과 독립적입니다. `site/release.json`과 버전별 공개 영수증의 버전·파일·해시·백신 결과를 먼저 대조합니다. 없는 공개 파일은 고정 소스 커밋 또는 공식 Release에서 읽어 임시 검증하며, 지운 구버전 앱 파일을 `downloads/`에 복원하지 않습니다. 공개 버전 전환 전에는 이전 버전의 고지 ZIP을 원래 배포 해시와 대조해 `docs/downloads/`에 보존합니다. 현재 공개 버전은 `site/release.json`이 기준입니다.
+사이트의 공개 버전은 `site/release.json`으로 관리합니다. 버전·파일·해시 대조와 이전 고지 보존은 [GitHub Pages](PAGES.md)에 설명합니다.
 
 포터블 생성은 현재 버전의 `downloads/DockSlate-<version>-windows-x64/`와 ZIP을 갱신합니다. 앱·CLI 빌드와 `docs/results/installer-engine-integration.json`의 검증 해시가 일치해야 합니다. EXE 하나만 복사하면 동봉 CLI·플러그인이 빠질 수 있습니다. 설치 파일 생성과 내부 파일 검증은 [배포 기록](results/installer-engine-integration.json)을 따릅니다. 앱·CLI·문서가 바뀌면 제작 영수증도 실제 새 파일에 맞춰야 하며, 명령 실행만으로 검증 영수증을 통과 처리하지 않습니다.
 
@@ -50,12 +51,13 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 
 ### GitHub 릴리스 자동화
 
-Node.js 24, Git, ZIP을 읽을 수 있는 `tar`가 필요합니다. `main`에 배포할 코드와 자동화 workflow를 먼저 커밋하고 직전 공개 버전의 Git 태그를 로컬에 확보합니다. 아래 버전은 예시입니다.
+Node.js 24, Git, ZIP을 읽을 수 있는 `tar`가 필요합니다. 배포할 코드와 workflow를 `main`에 커밋하고 직전 공개 버전의 태그를 로컬에 확보합니다. 아래 자리표시자를 이번 버전과 빌드의 검증값으로 바꿉니다.
 
 ```powershell
-node scripts/release-windows.mjs prepare 0.1.30
-node scripts/release-windows.mjs build 0.1.30
-node scripts/release-windows.mjs publish 0.1.30 --approve <approvalSha256> --scans <검사기록.json>
+$releaseVersion = '<버전>'
+node scripts/release-windows.mjs prepare $releaseVersion
+node scripts/release-windows.mjs build $releaseVersion
+node scripts/release-windows.mjs publish $releaseVersion --approve '<approvalSha256>' --scans '<검사기록.json>'
 ```
 
 - `prepare`는 앱·Tauri·Cargo·잠금 파일·고지의 버전을 맞추고 고지 인벤토리 해시를 갱신합니다. 직전 태그 이후 커밋 제목으로 `docs/releases/v<버전>.md` 초안을 작성합니다. 검토한 본문은 `--notes <파일>`로 넣을 수 있습니다.
@@ -69,7 +71,6 @@ node scripts/release-windows.mjs publish 0.1.30 --approve <approvalSha256> --sca
 버전별 릴리스 요청 파일로 고정 workflow를 시작하며, 사이트 전환 커밋에서 요청 파일을 제거합니다. 다운로드나 업로드가 중단되면 같은 명령을 다시 실행합니다. Actions 실행 환경의 일시적 오류는 해당 실행을 다시 시작한 뒤 `build`를 재실행합니다. 후보를 확정하기 전에 코드 수정이 필요하면 수정 사항을 커밋한 뒤 같은 버전의 `build`를 실행합니다. 이미 올라간 일치 파일은 재사용합니다.
 
 격리된 로컬 Git 원격과 GitHub 응답으로 흐름을 확인하려면 `node scripts/verify-release-automation.mjs`를 실행합니다. 결과는 `.analysis/release-automation-e2e.json`에 저장합니다.
-실제 Compose 재빌드는 전용 엔진에 연결한 격리된 Windows 앱 세션에서 `node scripts/verify-compose-rebuild.mjs <세션.json> --isolated-fixture`로 검증합니다. 세션은 `.analysis/compose-rebuild-webview-*`의 전용 WebView 프로필·로컬 디버깅 포트 파일·앱 경로와 SHA-256·PID를 기록해야 합니다. 스크립트는 기존 WSL 파일로 외부 이미지 다운로드 없이 테스트 이미지를 빌드하고, 환경 파일 적용·볼륨 내용 및 네트워크 ID 유지·다른 프로젝트의 이름 충돌 차단을 검사합니다. 결과는 `.analysis/compose-rebuild-e2e.json`에 저장합니다.
 
 ## 디렉터리
 
@@ -101,13 +102,17 @@ node scripts/release-windows.mjs publish 0.1.30 --approve <approvalSha256> --sca
 
 `.analysis`를 정리할 때는 사용 중인 프로필·파일 잠금·Git 작업 사본·조사 원본을 먼저 확인합니다. 비활성 테스트 브라우저와 압축 해제 사본은 정리할 수 있지만 라이선스 소스·보안 조사 원본·실제 WSL VHDX·소유권 메타데이터는 임시 캐시로 취급하지 않습니다. `media/`의 완성 영상은 정리 대상과 구분합니다.
 
-공개 EXE·ZIP의 동봉 문서와 `guide.html`은 제작 시점 스냅샷입니다. 온라인 문서를 고쳐도 기존 패키지를 다시 포장하거나 그 SHA-256을 변경하지 않습니다. 조회 후속 수정은 0.1.14, 자동 시작·이전 분할·선택 삭제 후속 수정은 0.1.15에 포함했습니다. 공개 파일·해시는 버전별 배포 기록을 확인합니다.
+공개 EXE·ZIP의 동봉 문서와 `guide.html`은 제작 시점의 사본입니다. 공개 파일과 SHA-256은 [버전별 배포 기록](README.md#현재-배포와-검증-상태)에서 확인합니다.
 
 [작업 지침](../AGENTS.md) · [코딩 기준](CODING_STANDARDS.md) · [UI 기준](DESIGN.md)
 
 ## 검사 경계
 
-`corepack pnpm run check`는 주석 ratchet, workflow SHA, IPC 명령 등록, 값 비노출 시크릿 패턴 검사, 문서 링크, 엄격한 TypeScript와 Node 내장 검사를 실행합니다. `corepack pnpm run check:windows -Offline`는 잠긴 Rust check·전체 단위 검사, 격리 레지스트리의 PATH 검사, 실제 Windows 입출력·시간 제한 검사를 실행합니다. 사용자·시스템 PATH나 엔진을 변경하지 않습니다. 소스 CI는 pnpm 검사·Git 이력 패턴 검사·`corepack pnpm audit --audit-level high`·프런트엔드 빌드·Windows 검사를 실행합니다. 추가 Rust·Go 의존성 권고 조회는 주간·수동 job입니다. 소스 CI는 엔진 설치·시작·변경·설치 파일 제작·공개 Release 게시를 수행하지 않으며, Pages 게시 workflow는 별개입니다. 네이티브 GUI 검사는 실제 WebView 포트 파일이 필요하고, 변경을 수행하는 E2E는 지정한 fixture 승인을 별도로 받습니다.
+`corepack pnpm run check`는 주석 ratchet, workflow SHA, 프로젝트 계약, IPC 명령 등록, 값 비노출 시크릿 패턴 검사, 문서 링크, 엄격한 TypeScript와 Node 내장 검사를 실행합니다. `corepack pnpm run check:windows -Offline`는 잠긴 Rust check·전체 단위 검사, 격리 레지스트리의 PATH 검사, 실제 Windows 입출력·시간 제한 검사를 실행합니다. 사용자·시스템 PATH나 엔진을 변경하지 않습니다. 소스 CI는 pnpm 검사·Git 이력 패턴 검사·`corepack pnpm audit --audit-level high`·프런트엔드 빌드·Windows 검사를 실행합니다. 추가 Rust·Go 의존성 권고 조회는 주간·수동 job입니다. 소스 CI는 엔진 설치·시작·변경·설치 파일 제작·공개 Release 게시를 수행하지 않으며, Pages 게시 workflow는 별개입니다. 네이티브 GUI 검사는 실제 WebView 포트 파일이 필요하고, 변경을 수행하는 E2E는 지정한 fixture 승인을 별도로 받습니다.
+
+실제 Compose 재빌드는 전용 엔진에 연결한 격리된 Windows 앱 세션에서 `node scripts/verify-compose-rebuild.mjs '<세션.json>' --isolated-fixture`로 확인합니다. 세션에는 `.analysis/compose-rebuild-webview-*`의 전용 WebView 프로필·로컬 디버깅 포트 파일·앱 경로와 SHA-256·PID가 필요합니다. 스크립트는 기존 WSL 파일로 테스트 이미지를 빌드하고 환경 파일 적용, 기존 볼륨의 내용과 네트워크 ID 유지, 다른 프로젝트의 이름 충돌 차단을 확인합니다. 결과는 `.analysis/compose-rebuild-e2e.json`에 저장합니다.
+
+Windows 포트의 방화벽 판정 회귀는 `powershell -NoProfile -File scripts/verify-host-port-firewall.ps1`로 확인합니다. 격리된 방화벽 조회 응답을 실제 PowerShell 수집과 Rust 판정에 넣어 프로필·프로그램 경로·주소·포트와 차단 우선순위를 검사합니다. 결과는 `.analysis/host-port-firewall-e2e.json`에 기록합니다.
 
 검증한 NSIS 3.11 캐시가 있으면 `node scripts/verify-installer-removal.mjs`로 설치기 자식 실행·독립 제거·무인 거절·취소·실패의 8개 경로를 별도로 검사합니다. 도구 442개 파일의 해시 목록을 하나의 SHA-256으로 대조한 뒤 격리된 실행 파일만 사용하며 실제 WSL 등록·사용자 데이터·PATH는 변경하지 않습니다. 캐시가 다르면 다운로드하거나 해시를 자동 갱신하지 않고 중단합니다. 결과는 `.analysis/installer-removal-verification.json`에 기록합니다.
 

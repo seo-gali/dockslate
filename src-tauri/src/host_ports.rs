@@ -2,8 +2,11 @@
 mod relay;
 #[path = "host_port_preferences.rs"]
 mod preference;
+#[path = "host_port_firewall.rs"]
+mod firewall;
 
 pub(crate) use preference::Exception;
+use firewall::{InboundRules, Interface, Inventory};
 use preference::Preferences;
 use relay::Relay;
 use serde::Deserialize;
@@ -21,6 +24,7 @@ use std::{
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 static SCANNER: OnceLock<thread::Thread> = OnceLock::new();
 static ACCEPTOR: OnceLock<thread::Thread> = OnceLock::new();
+static FIREWALL_SCANNER: OnceLock<thread::Thread> = OnceLock::new();
 static REFRESH: AtomicBool = AtomicBool::new(false);
 static CHANGE: Mutex<()> = Mutex::new(());
 const SCAN_INTERVAL: Duration = Duration::from_secs(12);
@@ -31,6 +35,9 @@ struct State {
     revision: u64,
     snapshot: Value,
     measured: Option<Instant>,
+    firewall: Option<InboundRules>,
+    firewall_measured: Option<Instant>,
+    firewall_checking: bool,
     relays: BTreeMap<SocketAddrV4, (Target, Relay)>,
 }
 
@@ -61,41 +68,10 @@ struct Guest {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Interface {
-    address: Ipv4Addr,
-    name: String,
-    interface_index: u32,
-}
-
-#[derive(Deserialize)]
 struct Listener {
     address: IpAddr,
     port: u16,
     pid: u32,
-}
-
-#[derive(Deserialize)]
-struct Rule {
-    address: Ipv4Addr,
-    port: u16,
-    active: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Profile {
-    interface_index: u32,
-    name: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Policy {
-    name: String,
-    enabled: bool,
-    default_block: bool,
-    block_all: bool,
 }
 
 #[derive(Deserialize)]
@@ -104,10 +80,8 @@ struct Windows {
     elevated: bool,
     addresses: Vec<Interface>,
     listeners: Vec<Listener>,
-    rules: Vec<Rule>,
-    profiles: Vec<Profile>,
-    policies: Vec<Policy>,
-    firewall_available: bool,
+    #[serde(flatten)]
+    firewall: Inventory,
 }
 
 fn blank() -> Value {
@@ -118,7 +92,8 @@ fn state() -> &'static Mutex<State> {
     STATE.get_or_init(|| {
         let (preference, preference_error) = read_settings();
         Mutex::new(State {
-            preference, preference_error, revision: 0, snapshot: blank(), measured: None, relays: BTreeMap::new(),
+            preference, preference_error, revision: 0, snapshot: blank(), measured: None,
+            firewall: None, firewall_measured: None, firewall_checking: false, relays: BTreeMap::new(),
         })
     })
 }
@@ -183,6 +158,24 @@ pub fn start(app: tauri::AppHandle) {
         }
     });
     thread::spawn(|| {
+        let _ = FIREWALL_SCANNER.set(thread::current());
+        loop {
+            if !state().lock().unwrap().firewall_checking {
+                thread::park();
+                continue;
+            }
+            let inbound = powershell(json!({"operation":"diagnose"})).ok()
+                .and_then(|value| serde_json::from_value(value).ok());
+            {
+                let mut state = state().lock().unwrap();
+                state.firewall = inbound;
+                state.firewall_measured = Some(Instant::now());
+                state.firewall_checking = false;
+            }
+            request_scan();
+        }
+    });
+    thread::spawn(|| {
         let _ = ACCEPTOR.set(thread::current());
         loop {
             let active = {
@@ -202,9 +195,20 @@ pub fn start(app: tauri::AppHandle) {
 }
 
 pub fn status(refresh: bool) -> Result<Value, String> {
+    let mut state = state().lock().unwrap();
     if refresh { request_scan(); }
-    let state = state().lock().unwrap();
+    let has_bindings = state.snapshot["ports"].as_array().is_some_and(|ports| {
+        ports.iter().any(|port| port["bindings"].as_array().is_some_and(|bindings| !bindings.is_empty()))
+    });
+    let due = state.firewall_measured.is_none_or(|time| time.elapsed() >= Duration::from_secs(30));
+    if has_bindings && !state.firewall_checking && (due || refresh) {
+        if let Some(worker) = FIREWALL_SCANNER.get() {
+            state.firewall_checking = true;
+            worker.unpark();
+        }
+    }
     let mut snapshot = state.snapshot.clone();
+    snapshot["firewallChecking"] = json!(state.firewall_checking);
     snapshot["enabled"] = json!(state.preference.enabled);
     snapshot["exceptions"] = json!(state.preference.exceptions.iter().map(|(port, mode)| json!({"port":port,"mode":mode})).collect::<Vec<_>>());
     snapshot["preferenceError"] = json!(state.preference_error);
@@ -238,11 +242,12 @@ fn powershell(mut request: Value) -> Result<Value, String> {
     }).collect();
     let input = format!("$env:PSModulePath = Join-Path $PSHOME 'Modules'\n$request = @'\n{ascii}\n'@ | ConvertFrom-Json\n{}",
         include_str!("../scripts/host-ports.ps1"));
+    let timeout = if request["operation"] == "diagnose" { 30 } else { 10 };
     let result = crate::process::execute(
         &crate::runtime::system_directory()?.join("WindowsPowerShell/v1.0/powershell.exe"),
         &["-NoLogo".into(), "-NoProfile".into(), "-NonInteractive".into(), "-Command".into(),
             "& ([scriptblock]::Create([Console]::In.ReadToEnd()))".into()],
-        Some(input.as_bytes()), Duration::from_secs(10), 1024 * 1024,
+        Some(input.as_bytes()), Duration::from_secs(timeout), 1024 * 1024,
     )?;
     if !result.status.success() { return Err("Windows port or firewall query failed.".into()); }
     serde_json::from_slice(&result.stdout).map_err(|_| "Windows port query returned an invalid response.".into())
@@ -298,23 +303,8 @@ fn binding_state(windows: &Windows, local: SocketAddrV4) -> (&'static str, Optio
     if let Some(other) = exact.or(wildcard) { ("conflict", Some(other.pid)) } else { ("available", None) }
 }
 
-fn firewall_state(windows: &Windows, interface: &Interface, port: u16) -> &'static str {
-    if !windows.firewall_available { return "unknown"; }
-    let rule = windows.rules.iter().find(|rule| rule.address == interface.address && rule.port == port);
-    let policy = windows.profiles.iter().find(|profile| profile.interface_index == interface.interface_index)
-        .and_then(|profile| windows.policies.iter().find(|policy| policy.name == profile.name));
-    match (rule, policy) {
-        (_, Some(policy)) if !policy.enabled => "disabled",
-        (_, Some(policy)) if policy.block_all => "policyBlock",
-        (Some(rule), _) if rule.active => "ruleActive",
-        (Some(_), _) => "ruleInactive",
-        (_, Some(policy)) if policy.default_block => "defaultBlock",
-        _ => "unknown",
-    }
-}
-
 fn reconcile(state: &mut State, windows: &Windows, guest: Result<Guest, String>) -> Value {
-    let rules: Vec<_> = windows.rules.iter().map(|rule| json!({"address":rule.address,"port":rule.port,"active":rule.active})).collect();
+    let rules: Vec<_> = windows.firewall.rules.iter().map(|rule| json!({"address":rule.address,"port":rule.port,"active":rule.active})).collect();
     let mut snapshot = json!({"mode":"unknown","engineAvailable":false,"elevated":windows.elevated,"ports":[],"rules":rules});
     let guest = match guest {
         Ok(guest) => guest,
@@ -381,7 +371,9 @@ fn reconcile(state: &mut State, windows: &Windows, guest: Result<Guest, String>)
             else { "candidate" };
         let bindings: Vec<_> = interfaces.iter().filter_map(|entry| {
             let (result, pid) = local_states.get(&SocketAddrV4::new(entry.address, port.port))?;
-            Some(json!({"address":entry.address,"interface":entry.name,"state":result,"pid":pid,"firewall":firewall_state(windows, entry, port.port)}))
+            let (firewall, profile, rules) = windows.firewall.assess(entry, port.port, state.firewall.as_ref());
+            Some(json!({"address":entry.address,"interface":entry.name,"state":result,"pid":pid,
+                "firewall":firewall,"firewallProfile":profile,"firewallRules":rules}))
         }).filter(|_| status == "candidate").collect();
         let loopback_listening = port.protocol == "tcp" && windows.listeners.iter().any(|listener| {
             listener.port == port.port && listener.address.is_loopback() && listener.address.is_ipv4() == port.guest_address.is_ipv4()
@@ -409,6 +401,7 @@ pub fn firewall(address: String, port: u16, allow: bool, approved: bool) -> Resu
         }
     }
     let result = powershell(json!({"operation":if allow {"allow"} else {"remove"},"address":address,"port":port}));
+    state().lock().unwrap().firewall_measured = None;
     request_scan();
     result
 }

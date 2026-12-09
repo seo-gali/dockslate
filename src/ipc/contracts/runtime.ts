@@ -34,6 +34,25 @@ export interface StartupSettings {
 
 export type HostPortException = 'exclude' | 'requireOriginalIp';
 
+interface HostFirewallRuleMatch {
+  conditional: boolean;
+  rule: {
+    name: string;
+    displayName: string;
+    source: string;
+    action: 'Block' | 'Allow';
+    profiles: string[];
+    program: string;
+    protocol: string;
+    localAddresses: string[];
+    localPorts: string[];
+    remoteAddresses: string[];
+    remotePorts: string[];
+    interfaceAliases: string[];
+    authenticatedBypass: boolean;
+  };
+}
+
 export interface HostPortsStatus {
   enabled: boolean;
   checked: boolean;
@@ -44,6 +63,7 @@ export interface HostPortsStatus {
   preferenceError?: string | null;
   exceptions: { port: number; mode: HostPortException }[];
   rules: { address: string; port: number; active: boolean }[];
+  firewallChecking: boolean;
   ports: {
     container: string;
     containerId: string;
@@ -58,7 +78,10 @@ export interface HostPortsStatus {
       interface: string;
       state: 'forwarding' | 'off' | 'conflict' | 'bindConflict' | 'bindFailed' | 'ambiguous' | 'limit';
       pid: number | null;
-      firewall: 'unknown' | 'disabled' | 'policyBlock' | 'ruleActive' | 'ruleInactive' | 'defaultBlock';
+      firewall: 'unknown' | 'disabled' | 'policyBlock' | 'ruleActive' | 'ruleInactive' | 'defaultBlock'
+        | 'ruleConflict' | 'ruleBlocked' | 'externalAllow' | 'ruleScoped' | 'defaultAllow';
+      firewallProfile: string | null;
+      firewallRules: HostFirewallRuleMatch[];
     }[];
   }[];
 }

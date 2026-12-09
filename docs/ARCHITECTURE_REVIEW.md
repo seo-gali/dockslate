@@ -10,6 +10,8 @@
 | `src/container-action-queue.ts` · `src/pages/Containers.tsx` | 대상별 작업·대기 상태, 개별·일괄·프로젝트 요청의 순차 전송과 조회 유지 |
 | `src-tauri/src/docker.rs` | 컨테이너·이미지·조회 집계와 변경 정책. 프로젝트 작업은 실제 Compose 라벨로 순서·조건을 검사하고 후속 실패를 차단 |
 | `src-tauri/src/runtime.rs` · `transport.rs` | 소유 엔진 수명·lease와 기존 연결의 전송 |
+| `src-tauri/src/compose.rs` · `src/ComposeImportPanel.tsx` | Compose 구성·파일 사용 승인·빌드·프로젝트 리소스 검증·업데이트 흐름 |
+| `src-tauri/src/host_ports.rs` · `host_port_relay.rs` · `host_port_preferences.rs` | 엔진 게시 포트 동기화·Windows TCP 중계·사용자별 활성화와 예외 관리 |
 | `pipe.rs` · `cli_platform.rs` · `bin/docker.rs` | 사용자별 엔진 pipe·Windows launcher·공식 CLI 실행 |
 | `scripts/check.mjs` · `check-windows.ps1` | 엔진 비접촉 검사·Rust 보안·PATH·Windows 프로세스 검사 |
 | `site/release.json` · 버전별 공개 기록 | 앱 개발 버전과 독립된 공개 자산·해시·검사·사이트 생성. 현재 공개 버전은 이 메타데이터를 기준으로 확인 |

@@ -6,7 +6,7 @@ WSL NAT에서는 Docker가 게시한 포트가 Windows의 localhost에서만 열
 - 신규 전용 엔진은 포트 전달을 기본으로 사용한다. 기존 설치는 이전 활성화 기록과 명시적으로 저장한 설정을 유지한다. DockSlate가 시작한 엔진뿐 아니라 CLI와 Compose가 같은 엔진에서 만든 컨테이너도 대상이다. TCP 호스트 포트별 예외는 컨테이너를 새로 만들어도 유지된다.
 - DockSlate는 Windows의 개별 주소에서 수신하고, 확인한 DockSlate WSL NAT 주소의 같은 게시 포트로 TCP 연결을 연다. TLS를 포함해 바이트를 그대로 전달한다. 컨테이너에서 보는 소스는 Windows 중계 연결의 주소다. IP별 요청 제한이 필요한 포트를 **원본 클라이언트 IP 필요**로 표시하면 DockSlate의 NAT 중계를 건너뛴다. Mirrored에서는 WSL의 직접 경로를 표시하고 원본 IP와 도달성은 실제 접속으로 확인한다.
 - Windows 수신 소켓을 비교해 알려진 충돌을 표시하고, 소켓 바인딩 결과로 예약이나 새 충돌을 감지한다. 수신 소켓과 TCP 연결은 앱이 소유한다. 컨테이너 이벤트, 주기 조회 및 재실행 시 대상을 대조하며, 대상이나 엔진을 확인할 수 없게 되면 연결을 해제한다. Windows 로그인 시 엔진 자동 시작을 설정한 경우 전달을 켜 둔 앱은 트레이에서도 중계한다.
-- 방화벽은 Windows 관리자 권한과 주소·포트별 승인을 요구한다. 규칙은 이 Windows 사용자로 생성한 항목, 현재 DockSlate 실행 파일, 로컬 주소 및 TCP 포트로 한정한다. 적용 여부를 보여 주며 세부 차단 규칙, VPN 및 공유기에서 발생하는 실제 차단은 별도 기기에서 확인한다. 주소·포트 승인은 재시작 후에도 적용되며 해당 규칙은 설정에서 제거할 수 있다. [Windows 방화벽 규칙](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule)
+- 방화벽은 Windows 관리자 권한과 주소·포트별 승인을 요구한다. 규칙은 이 Windows 사용자로 생성한 항목, 현재 DockSlate 실행 파일, 로컬 주소 및 TCP 포트로 한정한다. 수신 주소의 활성 프로필과 ActiveStore의 활성 인바운드 규칙을 대조한다. 일반 차단 규칙은 일반 허용 규칙보다 우선하고, 원격 주소 제한과 인증된 연결의 차단 예외는 규칙 상세에 표시한다. 정책 조회는 별도 작업에서 처리하므로 포트 중계와 독립적으로 실패할 수 있다. VPN·공유기·원격 호스트를 포함한 실제 도달성은 별도 기기에서 확인한다. 주소·포트 승인은 재시작 후에도 적용되며 해당 규칙은 설정에서 제거할 수 있다. [Windows 방화벽 규칙](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule)
 
 ## 원본 클라이언트 IP
 

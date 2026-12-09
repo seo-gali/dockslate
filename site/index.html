@@ -70,7 +70,7 @@ docker buildx version</code></pre></div>
         <div class="terminal"><div class="terminal-heading"><span>CLI</span><button type="button" data-copy-target="container-command" aria-label="컨테이너 예시 명령어 복사">복사</button></div><pre><code id="container-command">docker run --name my-web -p 127.0.0.1:8080:80 nginx:stable</code></pre></div>
       </div>
       <div class="guide-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build" tabindex="0">
-        <ol class="steps"><li><strong>빌드 → 파일에서 빌드</strong>에서 Dockerfile 또는 Compose를 선택하면 빌드가 시작됩니다.</li><li>빌드 결과와 서비스·포트·리소스를 확인합니다.</li><li>Dockerfile 이미지는 로컬 이미지에서, Compose는 실행 미리보기의 별도 승인으로 실행합니다.</li></ol>
+        <ol class="steps"><li><strong>빌드 → 파일에서 빌드</strong>에서 Dockerfile 또는 Compose 파일을 선택합니다.</li><li>Dockerfile은 즉시 빌드합니다. Compose는 필요한 환경 파일을 선택하거나 값을 입력한 뒤 구성을 확인하고 빌드합니다.</li><li>Dockerfile 이미지는 로컬 이미지에서 실행합니다. Compose는 실행 미리보기에서 이미지·포트·리소스를 확인하고 실행을 승인합니다.</li></ol>
         <div class="terminal"><div class="terminal-heading"><span>프로젝트 폴더</span><button type="button" data-copy-target="build-command" aria-label="빌드 예시 명령어 복사">복사</button></div><pre><code id="build-command">docker build -t my-app .
 docker compose up -d</code></pre></div>
       </div>
@@ -90,7 +90,7 @@ docker compose version</code></pre></div>
         <details><summary>포터블은 어떻게 실행하나요?</summary><p>ZIP 전체를 풀고 DockSlate.exe를 실행합니다. bin·libexec 폴더를 함께 유지하세요.</p></details>
         <details><summary>앱을 삭제하면 데이터도 지워지나요?</summary><p>0.1.21부터 완전 삭제를 승인하면 DockSlate 전용 WSL·컨테이너·이미지·볼륨·ext4.vhdx와 설정을 제거합니다. 복구할 수 없습니다. 업데이트·재설치는 데이터를 유지합니다. Docker Desktop과 다른 WSL은 제거하지 않습니다. 0.1.20과 이전 제거기는 데이터를 남기며, 포터블 폴더 수동 삭제는 엔진을 제거하지 않습니다.</p></details>
         <details><summary>MongoDB에 연결이 안 돼요.</summary><p>컨테이너 실행 상태와 내 PC 포트를 확인하세요. 표가 32768 → 27017이면 Compass 주소는 mongodb://127.0.0.1:32768입니다. 실제 포트는 컨테이너마다 다릅니다.</p></details>
-        <details><summary>지원 범위와 검증 상태는?</summary><p>Compose 가져오기는 제한된 구성을 지원하며 Kubernetes 배포는 지원하지 않습니다. 설치·제거·파일 복사 등 미검증 항목은 <a href="https://github.com/seo-gali/dockslate/blob/main/docs/REQUEST_STATUS.md">지원·검증 현황</a>을 확인하세요.</p></details>
+        <details><summary>지원 범위와 검증 상태는?</summary><p>Compose 파일과 Windows 포트 전달의 지원 범위, 설치·업데이트·제거의 실제 확인 범위는 <a href="https://github.com/seo-gali/dockslate/blob/main/docs/REQUEST_STATUS.md">지원·검증 현황</a>을 확인하세요.</p></details>
       </div>
     </section>
   </main>

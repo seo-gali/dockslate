@@ -19,7 +19,7 @@ Windows에서 Docker 컨테이너를 관리하는 데스크톱 앱입니다. 전
 | 이미지 | Docker Hub 검색·다운로드, 로컬 이미지 실행·삭제 |
 | 빌드 | Dockerfile 이미지 빌드, Compose 프로젝트 빌드·실행 |
 | 리소스 | 볼륨·네트워크 관리, Docker 사용량 확인·선택 정리, WSL 디스크 조회 |
-| Windows 포트 | 신규 엔진의 WSL NAT IPv4 TCP 게시 포트를 LAN으로 자동 전달. 설정에서 상태, 포트별 예외, 방화벽 승인 및 충돌 확인 |
+| Windows 포트 | 신규 엔진에서 WSL NAT의 전체 IPv4 주소에 게시한 TCP 포트를 LAN으로 자동 전달. 설정에서 상태, 충돌, 포트별 예외와 방화벽 승인 확인 |
 
 외부 터미널에서 실행한 Docker·Compose 변경도 연결된 엔진의 이벤트를 받아 목록에 반영합니다. 설정에서 엔진 자동 시작과 Windows 로그인 시 앱 열기를 각각 선택할 수 있습니다.
 
@@ -35,7 +35,7 @@ Windows에서 Docker 컨테이너를 관리하는 데스크톱 앱입니다. 전
 
 ### Dockerfile·Compose 실행
 
-**빌드 → 파일에서 빌드**에서 Dockerfile은 선택 후 빌드합니다. Compose는 파일을 선택하고 읽기를 승인한 뒤 구성을 확인합니다. 현재 소스에서는 빠진 필수 변수를 입력하거나 프로젝트의 환경 파일을 선택할 수 있습니다. 빌드 설정이 있는 경우만 빌드하고, 실행 미리보기에서 부족한 이미지를 받을 수 있습니다. Dockerfile로 만든 이미지는 **로컬 이미지 → 실행**에서 실행합니다. 변수 치환과 YAML 앵커는 공식 Compose로 처리하고, 지정한 프로젝트·이미지·네트워크·볼륨 이름을 보존합니다.
+**빌드 → 파일에서 빌드**에서 Dockerfile을 선택하면 빌드를 시작합니다. 완성한 이미지는 **로컬 이미지 → 실행**에서 실행합니다. Compose는 파일 읽기를 승인하고, 환경 파일을 선택하거나 필요한 값을 입력한 뒤 구성을 확인합니다. 같은 프로젝트를 재빌드할 때 실행 미리보기에서 재사용할 볼륨과 네트워크를 확인할 수 있습니다. [Compose 작업 순서와 지원 범위](docs/USER_GUIDE.md#dockerfile과-compose)
 
 바로 실행해 볼 수 있는 [Node.js 웹 서버 예제](examples/basic-web/README.md)를 제공합니다. `Dockerfile`·`compose.yaml`·`server.mjs`·`.dockerignore`를 같은 폴더에 두고 선택하세요.
 
@@ -51,7 +51,7 @@ docker buildx version
 
 ## 개발
 
-Node.js 24/Corepack?pnpm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK가 필요합니다.
+Node.js 24, Corepack·pnpm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK가 필요합니다.
 
 ```powershell
 corepack pnpm install --frozen-lockfile --ignore-scripts
