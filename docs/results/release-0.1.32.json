@@ -118,5 +118,17 @@
       ]
     }
   },
-  "websitePublished": false
+  "websitePublished": true,
+  "website": {
+    "url": "https://seo-gali.github.io/dockslate/",
+    "run": {
+      "id": 48291160415,
+      "url": "https://github.com/seo-gali/dockslate/actions/runs/48291160415",
+      "sourceCommit": "9ba4e3410d354c2a27c57d9b9007337e348faf72",
+      "conclusion": "success"
+    },
+    "verifiedDownloads": 4,
+    "legacyLicenseRoutes": 58,
+    "verifiedNoticeRoutes": 2
+  }
 }
