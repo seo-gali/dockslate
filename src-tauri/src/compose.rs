@@ -20,6 +20,7 @@ const FILE_LIMIT: u64 = 1024 * 1024;
 const OUTPUT_LIMIT: usize = 2 * 1024 * 1024;
 const CONTEXT_FILES: usize = 20_000;
 const CONTEXT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const SOURCE_LABEL: &str = "io.dockslate.compose.source";
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static STORE: OnceLock<Mutex<Option<Selection>>> = OnceLock::new();
 static JOB: OnceLock<Mutex<Option<Value>>> = OnceLock::new();
@@ -42,6 +43,7 @@ struct Selection {
 #[derive(Clone)]
 struct Prepared {
     engine_id: String,
+    source_id: String,
     config: Value,
     summary: Value,
     contexts: Vec<PathBuf>,
@@ -54,6 +56,12 @@ struct RunPreview {
     config: Value,
     images: Vec<(String, String)>,
     image_ids: Vec<String>,
+    existing: ExistingProject,
+}
+#[derive(Default, PartialEq)]
+struct ExistingProject {
+    containers: BTreeSet<String>,
+    resources: BTreeMap<(String, String), Value>,
 }
 fn store() -> &'static Mutex<Option<Selection>> {
     STORE.get_or_init(|| Mutex::new(None))
@@ -222,7 +230,7 @@ pub fn pick_file(kind: String) -> Result<Value, String> {
             return Err("가져오기 작업이 진행 중입니다.".into());
         }
         *guard = Some(Selection {
-            project: format!("dockslate-import-{id}"),
+            project: format!("dockslate-import-{}", &source_id(&file)?[..32]),
             token: id,
             file,
             root,
@@ -680,7 +688,6 @@ fn command(
                 "--no-build",
                 "--pull",
                 "never",
-                "--no-recreate",
             ]
             .into_iter()
             .map(String::from),
@@ -747,7 +754,11 @@ fn keys(value: &Value, allowed: &[&str], location: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn labels(value: &mut Value, id: &str) -> Result<(), String> {
+fn source_id(path: &Path) -> Result<String, String> {
+    crate::builds::content_sha256(display(path)?.as_bytes())
+}
+
+fn labels(value: &mut Value, source: &str) -> Result<(), String> {
     if value.is_null() {
         *value = json!({});
     }
@@ -760,7 +771,7 @@ fn labels(value: &mut Value, id: &str) -> Result<(), String> {
     {
         return Err("Compose 또는 DockSlate 소유권 라벨은 직접 지정할 수 없습니다.".into());
     }
-    labels.insert("io.dockslate.import".into(), json!(id));
+    labels.insert(SOURCE_LABEL.into(), json!(source));
     Ok(())
 }
 fn relative(root: &Path, path: &str) -> Result<PathBuf, String> {
@@ -801,6 +812,7 @@ fn normalize(
         "Compose",
     )?;
     config["name"] = json!(selection.project);
+    let source_id = source_id(&selection.file)?;
     let mut contexts = Vec::<PathBuf>::new();
     let mut summaries = Vec::new();
     let mut has_build = false;
@@ -1006,7 +1018,7 @@ fn normalize(
                 )?;
             }
         }
-        labels(&mut service["labels"], &selection.token)?;
+        labels(&mut service["labels"], &source_id)?;
         summaries.push(service_summary(name, service, build_summary));
     }
     let mut resources = Vec::new();
@@ -1060,13 +1072,13 @@ fn normalize(
                     return Err("볼륨 또는 네트워크의 실제 이름을 확인하세요.".into());
                 }
                 value["name"] = json!(owned);
-                labels(&mut value["labels"], &selection.token)?;
+                labels(&mut value["labels"], &source_id)?;
                 resources.push(json!({"kind":category,"key":name,"name":owned}));
             }
         }
     }
     let (fingerprint, _) = context_snapshot(&contexts)?;
-    let mut warnings = vec!["기존 프로젝트·이미지·리소스와 이름이 충돌하면 중단합니다."];
+    let mut warnings = Vec::new();
     if has_build {
         warnings.push("빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요.");
     }
@@ -1082,6 +1094,7 @@ fn normalize(
     let summary = json!({"token":selection.token,"path":display(&selection.file)?,"contextPath":display(&selection.root)?,"project":selection.project,"engineId":engine_id,"services":summaries,"resources":resources,"hasBuild":has_build,"contextFingerprint":fingerprint,"warnings":warnings});
     Ok(Prepared {
         engine_id: engine_id.into(),
+        source_id,
         config,
         summary,
         contexts,
@@ -1149,20 +1162,55 @@ fn context_snapshot(contexts: &[PathBuf]) -> Result<(String, Vec<File>), String>
         pins,
     ))
 }
-fn no_collisions(
-    prepared: &Prepared,
-    client: &crate::docker::Client,
-    project: &str,
-    check_images: bool,
-) -> Result<(), String> {
+fn verify_project_engine(prepared: &Prepared, client: &crate::docker::Client) -> Result<(), String> {
     if client.identity != prepared.engine_id {
         return Err("The selected Docker engine changed. Select the file again.".into());
     }
-    verify(client)?;
-    let (containers, networks, volumes, images) = std::thread::scope(|scope| {
+    verify(client)
+}
+
+fn verify_build_tags(
+    prepared: &Prepared,
+    client: &crate::docker::Client,
+    project: &str,
+) -> Result<(), String> {
+    verify_project_engine(prepared, client)?;
+    let services = prepared.config["services"]
+        .as_object()
+        .ok_or("서비스 구성을 확인할 수 없습니다.")?;
+    for (name, service) in services.iter().filter(|(_, value)| !value["build"].is_null()) {
+        let reference = text(service, "image");
+        let Some(image) = inspect_image(client, reference)? else {
+            continue;
+        };
+        let labels = &image["Config"]["Labels"];
+        let source = text(labels, SOURCE_LABEL);
+        if text(labels, "com.docker.compose.project") != project
+            || !(source == prepared.source_id
+                || (source.is_empty() && text(labels, "com.docker.compose.service") == name))
+        {
+            return Err(format!("이미지 태그 {reference}을(를) 다른 빌드가 사용 중입니다. Compose에서 이 서비스의 이미지 이름을 바꾼 뒤 다시 확인하세요."));
+        }
+    }
+    Ok(())
+}
+
+fn legacy_import(labels: &Value) -> bool {
+    let token = text(labels, "io.dockslate.import");
+    matches!(token.len(), 32 | 64) && token.bytes().all(|digit| digit.is_ascii_hexdigit())
+}
+
+fn existing_project(
+    prepared: &Prepared,
+    client: &crate::docker::Client,
+    project: &str,
+    guest_file: &str,
+    root: &str,
+) -> Result<ExistingProject, String> {
+    verify_project_engine(prepared, client)?;
+    let (containers, networks, volumes) = std::thread::scope(|scope| {
         let containers = scope.spawn(|| client.containers());
         let networks = scope.spawn(|| client.json("GET", "/networks"));
-        let images = check_images.then(|| scope.spawn(|| client.json("GET", "/images/json?all=1")));
         let volumes = client.json("GET", "/volumes");
         (
             containers
@@ -1172,75 +1220,70 @@ fn no_collisions(
                 .join()
                 .unwrap_or_else(|_| Err("Compose network check worker failed.".into())),
             volumes,
-            images.map(|worker| {
-                worker
-                    .join()
-                    .unwrap_or_else(|_| Err("Compose image check worker failed.".into()))
-            }),
         )
     });
-    if containers?.iter().any(|value| {
-        text(&value["Labels"], "com.docker.compose.project") == project
-            || value["Names"].as_array().is_some_and(|names| {
+    let mut existing = ExistingProject::default();
+    let services = prepared.config["services"]
+        .as_object()
+        .ok_or("서비스 구성을 확인할 수 없습니다.")?;
+    let prefix = format!("{project}-");
+    for container in containers? {
+        let labels = &container["Labels"];
+        let source = text(labels, SOURCE_LABEL);
+        let same_project = text(labels, "com.docker.compose.project") == project;
+        let same_source = source == prepared.source_id
+            || (source.is_empty()
+                && text(labels, "com.docker.compose.project.working_dir") == root
+                && (legacy_import(labels)
+                    || text(labels, "com.docker.compose.project.config_files") == guest_file));
+        if same_project && same_source {
+            if services.contains_key(text(labels, "com.docker.compose.service"))
+                && text(labels, "com.docker.compose.oneoff") != "True"
+            {
+                existing.containers.insert(text(&container, "Id").into());
+            }
+        } else if same_project
+            || container["Names"].as_array().is_some_and(|names| {
                 names.iter().filter_map(Value::as_str).any(|name| {
-                    name.trim_start_matches('/')
-                        .starts_with(&format!("{project}-"))
-                        || prepared.config["services"]
-                            .as_object()
-                            .is_some_and(|services| {
-                                services.values().any(|service| {
-                                    text(service, "container_name") == name.trim_start_matches('/')
-                                })
-                            })
+                    let name = name.trim_start_matches('/');
+                    name.starts_with(&prefix)
+                        || services.values().any(|service| text(service, "container_name") == name)
                 })
             })
-    }) {
-        return Err("동일한 프로젝트 이름의 컨테이너가 이미 있습니다. 기존 프로젝트를 변경하지 않도록 가져오기를 중단했습니다. 파일을 다시 선택하세요.".into());
+        {
+            return Err("같은 이름을 쓰는 다른 Compose 프로젝트 또는 컨테이너가 있습니다. 프로젝트나 컨테이너 이름을 확인하세요.".into());
+        }
     }
     let networks = networks?;
     let volumes = volumes?;
-    let mut names: Vec<_> = prepared.summary["resources"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|value| value["name"].as_str())
-        .collect();
-    names.sort_unstable();
-    names.dedup();
-    for values in [networks.as_array(), volumes["Volumes"].as_array()]
-        .into_iter()
-        .flatten()
-    {
-        if values.iter().any(|value| {
-            text(&value["Labels"], "com.docker.compose.project") == project
-                || names.binary_search(&text(value, "Name")).is_ok()
-        }) {
-            return Err("가져올 볼륨 또는 네트워크 이름이 이미 사용 중입니다. 기존 데이터를 보존하기 위해 중단했습니다.".into());
-        }
-    }
-    if check_images {
-        let images = images.ok_or("Compose image check was not scheduled.")??;
-        for service in prepared.config["services"]
-            .as_object()
-            .ok_or("서비스 구성을 확인할 수 없습니다.")?
-            .values()
-            .filter(|value| !value["build"].is_null())
+    let networks = networks.as_array().ok_or("네트워크 목록을 확인할 수 없습니다.")?;
+    for resource in prepared.summary["resources"].as_array().into_iter().flatten() {
+        let (kind, key, name) = (text(resource, "kind"), text(resource, "key"), text(resource, "name"));
+        let (listed, driver, label, title) = if kind == "volumes" {
+            (volumes["Volumes"].as_array().map_or(&[][..], Vec::as_slice), "local", "com.docker.compose.volume", "볼륨")
+        } else {
+            (networks.as_slice(), "bridge", "com.docker.compose.network", "네트워크")
+        };
+        let mut matches = listed.iter().filter(|resource| text(resource, "Name") == name);
+        let Some(current) = matches.next() else { continue };
+        let labels = &current["Labels"];
+        let source = text(labels, SOURCE_LABEL);
+        if matches.next().is_some()
+            || text(current, "Driver") != driver
+            || text(labels, "com.docker.compose.project") != project
+            || text(labels, label) != key
+            || !(source == prepared.source_id
+                || (source.is_empty()
+                    && (legacy_import(labels) || !existing.containers.is_empty())))
         {
-            if images
-                .as_array()
-                .ok_or("로컬 이미지 목록을 확인할 수 없습니다.")?
-                .iter()
-                .any(|image| {
-                    image["RepoTags"]
-                        .as_array()
-                        .is_some_and(|tags| tags.iter().any(|tag| tag == &service["image"]))
-                })
-            {
-                return Err("가져오기 이미지 태그가 이미 있습니다. 기존 이미지를 덮어쓰지 않도록 파일을 다시 선택하세요.".into());
-            }
+            return Err(format!("{title} {name}을(를) 다른 프로젝트가 사용 중이거나 소유권을 확인할 수 없습니다. Compose의 리소스 이름을 확인하세요."));
         }
+        existing.resources.insert(
+            (kind.into(), key.into()),
+            json!([current["Id"], current["Name"], current["CreatedAt"], current["Labels"], current["Driver"], current["Mountpoint"], current["Options"]]),
+        );
     }
-    Ok(())
+    Ok(existing)
 }
 pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> Result<Value, String> {
     if !approved {
@@ -1296,7 +1339,6 @@ pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> 
     let prepared = normalize(selection, &client.identity, config, |path| {
         client.transport.build_path(&display(path)?)
     })?;
-    no_collisions(&prepared, &client, &selection.project, true)?;
     let result = prepared.summary.clone();
     selection.prepared = Some(prepared);
     selection.run = None;
@@ -1677,14 +1719,11 @@ pub fn build_start(id: String) -> Result<Value, String> {
             .as_ref()
             .ok_or("Compose 미리보기를 먼저 확인하세요.")?
             .clone();
-        if selection.built {
-            return Err("이미 빌드한 가져오기입니다. 실행 미리보기를 확인하세요.".into());
-        }
         if !prepared.has_build {
             return Err("빌드할 서비스가 없습니다. 실행 미리보기를 여세요.".into());
         }
         let client = crate::docker::connected()?;
-        no_collisions(&prepared, &client, &selection.project, true)?;
+        verify_build_tags(&prepared, &client, &selection.project)?;
         let (fingerprint, pins) = context_snapshot(&prepared.contexts)?;
         if fingerprint != prepared.fingerprint {
             return Err("빌드 폴더가 미리보기 이후 변경되었습니다. 파일을 다시 선택하세요.".into());
@@ -1695,6 +1734,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
         replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config).map_err(|_| "빌드 구성을 준비할 수 없습니다.")?;
         selection.run = None;
+        selection.built = false;
         let job_id = token()?;
         drop(guard);
         launch(job_id, "build", project.clone(), move || {
@@ -1704,7 +1744,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
             else {
                 return Err("Compose 빌드 계획을 가져오지 못했습니다.".into());
             };
-            let definition: Value = serde_json::from_slice(&plan)
+            let mut definition: Value = serde_json::from_slice(&plan)
                 .map_err(|_| "Compose가 올바른 JSON 빌드 계획을 반환하지 않았습니다.")?;
             if !definition["group"]["default"]["targets"]
                 .as_array()
@@ -1712,7 +1752,13 @@ pub fn build_start(id: String) -> Result<Value, String> {
             {
                 return Err("Compose 빌드 계획에 빌드할 서비스가 없습니다.".into());
             }
-            command(&client, &root, &project, &plan, "build", None, &[])?;
+            for target in definition["target"].as_object_mut().ok_or("Compose 빌드 대상이 없습니다.")?.values_mut() {
+                target["labels"][SOURCE_LABEL] = json!(prepared.source_id);
+                target["labels"]["com.docker.compose.project"] = json!(project);
+            }
+            let definition = serde_json::to_vec(&definition).map_err(|_| "빌드 계획을 준비할 수 없습니다.")?;
+            verify_build_tags(&prepared, &client, &project)?;
+            command(&client, &root, &project, &definition, "build", None, &[])?;
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
                 return Err("빌드 중 소스 폴더가 변경되었습니다. 실행을 차단했습니다. 파일을 다시 선택하세요.".into());
@@ -1729,15 +1775,18 @@ pub fn build_start(id: String) -> Result<Value, String> {
     }
     outcome
 }
-fn image_id(client: &crate::docker::Client, reference: &str) -> Result<Option<String>, String> {
-    let image = match client.json("GET", &format!("/images/{}/json", encode(reference))) {
-        Ok(image) => image,
-        Err(error) if error.starts_with("Docker HTTP 404:") => return Ok(None),
-        Err(error) => {
-            return Err(format!(
+fn inspect_image(client: &crate::docker::Client, reference: &str) -> Result<Option<Value>, String> {
+    match client.json("GET", &format!("/images/{}/json", encode(reference))) {
+        Ok(image) => Ok(Some(image)),
+        Err(error) if error.starts_with("Docker HTTP 404:") => Ok(None),
+        Err(error) => Err(format!(
                 "서비스 이미지를 조회하지 못했습니다 ({reference}). {error}"
-            ))
-        }
+            )),
+    }
+}
+fn image_id(client: &crate::docker::Client, reference: &str) -> Result<Option<String>, String> {
+    let Some(image) = inspect_image(client, reference)? else {
+        return Ok(None);
     };
     let id = text(&image, "Id");
     if id.len() != 71
@@ -1814,7 +1863,7 @@ pub fn pull_start(id: String, references: Vec<String>) -> Result<Value, String> 
             return Err("Compose 빌드를 먼저 완료하세요.".into());
         }
         let client = crate::docker::connected()?;
-        no_collisions(prepared, &client, &selection.project, false)?;
+        verify_project_engine(prepared, &client)?;
         let services = prepared.config["services"]
             .as_object()
             .ok_or("서비스 구성이 없습니다.")?;
@@ -1882,7 +1931,9 @@ pub fn run_preview(id: String) -> Result<Value, String> {
         return Err("Compose 빌드를 먼저 완료하세요.".into());
     }
     let client = crate::docker::connected()?;
-    no_collisions(prepared, &client, &selection.project, false)?;
+    let root = client.transport.build_path(&display(&selection.root)?)?;
+    let guest_file = client.transport.build_path(&display(&selection.file)?)?;
+    let existing = existing_project(prepared, &client, &selection.project, &guest_file, &root)?;
     if context_snapshot(&prepared.contexts)?.0 != prepared.fingerprint {
         return Err("빌드 폴더가 변경되었습니다. 파일을 다시 선택하고 빌드하세요.".into());
     }
@@ -1895,6 +1946,9 @@ pub fn run_preview(id: String) -> Result<Value, String> {
         return Ok(json!({"missingImages":missing}));
     }
     let mut config = prepared.config.clone();
+    for (kind, key) in existing.resources.keys() {
+        config[kind][key] = json!({"name":config[kind][key]["name"],"external":true});
+    }
     let image_ids: Vec<_> = images
         .values()
         .cloned()
@@ -1917,16 +1971,24 @@ pub fn run_preview(id: String) -> Result<Value, String> {
     }
     let approval = token()?;
     let mut result = prepared.summary.clone();
+    if let Some(resources) = result["resources"].as_array_mut() {
+        for resource in resources {
+            let key = (text(resource, "kind").into(), text(resource, "key").into());
+            resource["reuse"] = json!(existing.resources.contains_key(&key));
+        }
+    }
+    result["updatesExistingServices"] = json!(!existing.containers.is_empty());
     result["previewToken"] = json!(approval);
     result["imageIds"] = json!(image_ids);
     result["expiresInSeconds"] = json!(120);
-    result["impact"] = json!("표시된 서비스 컨테이너와 새 프로젝트 볼륨·네트워크를 만들고 즉시 시작합니다. 공개 포트로 접근할 수 있습니다. 컨테이너 시작 명령과 환경은 선택한 Compose 구성대로 실행하며 이미지는 자동으로 내려받지 않습니다. 실패 시 일부 리소스가 남을 수 있습니다.");
+    result["impact"] = json!("서비스를 생성하거나 업데이트하고 시작합니다. 변경된 서비스 컨테이너는 재생성될 수 있습니다. 재사용으로 표시된 볼륨 데이터와 네트워크 설정은 유지됩니다. 공개 포트로 접근할 수 있으며 이미지는 자동으로 내려받지 않습니다. 실패 시 일부 변경이 남을 수 있습니다.");
     selection.run = Some(RunPreview {
         token: approval,
         created: Instant::now(),
         config,
         images: images.into_iter().collect(),
         image_ids,
+        existing,
     });
     Ok(result)
 }
@@ -1961,7 +2023,12 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
             .ok_or("가져오기 구성이 없습니다.")?
             .clone();
         let client = crate::docker::connected()?;
-        no_collisions(&prepared, &client, &selection.project, false)?;
+        let root = client.transport.build_path(&display(&selection.root)?)?;
+        let guest_file = client.transport.build_path(&display(&selection.file)?)?;
+        let project = selection.project.clone();
+        if existing_project(&prepared, &client, &project, &guest_file, &root)? != run.existing {
+            return Err("실행 대상이 승인 이후 변경되었습니다. 실행 미리보기를 다시 확인하세요.".into());
+        }
         let (fingerprint, pins) = context_snapshot(&prepared.contexts)?;
         if fingerprint != prepared.fingerprint {
             return Err("소스 폴더가 변경되었습니다. 파일을 다시 선택하고 빌드하세요.".into());
@@ -1979,8 +2046,6 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
                 return Err("승인한 로컬 이미지가 없어졌습니다. 실행을 중단했습니다.".into());
             }
         }
-        let root = client.transport.build_path(&display(&selection.root)?)?;
-        let project = selection.project.clone();
         let mut config = run.config;
         replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config).map_err(|_| "실행 구성을 준비할 수 없습니다.")?;
@@ -1988,7 +2053,9 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
         drop(guard);
         launch(job_id, "run", project.clone(), move || {
             let _pins = pins;
-            no_collisions(&prepared, &client, &project, false)?;
+            if existing_project(&prepared, &client, &project, &guest_file, &root)? != run.existing {
+                return Err("실행 대상이 승인 이후 변경되었습니다. 실행 미리보기를 다시 확인하세요.".into());
+            }
             command(&client, &root, &project, &config, "up", None, &[])?;
             let expected = prepared.config["services"]
                 .as_object()
@@ -2000,8 +2067,8 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
                     .filter(|container| {
                         text(&container["Labels"], "com.docker.compose.project") == project
                             && text(&container["Labels"], "com.docker.compose.service") == service
-                            && container["Labels"]["io.dockslate.import"]
-                                == prepared.summary["token"]
+                            && container["Labels"][SOURCE_LABEL] == prepared.source_id
+                            && text(&container["Labels"], "com.docker.compose.oneoff") != "True"
                     })
                     .count();
                 if matches != 1 {
@@ -2097,7 +2164,7 @@ mod picker {
                 let filter: Vec<u16> = if compose {
                     "Compose (*.yaml;*.yml)\0*.yaml;*.yml\0\0"
                 } else if environment {
-                    "Environment files\0*.env;.env;.env.*\0All files\0*.*\0\0"
+                    "Environment files (*.env; .env.*; *.env.*)\0*.env;.env;.env.*;*.env.*\0All files\0*.*\0\0"
                 } else {
                     "Dockerfile\0Dockerfile*;*.dockerfile\0All files\0*.*\0\0"
                 }

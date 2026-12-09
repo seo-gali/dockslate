@@ -25,7 +25,7 @@ export interface ComposePreview {
   hasBuild: boolean;
   contextFingerprint: string;
   services: ComposeService[];
-  resources: { kind: string; key: string; name: string }[];
+  resources: { kind: string; key: string; name: string; reuse?: boolean }[];
   warnings: string[];
 }
 
@@ -34,6 +34,7 @@ export interface ComposeRunPreview extends ComposePreview {
   imageIds: string[];
   expiresInSeconds: number;
   impact: string;
+  updatesExistingServices: boolean;
 }
 
 export interface ComposeJob {

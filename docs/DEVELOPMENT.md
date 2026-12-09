@@ -69,6 +69,7 @@ node scripts/release-windows.mjs publish 0.1.30 --approve <approvalSha256> --sca
 버전별 릴리스 요청 파일로 고정 workflow를 시작하며, 사이트 전환 커밋에서 요청 파일을 제거합니다. 다운로드나 업로드가 중단되면 같은 명령을 다시 실행합니다. Actions 실행 환경의 일시적 오류는 해당 실행을 다시 시작한 뒤 `build`를 재실행합니다. 후보를 확정하기 전에 코드 수정이 필요하면 수정 사항을 커밋한 뒤 같은 버전의 `build`를 실행합니다. 이미 올라간 일치 파일은 재사용합니다.
 
 격리된 로컬 Git 원격과 GitHub 응답으로 흐름을 확인하려면 `node scripts/verify-release-automation.mjs`를 실행합니다. 결과는 `.analysis/release-automation-e2e.json`에 저장합니다.
+실제 Compose 재빌드는 전용 엔진에 연결한 격리된 Windows 앱 세션에서 `node scripts/verify-compose-rebuild.mjs <세션.json> --isolated-fixture`로 검증합니다. 세션은 `.analysis/compose-rebuild-webview-*`의 전용 WebView 프로필·로컬 디버깅 포트 파일·앱 경로와 SHA-256·PID를 기록해야 합니다. 스크립트는 기존 WSL 파일로 외부 이미지 다운로드 없이 테스트 이미지를 빌드하고, 환경 파일 적용·볼륨 내용 및 네트워크 ID 유지·다른 프로젝트의 이름 충돌 차단을 검사합니다. 결과는 `.analysis/compose-rebuild-e2e.json`에 저장합니다.
 
 ## 디렉터리
 
