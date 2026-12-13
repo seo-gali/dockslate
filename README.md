@@ -1,67 +1,59 @@
 # DockSlate
 
-Windows에서 Docker 컨테이너를 관리하는 데스크톱 앱입니다. 전용 WSL 2 엔진을 준비하고, 이미지 다운로드부터 Dockerfile·Compose 빌드와 컨테이너 실행까지 한 화면에서 작업합니다. Docker Desktop을 따로 설치할 필요가 없습니다.
+Windows용 Docker 컨테이너 관리 앱
 
-**[공식 웹사이트 · 다운로드](https://seo-gali.github.io/dockslate/)**
+**[Windows 다운로드](https://seo-gali.github.io/dockslate/#download)** · [빠른 시작](https://seo-gali.github.io/dockslate/guide.html) · [사용 가이드 영상](https://youtu.be/EbL7LkbNrPY) · [전체 문서](docs/README.md)
 
-## 사용 가이드 영상
+현재 배포본은 **0.1.33 미서명 개발판**입니다. [백신 검사 미완료](docs/results/virustotal-0.1.33.json) · [파일별 SHA-256](https://github.com/seo-gali/dockslate/releases/download/v0.1.33/SHA256SUMS.txt)
 
-[![DockSlate 데모 — YouTube에서 재생](https://i.ytimg.com/vi/EbL7LkbNrPY/hqdefault.jpg)](https://youtu.be/EbL7LkbNrPY)
+## 설치
 
-[▶ YouTube에서 가이드 영상 보기](https://youtu.be/EbL7LkbNrPY)
+Windows 11 x64 · WSL 2.4.10 이상 · WebView2 · 최초 엔진 설치 시 인터넷 연결
 
-## 주요 기능
-
-| 작업 | 할 수 있는 일 |
+| 패키지 | 처음 실행할 때 |
 | --- | --- |
-| 컨테이너 | 개별·일괄 시작·중지·재시작, 로그·터미널·파일 확인, 이름·포트·연결 수정 |
-| 프로젝트 실행 | Compose 프로젝트 전체를 의존 순서로 시작하고 역순으로 중지, 순서를 지켜 재시작 |
-| 이미지 | Docker Hub 검색·다운로드, 로컬 이미지 실행·삭제 |
-| 빌드 | Dockerfile 이미지 빌드, Compose 프로젝트 빌드·실행 |
-| 리소스 | 볼륨·네트워크 관리, Docker 사용량 확인·선택 정리, WSL 디스크 조회 |
-| Windows 포트 | 신규 엔진에서 WSL NAT의 전체 IPv4 주소에 게시한 TCP 포트를 LAN으로 자동 전달. 설정에서 상태, 충돌, 포트별 예외와 방화벽 승인 확인 |
+| 설치판 EXE | 설치 중 전용 엔진을 확인합니다. 엔진이 없으면 설치 조건을 검사하고 승인 창을 엽니다. |
+| 포터블 ZIP | 압축을 모두 풀고 `DockSlate.exe`를 실행합니다. 엔진이 없으면 **Docker Engine 설치…**를 누릅니다. `bin`과 `libexec` 폴더는 그대로 두세요. |
 
-외부 터미널에서 실행한 Docker·Compose 변경도 연결된 엔진의 이벤트를 받아 목록에 반영합니다. 설정에서 엔진 자동 시작과 Windows 로그인 시 앱 열기를 각각 선택할 수 있습니다.
+새 엔진을 설치하려면 대상과 영향을 확인하고 승인란에 체크한 뒤 **설치 및 시작 승인**을 누릅니다. 기존 엔진은 재사용합니다.
 
-## 시작하기
+> **완전 삭제 주의**
+>
+> 업데이트와 앱 재설치는 데이터를 유지합니다. Windows 앱 제거에서 완전 삭제를 승인하면 전용 WSL 배포판과 디스크, 컨테이너, 이미지, 볼륨, 설정을 복구할 수 없습니다. [제거 범위](docs/USER_GUIDE.md#업데이트재설치완전-삭제)
 
-**Windows 11 x64 · WSL 2.4.10 이상 · WebView2**가 필요합니다. 최초 엔진 설치에는 인터넷 연결이 필요합니다.
+## 첫 컨테이너 실행
 
-1. 설치 파일을 실행하고 엔진 준비 화면에서 설치 대상과 영향을 확인해 승인합니다. 포터블은 ZIP 전체를 풀고 `DockSlate.exe`를 실행합니다.
-2. **이미지 → Docker Hub**에서 이미지를 검색해 내려받습니다.
-3. **로컬 이미지 → 실행**에서 이름·포트·연결을 확인하고 컨테이너를 생성합니다. **컨테이너** 목록의 이름을 누르면 로그·터미널·파일을 확인할 수 있습니다.
+1. **이미지 → Docker Hub**에서 이미지를 검색하고 결과 행의 **선택**을 누릅니다.
+2. 이미지 이름과 태그를 확인한 뒤 **Pull 실행**을 누릅니다.
+3. **로컬 이미지**에서 해당 행의 **실행**을 누르고 포트를 설정한 뒤 **컨테이너 생성 및 실행**을 누릅니다.
+4. **컨테이너**에서 이름을 클릭해 상태, 로그, 터미널과 파일을 확인합니다.
 
-포터블의 `bin`·`libexec` 폴더는 실행 파일과 함께 유지하세요. 앱 업데이트·같은 버전 앱 재설치는 기존 데이터를 유지합니다. Windows 앱 제거에서 완전 삭제를 승인하면 전용 WSL·컨테이너·이미지·볼륨·`ext4.vhdx`와 설정을 제거하며 복구할 수 없습니다.
+## 프로젝트 빌드
 
-### Dockerfile·Compose 실행
+**빌드 → 파일에서 빌드**에서 시작합니다. [Node.js 웹 서버 예제](examples/basic-web/README.md)
 
-**빌드 → 파일에서 빌드**에서 Dockerfile을 선택하면 빌드를 시작합니다. 완성한 이미지는 **로컬 이미지 → 실행**에서 실행합니다. Compose는 파일 읽기를 승인하고, 환경 파일을 선택하거나 필요한 값을 입력한 뒤 구성을 확인합니다. 같은 프로젝트를 재빌드할 때 실행 미리보기에서 재사용할 볼륨과 네트워크를 확인할 수 있습니다. [Compose 작업 순서와 지원 범위](docs/USER_GUIDE.md#dockerfile과-compose)
+- **Dockerfile 선택**으로 빌드한 이미지는 **로컬 이미지**에서 실행합니다.
+- **Compose 파일 선택** 후 참조 파일 읽기를 승인하고 **구성 확인**을 누릅니다. 필요한 경우 환경 파일을 선택하거나 필수 값을 입력합니다. 빌드할 서비스가 있을 때만 **Compose 빌드**를 누릅니다.
+- **실행 미리보기**에서 서비스, 포트와 재사용할 리소스를 확인합니다. 같은 프로젝트에서 **서비스 업데이트 및 시작**을 승인하면 변경된 컨테이너가 교체될 수 있습니다.
 
-바로 실행해 볼 수 있는 [Node.js 웹 서버 예제](examples/basic-web/README.md)를 제공합니다. `Dockerfile`·`compose.yaml`·`server.mjs`·`.dockerignore`를 같은 폴더에 두고 선택하세요.
+## 작업별 안내
 
-### 터미널에서도 사용하기
-
-설치 후 새 PowerShell·CMD에서 Docker CLI를 사용할 수 있습니다. 포터블에서는 `bin\docker.exe`를 실행합니다.
-
-```powershell
-docker ps
-docker compose version
-docker buildx version
-```
+| 작업 | 문서 |
+| --- | --- |
+| 컨테이너 일괄 제어, Compose 프로젝트 시작·중지 | [이미지와 컨테이너](docs/USER_GUIDE.md#이미지와-컨테이너) |
+| 환경 변수, 재빌드, 지원 범위 | [Dockerfile과 Compose](docs/USER_GUIDE.md#dockerfile과-compose) |
+| LAN 접속, 포트 충돌, 방화벽 승인 | [Windows 포트 전달](docs/USER_GUIDE.md#windows-포트-전달) |
+| 볼륨, 네트워크, WSL 디스크 | [리소스와 디스크](docs/USER_GUIDE.md#리소스와-디스크) |
+| 자동 시작, 엔진 설정 | [설치와 엔진](docs/USER_GUIDE.md#설치와-엔진) |
+| 터미널에서 Docker 명령 사용 | [Windows CLI](docs/USER_GUIDE.md#표화면-설정과-cli) |
 
 ## 개발
 
-Node.js 24, Corepack·pnpm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK가 필요합니다.
+Node.js 24, Corepack, pnpm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK가 필요합니다.
 
 ```powershell
 corepack pnpm install --frozen-lockfile --ignore-scripts
 .\scripts\desktop.ps1 -Mode dev
 ```
 
-앱 빌드는 `.\scripts\desktop.ps1 -Mode build`, 사이트 빌드는 `corepack pnpm run build:site`입니다. [개발·빌드 안내](docs/DEVELOPMENT.md)에서 디렉터리 구성과 패키징 방법을 확인할 수 있습니다.
-
-## 문서와 배포 상태
-
-[문서 안내](docs/README.md)에 상세 사용법, 지원 범위, 배포·보안 상태와 검증 기록을 모았습니다. 현재 배포본은 **0.1.33 미서명 개발 버전**이며 백신 검사는 미완료입니다.
-
-Moby 기반 Docker Engine은 엔진 사용료가 없습니다. Docker Hub·컨테이너 이미지·외부 서비스에는 각각의 이용 조건이 적용됩니다. 구성 요소별 조건과 소스 제공은 [타사 라이선스 고지](licenses/THIRD_PARTY_NOTICES.md)를 확인하세요.
+[개발·빌드](docs/DEVELOPMENT.md) · [사이트 빌드](docs/PAGES.md) · [구현·검증 현황](docs/REQUEST_STATUS.md) · [타사 라이선스](licenses/THIRD_PARTY_NOTICES.md)
