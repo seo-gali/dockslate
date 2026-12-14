@@ -28,6 +28,8 @@ const listeners: (() => void)[][] = queryCommands.map(() => []);
 let initialized = false, revision = 0;
 let dashboardRequest: Promise<void> | null = null;
 let metricsGeneration = 0;
+let metricSnapshotPending = false;
+const metricChanges = definitions[containersIndex][1];
 function subscribe(list: (() => void)[], listener: () => void) {
   list.push(listener);
   return () => { const index = list.indexOf(listener); if (index >= 0) list.splice(index, 1); };
@@ -51,12 +53,25 @@ export function useContainerMetrics(enabled = true) {
   const subscribe = useCallback((listener: () => void) => enabled ? subscribeMetrics(listener) : () => {}, [enabled]);
   const value = useSyncExternalStore(subscribe, getMetrics, getMetrics);
   useEffect(() => {
-    if (!enabled || !initialized) return;
-    const error = queries[engineIndex].error ?? queries[containersIndex].error;
-    if (error) publishMetrics({ ...metricState, loading: false, error });
-    else void measureContainers((queries[containersIndex].data as Container[]) ?? [], (queries[engineIndex].data as EngineStatus | null)?.state === 'connected', ++metricsGeneration);
+    if (!enabled || !initialized || metricSnapshotPending || (pendingChanges & metricChanges)) return;
+    measureCurrentContainers(++metricsGeneration);
   }, [enabled]);
   return value;
+}
+
+function beginMetricSnapshot() {
+  metricSnapshotPending = true;
+  return ++metricsGeneration;
+}
+function finishMetricSnapshot(generation: number) {
+  if (generation !== metricsGeneration) return;
+  metricSnapshotPending = false;
+  if (!(pendingChanges & metricChanges)) measureCurrentContainers(generation);
+}
+function measureCurrentContainers(generation: number) {
+  const error = queries[engineIndex].error ?? queries[containersIndex].error;
+  if (error) publishMetrics({ ...metricState, loading: false, error });
+  else void measureContainers((queries[containersIndex].data as Container[]) ?? [], (queries[engineIndex].data as EngineStatus | null)?.state === 'connected', generation);
 }
 
 let metricPending: { containers: Container[]; generation: number } | null = null;
@@ -119,7 +134,7 @@ export function updateContainerStatuses(updates: readonly { id: string; state?: 
 
 export function refreshDashboard(): Promise<void> {
   if (dashboardRequest) return dashboardRequest;
-  const generation = ++metricsGeneration;
+  const generation = beginMetricSnapshot();
   const includeWsl = listeners[wslIndex].length > 0;
   for (let index = 0; index < queryCommands.length; index++) {
     if (index === wslIndex && !includeWsl) continue;
@@ -139,8 +154,6 @@ export function refreshDashboard(): Promise<void> {
       }
       initialized = true;
       if (!queries[buildsIndex].loading) publish(buildsIndex, { ...queries[buildsIndex], revision });
-      if (!queries[engineIndex].error && !queries[containersIndex].error) void measureContainers((queries[containersIndex].data as Container[]) ?? [], (queries[engineIndex].data as EngineStatus | null)?.state === 'connected', generation);
-      else publishMetrics({ ...metricState, loading: false, error: queries[engineIndex].error ?? queries[containersIndex].error });
     } catch (failure) {
       const error = errorMessage(failure);
       for (let index = 0; index < dashboardCommands.length; index++) {
@@ -148,8 +161,10 @@ export function refreshDashboard(): Promise<void> {
         publish(index, { ...queries[index], loading: false, error });
       }
       initialized = true;
-      publishMetrics({ ...metricState, loading: false, error });
-    } finally { dashboardRequest = null; }
+    } finally {
+      dashboardRequest = null;
+      finishMetricSnapshot(generation);
+    }
   })();
   return dashboardRequest;
 }
@@ -175,7 +190,7 @@ export function refreshDockerChanges(mask: number): Promise<void> {
           return [{ command, index }];
         });
         const expected = targets.map(({ index }) => versions[index] = (versions[index] + 1) >>> 0);
-        const generation = changes & 17 ? ++metricsGeneration : metricsGeneration;
+        const generation = changes & metricChanges ? beginMetricSnapshot() : null;
         try {
           const snapshot = await backend('docker_events_snapshot', { mask: changes });
           const currentRevision = ++revision;
@@ -185,12 +200,10 @@ export function refreshDockerChanges(mask: number): Promise<void> {
             const error = !result || result.Err !== undefined || !Object.prototype.hasOwnProperty.call(result, 'Ok') ? result?.Err ?? 'Docker 변경 조회 결과에 이 항목이 없습니다.' : null;
             publish(index, { data: error ? queries[index].data : result!.Ok, error, loading: false, revision: currentRevision });
           });
-          if (changes & 17 && generation === metricsGeneration) {
-            if (!queries[engineIndex].error && !queries[containersIndex].error) void measureContainers((queries[containersIndex].data as Container[]) ?? [], (queries[engineIndex].data as EngineStatus | null)?.state === 'connected', generation);
-            else publishMetrics({ ...metricState, loading: false, error: queries[engineIndex].error ?? queries[containersIndex].error });
-          }
         } catch (failure) {
           targets.forEach(({ index }, position) => { if (versions[index] === expected[position]) publish(index, { ...queries[index], error: errorMessage(failure) }); });
+        } finally {
+          if (generation !== null) finishMetricSnapshot(generation);
         }
       }
     } finally { eventRequest = null; }
