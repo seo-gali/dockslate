@@ -5,7 +5,7 @@
     {
       "file": "pnpm-lock.yaml",
       "normalization": "LF",
-      "sha256": "f0d93700ef530ce421aaf0343a34fb89fab45ac256389fcb6e9a1bc3e74ac975"
+      "sha256": "efc5204338ffaf7861e9251cf0cf8fa03c06c69116c9c00ae04f7c92c355f291"
     },
     {
       "file": "src-tauri/Cargo.lock",
@@ -5210,7 +5210,7 @@
     {
       "ecosystem": "npm",
       "name": "vite",
-      "version": "7.3.7",
+      "version": "7.3.8",
       "license": "MIT",
       "scope": "build only",
       "texts": [
