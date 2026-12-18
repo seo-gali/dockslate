@@ -147,7 +147,7 @@ function updateCurrentDocs(tree, previous, version, unverified) {
     const source = tree.read(file);
     let inCurrent = false;
     const content = source.split('\n').map(line => {
-      if (line === '## 현재 공개 파일') inCurrent = true;
+      if (line.trimEnd() === '## 현재 공개 파일') inCurrent = true;
       else if (line.startsWith('## ')) inCurrent = false;
       const current = /현재 배포본은|현재 공개 배포본은|현재 파일·백신·원격 게시의 기준|개발판 고지|현재 공개판|현재 다운로드 버튼|다운로드 카드에 표시하고|현재 공개 \*\*|현재 \[0\.|공개 파일은 \*\*/.test(line);
       if (file === 'docs/REQUEST_STATUS.md' && inCurrent && /^\| \[백신 검사·공개 (승인|기록)\]/.test(line)) {
