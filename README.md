@@ -4,7 +4,7 @@ Windows용 Docker 컨테이너 관리 앱
 
 **[Windows 다운로드](https://seo-gali.github.io/dockslate/#download)** · [빠른 시작](https://seo-gali.github.io/dockslate/guide.html) · [사용 가이드 영상](https://youtu.be/EbL7LkbNrPY) · [전체 문서](docs/README.md)
 
-현재 배포본은 **0.1.33 미서명 개발판**입니다. [백신 검사 미완료](docs/results/virustotal-0.1.33.json) · [파일별 SHA-256](https://github.com/seo-gali/dockslate/releases/download/v0.1.33/SHA256SUMS.txt)
+현재 배포본은 **0.1.34 미서명 개발판**입니다. [백신 검사 미완료](docs/results/virustotal-0.1.34.json) · [파일별 SHA-256](https://github.com/seo-gali/dockslate/releases/download/v0.1.34/SHA256SUMS.txt)
 
 ## 설치
 
