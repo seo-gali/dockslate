@@ -124,6 +124,47 @@ fn docker_args() -> Vec<String> {
     .map(str::to_owned)
     .collect()
 }
+pub fn program_version(id: String, program: String) -> Result<String, String> {
+    let command: &[&str] = match program.as_str() {
+        "node" => &["node", "-v"],
+        "java" => &["java", "-version"],
+        "nginx" => &["nginx", "-v"],
+        "python3" | "python" | "dotnet" | "php" | "ruby" | "postgres" | "psql"
+        | "mysqld" | "mysql" | "mariadbd" | "redis-server" | "mongod" | "rustc"
+        | "npm" | "deno" | "bun" => &[program.as_str(), "--version"],
+        "go" => &["go", "version"],
+        _ => return Err("지원하지 않는 버전 확인 항목입니다.".into()),
+    };
+    let (client, _) = checked_container(&id)?;
+    client.transport.verify_tool_start()?;
+    let mut args = docker_args();
+    args.extend(["exec", "--", &id].into_iter().map(str::to_owned));
+    args.extend(command.iter().map(|arg| (*arg).to_owned()));
+    let output = crate::process::execute(
+        &wsl_program()?, &args, None, Duration::from_secs(10), 16 * 1024,
+    )?;
+    client.transport.verify_tool_session()?;
+    if !output.status.success() {
+        return Err("프로그램을 실행할 수 없습니다. 설치 여부와 실행 권한을 확인하세요.".into());
+    }
+    let streams = if matches!(program.as_str(), "java" | "nginx") {
+        [&output.stderr, &output.stdout]
+    } else {
+        [&output.stdout, &output.stderr]
+    };
+    for stream in streams {
+        for line in String::from_utf8_lossy(stream).lines() {
+            let line = line.trim();
+            if line.len() <= 240 && line.is_ascii() && !line.chars().any(char::is_control)
+                && line.as_bytes().windows(3).any(|s| s[0].is_ascii_digit() && s[1] == b'.' && s[2].is_ascii_digit())
+            {
+                return Ok(line.to_owned());
+            }
+        }
+    }
+    Err("버전 정보를 찾지 못했습니다.".into())
+}
+
 fn file_operation(client: &Client, id: &str, path: &str, action: &str) -> Result<Vec<u8>, String> {
     client.transport.verify_tool_start()?;
     let mut args = docker_args();

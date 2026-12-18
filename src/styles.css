@@ -256,7 +256,12 @@ button.metric:hover { border-color: var(--strong-border); background: var(--rais
 .compose-flow .build-panel-footer { margin: 0; }
 .compose-summary td .usage-note { margin-top: 6px; }
 .compose-flow .notice, .compose-flow .build-result .section-heading { flex-wrap: wrap; }
-.compose-actions { justify-self: end; }
+.compose-actions { justify-self: end; display: flex; flex-wrap: wrap; gap: 8px; }
+.compose-result-service { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.compose-result-service .toolbar, .program-version { margin: 0; gap: 8px; }
+.program-version select { width: auto; }
+.program-version output { overflow-wrap: anywhere; }
+.detail-meta + .program-version { margin-top: 14px; }
 .compose-flow .notice .button { margin-left: auto; }
 .compose-flow .build-panel-footer { border-top: 1px solid var(--border); padding-top: 14px; }
 .compose-flow .build-result { padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--subtle-bg); }

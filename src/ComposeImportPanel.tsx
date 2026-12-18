@@ -1,3 +1,4 @@
+import { ProgramVersion } from './ProgramVersion';
 import type { ReactNode } from 'react';
 import { ResizableTable } from './ResizableColumns';
 import { useTableRows } from './TableRows';
@@ -47,6 +48,10 @@ export function ComposeSummary({ preview }: { preview: ComposePreview }) {
 export function ComposeImportPanel({ compose, connected, blocked = false, children }: { compose: ReturnType<typeof useComposeImport>; connected: boolean; blocked?: boolean; children?: ReactNode }) {
   const disabled = !connected || blocked || compose.busy;
   const needsImages = compose.missingImages.length > 0;
+  const buildActions = compose.preview?.hasBuild && compose.job?.state !== 'running' && <>
+    <button className="button" disabled={disabled} onClick={() => void compose.build()}>{compose.job ? t('다시 빌드') : t('Compose 빌드')}</button>
+    <button className="button primary" disabled={disabled} onClick={() => void compose.build(true)}>{compose.job ? t('다시 빌드 후 시작') : t('빌드 후 시작')}</button>
+  </>;
   const canRun = compose.preview &&
     (!compose.preview.hasBuild || (compose.job && (compose.job.operation !== 'build' || compose.job.state === 'completed')));
   const reviewRun = canRun && !needsImages && <button className="button primary" disabled={disabled} onClick={() => void compose.prepareRun()}><Icon name="play" size={16} />{t("실행 미리보기")}</button>;
@@ -107,16 +112,23 @@ export function ComposeImportPanel({ compose, connected, blocked = false, childr
             Compose {compose.job.operation === 'build' ? t("빌드") : compose.job.operation === 'pull' ? t("이미지 다운로드") : t("실행")} · {compose.job.state === 'running' ? t("진행 중") : compose.job.state === 'completed' ? t("완료") : t("실패")}
           </strong>
           <div className="toolbar">
-            {compose.preview?.hasBuild && compose.job.state !== 'running' &&
-              <button className="button" disabled={disabled} onClick={() => void compose.build()}>{t("다시 빌드")}</button>}
+            {buildActions}
             {reviewRun}
           </div>
         </div>
         {compose.job.logs && <p className="usage-note">{t(compose.job.logs)}</p>}
         {compose.job.error && <p className="dialog-error" role="alert">{compose.job.error}</p>}
         {compose.job.state === 'running' && <p className="usage-note">{t("메뉴를 이동해도 작업은 계속됩니다. 완료 또는 제한 시간 종료까지 엔진 중지와 앱 종료가 차단됩니다.")}</p>}
+        {compose.job.services?.map(service => <div className="compose-result-service" key={service.id}>
+          <div className="toolbar">
+            <strong>{service.name}</strong>
+            <span>{service.state === 'running' ? t('실행 중') : t(service.state)}</span>
+            <span className={service.imageMatches ? 'accent' : 'danger'}>{service.imageMatches ? t('승인한 이미지 적용됨') : t('승인한 이미지와 다름')}</span>
+          </div>
+          {service.state === 'running' && <ProgramVersion id={service.id} disabled={disabled} />}
+        </div>)}
       </div> : compose.preview?.hasBuild
-        ? <div className="compose-actions"><button className="button primary" disabled={disabled} onClick={() => void compose.build()}>{t("Compose 빌드")}</button></div>
+        ? <div className="compose-actions">{buildActions}</div>
         : reviewRun && <div className="compose-actions">{reviewRun}</div>}
       {compose.pollError && <div className="notice error" role="alert"><p>{t("작업 상태 확인 실패:") + " "}{compose.pollError}</p><button className="button small" onClick={() => void compose.poll()}>{t("다시 확인")}</button></div>}
       {compose.selection && <footer className="build-panel-footer"><button className="button" disabled={compose.busy} onClick={() => void compose.discard()}>{t("파일 선택 닫기")}</button></footer>}

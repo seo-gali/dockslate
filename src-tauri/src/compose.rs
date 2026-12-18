@@ -1646,7 +1646,7 @@ mod configuration_tests {
         }
     }
 }
-fn finish(id: &str, result: Result<(), String>) {
+fn finish(id: &str, result: Result<Vec<Value>, String>) {
     if let Ok(mut guard) = jobs().lock() {
         if let Some(job) = guard.as_mut().filter(|job| job["id"] == id) {
             let completed = result.is_ok();
@@ -1655,7 +1655,10 @@ fn finish(id: &str, result: Result<(), String>) {
             } else {
                 "failed"
             });
-            job["error"] = json!(result.err());
+            match result {
+                Ok(services) => job["services"] = Value::Array(services),
+                Err(error) => job["error"] = json!(error),
+            }
             job["finishedAt"] = json!(now_ms());
             job["logs"] = json!(match (job["operation"].as_str(), completed) {
                 (_, false) => "",
@@ -1673,7 +1676,7 @@ fn launch(
     id: String,
     operation: &'static str,
     project: String,
-    task: impl FnOnce() -> Result<(), String> + Send + 'static,
+    task: impl FnOnce() -> Result<Vec<Value>, String> + Send + 'static,
 ) -> Result<Value, String> {
     let logs = match operation {
         "build" => "전용 WSL의 default 빌더에서 Compose 서비스를 빌드합니다. 최대 15분 동안 실행합니다.",
@@ -1767,7 +1770,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
                 .lock()
                 .map_err(|_| "빌드 완료 상태를 기록할 수 없습니다.")?;
             selected(&mut guard, &id)?.built = true;
-            Ok(())
+            Ok(Vec::new())
         })
     })();
     if outcome.is_err() {
@@ -1906,7 +1909,7 @@ pub fn pull_start(id: String, references: Vec<String>) -> Result<Value, String> 
                     ));
                 }
             }
-            Ok(())
+            Ok(Vec::new())
         })
     })();
     if outcome.is_err() {
@@ -2046,6 +2049,10 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
                 return Err("승인한 로컬 이미지가 없어졌습니다. 실행을 중단했습니다.".into());
             }
         }
+        let expected = run.config["services"].as_object()
+            .ok_or("실행할 서비스 목록을 확인할 수 없습니다.")?
+            .iter().map(|(name, service)| (name.clone(), text(service, "image").to_owned()))
+            .collect::<Vec<_>>();
         let mut config = run.config;
         replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config).map_err(|_| "실행 구성을 준비할 수 없습니다.")?;
@@ -2057,25 +2064,26 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
                 return Err("실행 대상이 승인 이후 변경되었습니다. 실행 미리보기를 다시 확인하세요.".into());
             }
             command(&client, &root, &project, &config, "up", None, &[])?;
-            let expected = prepared.config["services"]
-                .as_object()
-                .ok_or("실행할 서비스 목록을 확인할 수 없습니다.")?;
             let containers = client.containers()?;
-            for service in expected.keys() {
-                let matches = containers
+            let mut services = Vec::new();
+            for (service, image) in expected {
+                let mut matches = containers
                     .iter()
                     .filter(|container| {
                         text(&container["Labels"], "com.docker.compose.project") == project
                             && text(&container["Labels"], "com.docker.compose.service") == service
                             && container["Labels"][SOURCE_LABEL] == prepared.source_id
                             && text(&container["Labels"], "com.docker.compose.oneoff") != "True"
-                    })
-                    .count();
-                if matches != 1 {
+                    });
+                let Some(container) = matches.next().filter(|_| matches.next().is_none()) else {
                     return Err("Compose 실행 뒤 서비스 소유권 라벨을 확인하지 못했습니다. 전체 새로고침으로 부분 생성 결과를 확인하세요.".into());
-                }
+                };
+                services.push(json!({
+                    "name":service, "id":container["Id"], "state":container["State"],
+                    "imageMatches":text(container, "ImageID") == image
+                }));
             }
-            Ok(())
+            Ok(services)
         })
     })();
     if outcome.is_err() {

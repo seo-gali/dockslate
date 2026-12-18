@@ -166,6 +166,10 @@ where
 }
 
 #[tauri::command]
+async fn container_program_version(id: String, program: String) -> Result<Value, String> {
+    read(move || container_tools::program_version(id, program).map(Value::String)).await
+}
+#[tauri::command]
 async fn container_files(id: String, path: String) -> Result<Value, String> {
     read(move || container_tools::files(id, path)).await
 }
@@ -799,7 +803,7 @@ fn main() {
             volumes_list, volume_inspect, volume_create, volume_clone, volume_browse, volume_file_preview,
             volume_pick_archive, volume_export, volume_import_preview, volume_destructive_preview, volume_execute, volume_discard_preview, volume_job_status,
             builds_snapshot, builds_builder_inspect, builds_history_list, builds_history_detail, builds_builder_change, builds_transfer_start, builds_transfer_status, builds_pick_file,
-            container_files,
+            container_program_version, container_files,
             container_file_preview,
             terminal_open, terminal_read, terminal_input, terminal_resize, terminal_close,
             engine_status,

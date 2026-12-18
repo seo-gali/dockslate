@@ -41,6 +41,7 @@ export interface Commands {
   container_project_action: Call<{ project: string; action: 'start' | 'stop' | 'restart' }, Core.ContainerBatchResult>;
   containers_metrics: Call<{ ids: string[] }, Core.ContainerMetrics>;
   container_stats: Call<Id, Core.ContainerMetric>;
+  container_program_version: Call<Id & { program: string }, string>;
   container_inspect: Call<Id, Record<string, unknown>>;
   container_run: Call<{ imageId: string; name: string; ports: { containerPort: number; hostPort: number | null; protocol: string; hostIp?: string }[]; options?: Images.RunOptions }, Images.RunResult>;
   container_open_port: Call<Id & { privatePort: number; publicPort: number }, unknown>;

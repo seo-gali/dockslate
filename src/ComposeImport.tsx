@@ -32,6 +32,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const [error, setError] = useState<string | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
   const request = useRef(false);
+  const reviewAfter = useRef<string | null>(null);
   const polling = useRef(false);
   const refreshed = useRef<string | null>(null);
   const callbacks = useRef({ onDone, onDockerfileSelected });
@@ -56,9 +57,17 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     if (job.operation === 'pull' && job.state === 'completed') setMissingImages([]);
     setRefreshing(true);
     void (async () => {
-      try { await refreshDashboardAfterMutation(); await callbacks.current.onDone?.(); }
+      try {
+        await refreshDashboardAfterMutation();
+        await callbacks.current.onDone?.();
+      }
       catch (failure) { setError(`작업 후 새로고침 실패: ${errorMessage(failure)}`); }
-      finally { setRefreshing(false); }
+      finally {
+        if (reviewAfter.current === job.id && job.state === 'completed' && preview) {
+          await showApproval(preview.token);
+        }
+        setRefreshing(false);
+      }
     })();
   }, [job?.id, job?.state]);
   const choose = async (kind: 'compose' | 'dockerfile') => {
@@ -127,29 +136,42 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
-  const build = async () => {
+  const build = async (start = false) => {
     if (!preview?.hasBuild || busy || request.current) return;
     request.current = true; setWorking(true); setError(null); setPollError(null);
-    try { setJob(await backend('compose_build_start', { id: preview.token })); }
+    setApproval(null); setAcknowledged(false); setMissingImages([]);
+    try {
+      const next = await backend('compose_build_start', { id: preview.token });
+      reviewAfter.current = start ? next.id : null;
+      setJob(next);
+    }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
   const prepareRun = async () => {
     if (!preview || busy || request.current) return;
-    request.current = true; setWorking(true); setError(null); setAcknowledged(false);
+    request.current = true; setWorking(true); setError(null);
+    try { await showApproval(preview.token); }
+    finally { request.current = false; setWorking(false); }
+  };
+  const showApproval = async (id: string) => {
+    setAcknowledged(false);
     setApproval(null); setMissingImages([]);
     try {
-      const result = await backend('compose_run_preview', { id: preview.token });
+      const result = await backend('compose_run_preview', { id });
       if ('missingImages' in result) setMissingImages(result.missingImages);
       else setApproval(result);
     }
     catch (failure) { setError(errorMessage(failure)); }
-    finally { request.current = false; setWorking(false); }
   };
   const pull = async () => {
     if (!preview || !missingImages.length || busy || request.current) return;
     request.current = true; setWorking(true); setError(null); setPollError(null);
-    try { setJob(await backend('compose_pull_start', { id: preview.token, references: missingImages })); }
+    try {
+      const next = await backend('compose_pull_start', { id: preview.token, references: missingImages });
+      if (job && reviewAfter.current === job.id) reviewAfter.current = next.id;
+      setJob(next);
+    }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
