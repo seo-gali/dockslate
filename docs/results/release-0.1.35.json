@@ -1,0 +1,123 @@
+{
+  "version": "0.1.35",
+  "published": true,
+  "build": {
+    "id": 50332461536,
+    "url": "https://github.com/seo-gali/dockslate/actions/runs/50332461536",
+    "sourceCommit": "16276bd41284011f78aa8c98e4f7cb8a2408deef",
+    "conclusion": "success"
+  },
+  "ci": {
+    "id": 50332461651,
+    "url": "https://github.com/seo-gali/dockslate/actions/runs/50332461651",
+    "sourceCommit": "16276bd41284011f78aa8c98e4f7cb8a2408deef",
+    "conclusion": "success"
+  },
+  "artifact": {
+    "file": "windows-packages.zip",
+    "id": 17243498478,
+    "bytes": 102721551,
+    "sha256": "624D41B73555BDF17126EEC8F36E5187DF8ADDA0B9AD67557B7D21E952DC50C7",
+    "url": "https://api.github.com/repos/seo-gali/dockslate/actions/artifacts/17243498478/zip"
+  },
+  "candidateSha256": "47589B2E3228C42D4CFE164B2C94C78129F24D18A4691FAD1F6A2D31B6657BE9",
+  "publicRelease": {
+    "id": 488848709,
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.35",
+    "assets": [
+      {
+        "file": "DockSlate_0.1.35_x64-setup.exe",
+        "bytes": 41333262,
+        "sha256": "EA89252FECE41738FB2045F2F9C983F05F5F9E49C3DB1C38C4DCD2E2B10A2192",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.35/DockSlate_0.1.35_x64-setup.exe"
+      },
+      {
+        "file": "DockSlate-0.1.35-windows-x64.zip",
+        "bytes": 56400530,
+        "sha256": "76593F9A03122E6908A10897C68AB612A6135AFFB417027C1C635DB5407825DB",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.35/DockSlate-0.1.35-windows-x64.zip"
+      },
+      {
+        "file": "DockSlate-0.1.35-third-party-licenses.zip",
+        "bytes": 5281108,
+        "sha256": "F84CE5A9B0C265F6DDB0DE15B8657AB2E7A2AA5B54C297B2C5FFFDA4CE835FD3",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.35/DockSlate-0.1.35-third-party-licenses.zip"
+      },
+      {
+        "file": "SHA256SUMS.txt",
+        "bytes": 307,
+        "sha256": "1A98BB26FC542A85F0F3B2CAA123FA2E3D630733DF1C83BCEE606E3F91112C4A",
+        "url": "https://github.com/seo-gali/dockslate/releases/download/v0.1.35/SHA256SUMS.txt"
+      }
+    ]
+  },
+  "virusTotal": {
+    "version": "0.1.35",
+    "status": "blocked",
+    "reason": "Public prerelease requested with incomplete antivirus analysis.",
+    "files": [
+      {
+        "file": "DockSlate_0.1.35_x64-setup.exe",
+        "bytes": 41333262,
+        "sha256": "EA89252FECE41738FB2045F2F9C983F05F5F9E49C3DB1C38C4DCD2E2B10A2192",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      },
+      {
+        "file": "DockSlate-0.1.35-windows-x64.zip",
+        "bytes": 56400530,
+        "sha256": "76593F9A03122E6908A10897C68AB612A6135AFFB417027C1C635DB5407825DB",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5776896,
+        "sha256": "BCCDFEDB7CD38CFF7769BD2595B834780CB668546DD9AA426222FD02EAF29F5C",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 325632,
+        "sha256": "912A70109F31DC6E3D6877D278C281CB50CFAC10166EBD6B8BAF4079C474244A",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      }
+    ],
+    "unverifiedPublicationApproval": {
+      "mechanism": "release-automation-v1",
+      "userApproved": true,
+      "version": "0.1.35",
+      "sourceCommit": "16276bd41284011f78aa8c98e4f7cb8a2408deef",
+      "candidateSha256": "47589B2E3228C42D4CFE164B2C94C78129F24D18A4691FAD1F6A2D31B6657BE9",
+      "files": [
+        {
+          "file": "DockSlate_0.1.35_x64-setup.exe",
+          "bytes": 41333262,
+          "sha256": "EA89252FECE41738FB2045F2F9C983F05F5F9E49C3DB1C38C4DCD2E2B10A2192"
+        },
+        {
+          "file": "DockSlate-0.1.35-windows-x64.zip",
+          "bytes": 56400530,
+          "sha256": "76593F9A03122E6908A10897C68AB612A6135AFFB417027C1C635DB5407825DB"
+        },
+        {
+          "file": "DockSlate.exe",
+          "bytes": 5776896,
+          "sha256": "BCCDFEDB7CD38CFF7769BD2595B834780CB668546DD9AA426222FD02EAF29F5C"
+        },
+        {
+          "file": "bin/docker.exe",
+          "bytes": 325632,
+          "sha256": "912A70109F31DC6E3D6877D278C281CB50CFAC10166EBD6B8BAF4079C474244A"
+        }
+      ]
+    }
+  },
+  "websitePublished": false
+}
