@@ -21,6 +21,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   const [selection, setSelection] = useState<ImportFileSelection | null>(null);
   const [environmentPath, setEnvironmentPath] = useState<string | null>(null);
   const [trusted, setTrusted] = useState(false);
+  const [profiles, setProfiles] = useState<string[]>([]);
   const [requiredVariables, setRequiredVariables] = useState<string[]>([]);
   const [preview, setPreview] = useState<ComposePreview | null>(null);
   const [job, setJob] = useState<ComposeJob | null>(null);
@@ -88,6 +89,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
         selectedToken = null;
         return;
       }
+      setProfiles([]);
       setSelection(selected);
       selectedToken = null;
     } catch (failure) {
@@ -105,7 +107,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   };
   const review = async (id: string, values?: Record<string, string>) => {
     editValues();
-    const result = await backend('compose_preview', { id, approved: true, values });
+    const result = await backend('compose_preview', { id, approved: true, values, profiles });
     if ('missingVariable' in result) {
       const { missingVariable } = result;
       setRequiredVariables(names => names.includes(missingVariable) ? names : [...names, missingVariable]);
@@ -193,5 +195,11 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
   };
-  return { selection, environmentPath, trusted, setTrusted, requiredVariables, editValues, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
+  const toggleProfile = (name: string) => {
+    if (busy || request.current) return;
+    editValues();
+    setRequiredVariables([]);
+    setProfiles(current => current.includes(name) ? current.filter(item => item !== name) : [...current, name]);
+  };
+  return { selection, profiles, toggleProfile, environmentPath, trusted, setTrusted, requiredVariables, editValues, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
 }

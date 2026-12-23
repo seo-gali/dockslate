@@ -42,6 +42,7 @@ struct Selection {
 }
 #[derive(Clone)]
 struct Prepared {
+    _folder_pins: std::sync::Arc<Vec<File>>,
     engine_id: String,
     source_id: String,
     config: Value,
@@ -140,7 +141,7 @@ fn display(path: &Path) -> Result<String, String> {
         .unwrap_or(path.to_str().unwrap_or(""))
         .into())
 }
-fn selected_path(value: &str) -> Result<(PathBuf, PathBuf, Vec<File>, Vec<u8>), String> {
+fn local_drive(value: &str) -> Result<(), String> {
     let bytes = value.as_bytes();
     if bytes.len() < 4
         || bytes.len() > 32760
@@ -166,6 +167,10 @@ fn selected_path(value: &str) -> Result<(PathBuf, PathBuf, Vec<File>, Vec<u8>), 
             return Err("네트워크 드라이브의 파일은 지원하지 않습니다.".into());
         }
     }
+    Ok(())
+}
+fn selected_path(value: &str) -> Result<(PathBuf, PathBuf, Vec<File>, Vec<u8>), String> {
+    local_drive(value)?;
     let original = PathBuf::from(value);
     plain(&original)?;
     let file = fs::canonicalize(&original).map_err(|_| "선택한 파일을 찾을 수 없습니다.")?;
@@ -221,8 +226,9 @@ pub fn pick_file(kind: String) -> Result<Value, String> {
         return Err("Compose .yaml 또는 .yml 파일을 선택하세요.".into());
     }
     let id = token()?;
-    let result = json!({"token":id,"kind":kind,"path":display(&file)?,"contextPath":display(&root)?,"dockerfile":file.file_name().and_then(|name| name.to_str())});
+    let mut result = json!({"token":id,"kind":kind,"path":display(&file)?,"contextPath":display(&root)?,"dockerfile":file.file_name().and_then(|name| name.to_str())});
     if kind == "compose" {
+        result["profiles"] = json!(profile_names(&yaml_document(&source)?));
         let mut guard = store()
             .lock()
             .map_err(|_| "가져오기 상태를 저장할 수 없습니다.")?;
@@ -349,6 +355,25 @@ fn yaml_value<'a>(value: &'a yaml_rust2::Yaml, key: &str) -> Option<&'a yaml_rus
         map.get(&Yaml::String("<<".into()))
             .and_then(|value| yaml_value(value, key))
     })
+}
+fn profile_names(document: &yaml_rust2::Yaml) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    let mut pending = Vec::from_iter(yaml_value(document, "services"));
+    while let Some(group) = pending.pop() {
+        if let Some(list) = group.as_vec() {
+            pending.extend(list);
+        }
+        for (key, service) in group.as_hash().into_iter().flatten() {
+            if key.as_str() == Some("<<") {
+                pending.push(service);
+            } else if let Some(profiles) = yaml_value(service, "profiles").and_then(|v| v.as_vec()) {
+                for name in profiles.iter().filter_map(|v| v.as_str()).filter(|v| valid_name(v)) {
+                    names.insert(name.to_owned());
+                }
+            }
+        }
+    }
+    names
 }
 fn source_safe(source: &[u8], root: &Path) -> Result<(bool, Vec<File>), String> {
     use yaml_rust2::Yaml;
@@ -583,6 +608,7 @@ fn command(
     operation: &str,
     env_file: Option<&str>,
     values: &[u8],
+    profiles: &[String],
 ) -> Result<ComposeOutput, String> {
     let mutation = !matches!(operation, "config" | "plan");
     verify(client)?;
@@ -657,6 +683,9 @@ fn command(
         );
         if operation != "config" || !project.is_empty() {
             arguments.extend(["--project-name", project].into_iter().map(String::from));
+        }
+        for profile in profiles {
+            arguments.extend(["--profile".to_owned(), profile.clone()]);
         }
     }
     match operation {
@@ -797,8 +826,69 @@ fn relative(root: &Path, path: &str) -> Result<PathBuf, String> {
     }
     Ok(path)
 }
+#[derive(Default)]
+struct ApprovedFolders {
+    paths: BTreeMap<PathBuf, PathBuf>,
+    pins: Vec<File>,
+}
+
+impl ApprovedFolders {
+    fn resolve(&mut self, root: &Path, mount: &Value, service: &str) -> Result<PathBuf, String> {
+        let source = text(mount, "source");
+        if !source.contains([':', '\\']) && !source.starts_with('/')
+            && !source.split('/').any(|part| part == "..")
+        {
+            return relative(root, source);
+        }
+        if mount["read_only"] != true {
+            return Err("프로젝트 밖 폴더는 읽기 전용으로만 연결할 수 있습니다. read_only: true 또는 :ro를 지정하세요.".into());
+        }
+        let path = if let Some(rest) = source.strip_prefix("/mnt/") {
+            let (drive, tail) = rest.split_once('/').ok_or("Windows 드라이브의 폴더를 지정하세요.")?;
+            if drive.len() != 1 || !drive.as_bytes()[0].is_ascii_alphabetic() {
+                return Err("Windows 드라이브의 폴더를 지정하세요.".into());
+            }
+            format!("{drive}:/{tail}")
+        } else if Path::new(source).is_relative() && !source.contains(':') {
+            format!("{}/{source}", display(root)?)
+        } else {
+            source.to_owned()
+        };
+        local_drive(&path)?;
+        let expected = std::path::absolute(path).map_err(|_| "외부 폴더 경로를 확인하세요.")?;
+        if expected.parent().is_none() {
+            return Err("드라이브 전체를 연결할 수 없습니다.".into());
+        }
+        if let Some(approved) = self.paths.get(&expected) {
+            return Ok(approved.clone());
+        }
+        #[cfg(windows)]
+        let selected = crate::image_build::picker::pick(format!("{service} 서비스에 읽기 전용으로 연결할 외부 폴더를 선택하세요."))?;
+        #[cfg(not(windows))]
+        let selected: Option<String> = None;
+        let selected = selected.ok_or("외부 폴더 연결을 취소했습니다.")?;
+        local_drive(&selected)?;
+        let folder = Path::new(&selected);
+        let selected_path = std::path::absolute(folder).map_err(|_| "외부 폴더 경로를 확인하세요.")?;
+        if !selected_path.as_os_str().eq_ignore_ascii_case(expected.as_os_str()) {
+            return Err("선택한 폴더가 Compose의 읽기 전용 경로와 다릅니다.".into());
+        }
+        plain(folder)?;
+        for ancestor in folder.ancestors() {
+            self.pins.push(pin(ancestor, true)?);
+        }
+        plain(folder)?;
+        let canonical = fs::canonicalize(folder).map_err(|_| "외부 폴더를 확인할 수 없습니다.")?;
+        if !canonical.is_dir() || canonical.parent().is_none() {
+            return Err("로컬 드라이브의 하위 폴더를 선택하세요.".into());
+        }
+        self.paths.insert(expected, canonical.clone());
+        Ok(canonical)
+    }
+}
+
 fn service_summary(name: &str, service: &Value, build: Value) -> Value {
-    json!({"name":name,"image":service["image"],"build":build,"ports":service["ports"],"volumes":service["volumes"],"networks":service["networks"].as_object().map(|value| value.keys().collect::<Vec<_>>()).unwrap_or_default(),"environmentKeys":service["environment"].as_object().map(|value| value.keys().collect::<Vec<_>>()).unwrap_or_default()})
+    json!({"name":name,"image":service["image"],"build":build,"networkMode":service["network_mode"],"ports":service["ports"],"volumes":service["volumes"],"networks":service["networks"].as_object().map(|value| value.keys().collect::<Vec<_>>()).unwrap_or_default(),"environmentKeys":service["environment"].as_object().map(|value| value.keys().collect::<Vec<_>>()).unwrap_or_default()})
 }
 fn normalize(
     selection: &Selection,
@@ -814,6 +904,7 @@ fn normalize(
     config["name"] = json!(selection.project);
     let source_id = source_id(&selection.file)?;
     let mut contexts = Vec::<PathBuf>::new();
+    let mut folders = ApprovedFolders::default();
     let mut summaries = Vec::new();
     let mut has_build = false;
     let services = config["services"]
@@ -839,6 +930,8 @@ fn normalize(
                 "ports",
                 "volumes",
                 "networks",
+                "network_mode",
+                "profiles",
                 "depends_on",
                 "restart",
                 "healthcheck",
@@ -874,6 +967,17 @@ fn normalize(
             ],
             "서비스",
         )?;
+        if let Some(mode) = service.get("network_mode") {
+            if mode != "host" {
+                return Err("network_mode는 host만 지원합니다.".into());
+            }
+            if service.get("ports").and_then(Value::as_array).is_some_and(|ports| !ports.is_empty()) {
+                return Err("network_mode: host와 ports를 함께 사용할 수 없습니다.".into());
+            }
+        }
+        if let Some(fields) = service.as_object_mut() {
+            fields.remove("profiles");
+        }
         let mut build_summary = Value::Null;
         if !service["build"].is_null() {
             has_build = true;
@@ -950,11 +1054,11 @@ fn normalize(
                     "tmpfs" => {},
                     "bind" if text(mount, "source") == "/var/run/docker.sock" && text(mount, "target") == "/var/run/docker.sock" => {},
                     "bind" => {
-                        let source = relative(&selection.root, text(mount, "source"))?;
+                        let source = folders.resolve(&selection.root, mount, name)?;
                         mount["source"] = json!(guest_path(&source)?);
                         mount["bind"]["create_host_path"] = json!(false);
                     },
-                    _ => return Err("볼륨 연결 종류 또는 경로를 확인하세요. bind는 프로젝트 내부 경로와 전용 엔진의 Docker 소켓만 지원합니다.".into()),
+                    _ => return Err("볼륨 연결 종류와 경로를 확인하세요.".into()),
                 }
             }
         }
@@ -1079,6 +1183,12 @@ fn normalize(
     }
     let (fingerprint, _) = context_snapshot(&contexts)?;
     let mut warnings = Vec::new();
+    if summaries.iter().any(|service| service["networkMode"] == "host") {
+        warnings.push("호스트 모드는 전용 WSL 엔진의 네트워크를 공유합니다. Windows LAN 포트 자동 전달은 적용되지 않습니다.");
+    }
+    if !folders.paths.is_empty() {
+        warnings.push("서비스가 선택한 외부 폴더의 파일을 읽을 수 있습니다. 연결 경로를 확인하세요.");
+    }
     if has_build {
         warnings.push("빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요.");
     }
@@ -1093,6 +1203,7 @@ fn normalize(
     }
     let summary = json!({"token":selection.token,"path":display(&selection.file)?,"contextPath":display(&selection.root)?,"project":selection.project,"engineId":engine_id,"services":summaries,"resources":resources,"hasBuild":has_build,"contextFingerprint":fingerprint,"warnings":warnings});
     Ok(Prepared {
+        _folder_pins: std::sync::Arc::new(folders.pins),
         engine_id: engine_id.into(),
         source_id,
         config,
@@ -1285,7 +1396,7 @@ fn existing_project(
     }
     Ok(existing)
 }
-pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> Result<Value, String> {
+pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>, profiles: Vec<String>) -> Result<Value, String> {
     if !approved {
         return Err("프로젝트 구성과 참조 파일 읽기를 먼저 승인하세요.".into());
     }
@@ -1300,6 +1411,12 @@ pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> 
     selection.run = None;
     selection.built = false;
     let values = inline_environment(&values, &selection.requested_values)?;
+    if !profiles.is_empty() {
+        let available = profile_names(&yaml_document(&selection.source)?);
+        if profiles.len() > available.len() || profiles.iter().any(|name| !available.contains(name)) {
+            return Err("선택한 Compose 프로필을 확인하세요.".into());
+        }
+    }
     let (has_project_name, pins) = source_safe(&selection.source, &selection.root)?;
     selection.reference_pins = pins;
     let client = crate::docker::connected()?;
@@ -1321,6 +1438,7 @@ pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> 
         "config",
         env_file.as_deref(),
         &values,
+        &profiles,
     )? {
         ComposeOutput::Completed(bytes) => bytes,
         ComposeOutput::MissingVariable(name) => {
@@ -1336,7 +1454,12 @@ pub fn preview(id: String, approved: bool, values: BTreeMap<String, String>) -> 
         .filter(|name| valid_name(name))
         .ok_or("Compose 프로젝트 이름을 확인할 수 없습니다.")?;
     selection.project = project.into();
+    let engine_path = fs::canonicalize(&client.transport.owner)
+        .map_err(|_| "전용 엔진 디스크 위치를 확인할 수 없습니다.")?;
     let prepared = normalize(selection, &client.identity, config, |path| {
+        if path.starts_with(&engine_path) || engine_path.starts_with(path) {
+            return Err("전용 엔진 디스크와 겹치는 폴더는 연결하거나 빌드할 수 없습니다.".into());
+        }
         client.transport.build_path(&display(path)?)
     })?;
     let result = prepared.summary.clone();
@@ -1743,7 +1866,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
         launch(job_id, "build", project.clone(), move || {
             let _pins = pins;
             let ComposeOutput::Completed(plan) =
-                command(&client, &root, &project, &config, "plan", None, &[])?
+                command(&client, &root, &project, &config, "plan", None, &[], &[])?
             else {
                 return Err("Compose 빌드 계획을 가져오지 못했습니다.".into());
             };
@@ -1761,7 +1884,7 @@ pub fn build_start(id: String) -> Result<Value, String> {
             }
             let definition = serde_json::to_vec(&definition).map_err(|_| "빌드 계획을 준비할 수 없습니다.")?;
             verify_build_tags(&prepared, &client, &project)?;
-            command(&client, &root, &project, &definition, "build", None, &[])?;
+            command(&client, &root, &project, &definition, "build", None, &[], &[])?;
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
                 return Err("빌드 중 소스 폴더가 변경되었습니다. 실행을 차단했습니다. 파일을 다시 선택하세요.".into());
@@ -1900,7 +2023,7 @@ pub fn pull_start(id: String, references: Vec<String>) -> Result<Value, String> 
         drop(guard);
         launch(token()?, "pull", project.clone(), move || {
             if !missing.is_empty() {
-                command(&client, &root, &project, &config, "pull", None, &[])?;
+                command(&client, &root, &project, &config, "pull", None, &[], &[])?;
             }
             for reference in missing {
                 if image_id(&client, &reference)?.is_none() {
@@ -2063,7 +2186,7 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
             if existing_project(&prepared, &client, &project, &guest_file, &root)? != run.existing {
                 return Err("실행 대상이 승인 이후 변경되었습니다. 실행 미리보기를 다시 확인하세요.".into());
             }
-            command(&client, &root, &project, &config, "up", None, &[])?;
+            command(&client, &root, &project, &config, "up", None, &[], &[])?;
             let containers = client.containers()?;
             let mut services = Vec::new();
             for (service, image) in expected {

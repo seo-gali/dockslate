@@ -23,6 +23,9 @@ pub fn show_window(app: &AppHandle) {
         if let Err(error) = window.show().and_then(|_| window.unminimize()).and_then(|_| window.set_focus()) {
             eprintln!("DockSlate tray window: {error}");
         }
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.emit("tray-pause-events", false);
+        }
     }
 }
 

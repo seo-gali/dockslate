@@ -398,7 +398,7 @@ pub fn start(
 pub fn pick_context() -> Result<Value, String> {
     #[cfg(windows)]
     {
-        picker::pick().map(|path| json!({"path":path}))
+        picker::pick("Dockerfile과 소스가 있는 빌드 폴더 선택".into()).map(|path| json!({"path":path}))
     }
     #[cfg(not(windows))]
     {
@@ -407,7 +407,7 @@ pub fn pick_context() -> Result<Value, String> {
 }
 
 #[cfg(windows)]
-mod picker {
+pub(crate) mod picker {
     use std::{ffi::c_void, thread};
     type Handle = *mut c_void;
     #[repr(C)]
@@ -432,12 +432,12 @@ mod picker {
         fn CoUninitialize();
         fn CoTaskMemFree(value: Handle);
     }
-    pub fn pick() -> Result<Option<String>, String> {
-        thread::spawn(|| {
+    pub fn pick(title: String) -> Result<Option<String>, String> {
+        thread::spawn(move || {
             if unsafe { CoInitializeEx(std::ptr::null_mut(), 2) } < 0 {
                 return Err("Windows 폴더 선택 창을 준비할 수 없습니다.".into());
             }
-            let title: Vec<_> = "Dockerfile과 소스가 있는 빌드 폴더 선택"
+            let title: Vec<_> = title
                 .encode_utf16()
                 .chain(Some(0))
                 .collect();
@@ -447,7 +447,7 @@ mod picker {
                 root: std::ptr::null(),
                 display: display.as_mut_ptr(),
                 title: title.as_ptr(),
-                flags: 0x1 | 0x40 | 0x200,
+                flags: 0x1 | 0x10 | 0x40 | 0x200,
                 callback: std::ptr::null_mut(),
                 parameter: 0,
                 image: 0,
@@ -458,7 +458,7 @@ mod picker {
             } else {
                 let mut path = [0u16; 260];
                 let result = if unsafe { SHGetPathFromIDListW(id, path.as_mut_ptr()) } == 0 {
-                    Err("로컬 빌드 폴더를 선택하거나 경로를 직접 입력하세요.".into())
+                    Err("로컬 폴더를 선택하세요.".into())
                 } else {
                     Ok(Some(String::from_utf16_lossy(
                         &path[..path.iter().position(|c| *c == 0).unwrap_or(path.len())],

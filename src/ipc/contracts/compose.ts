@@ -3,11 +3,13 @@ export interface ImportFileSelection {
   kind: 'dockerfile' | 'compose';
   path: string | null;
   contextPath?: string;
+  profiles?: string[];
   dockerfile?: string;
 }
 
 export interface ComposeService {
   name: string;
+  networkMode?: 'host' | null;
   image: string;
   build: { contextPath: string; dockerfile: string } | null;
   ports: { target: number; published?: string; host_ip?: string; protocol?: string }[] | null;

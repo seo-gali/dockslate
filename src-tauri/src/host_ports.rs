@@ -35,6 +35,9 @@ struct State {
     revision: u64,
     snapshot: Value,
     measured: Option<Instant>,
+    interfaces: Vec<Interface>,
+    inventory: Option<Inventory>,
+    firewall_failed: bool,
     firewall: Option<InboundRules>,
     firewall_measured: Option<Instant>,
     firewall_checking: bool,
@@ -80,8 +83,6 @@ struct Windows {
     elevated: bool,
     addresses: Vec<Interface>,
     listeners: Vec<Listener>,
-    #[serde(flatten)]
-    firewall: Inventory,
 }
 
 fn blank() -> Value {
@@ -93,6 +94,7 @@ fn state() -> &'static Mutex<State> {
         let (preference, preference_error) = read_settings();
         Mutex::new(State {
             preference, preference_error, revision: 0, snapshot: blank(), measured: None,
+            interfaces: Vec::new(), inventory: None, firewall_failed: false,
             firewall: None, firewall_measured: None, firewall_checking: false, relays: BTreeMap::new(),
         })
     })
@@ -139,8 +141,10 @@ pub fn runtime_changed() {
 
 pub fn start(app: tauri::AppHandle) {
     let _ = state();
+    let notifications = app.clone();
     thread::spawn(move || {
         let _ = SCANNER.set(thread::current());
+        let mut periodic = true;
         loop {
             let enabled = {
                 let mut state = state().lock().unwrap();
@@ -150,29 +154,42 @@ pub fn start(app: tauri::AppHandle) {
                 }
                 state.preference.enabled
             };
-            if REFRESH.swap(false, Ordering::AcqRel) || enabled {
+            if REFRESH.swap(false, Ordering::AcqRel) || (periodic && enabled) {
                 scan();
                 let _ = app.emit("host-ports-changed", ());
             }
-            thread::park_timeout(SCAN_INTERVAL);
+            periodic = {
+                let state = state().lock().unwrap();
+                state.preference.enabled && (state.snapshot["error"].is_string() || state.snapshot["ports"].as_array().is_some_and(|ports| !ports.is_empty()))
+            };
+            if periodic { thread::park_timeout(SCAN_INTERVAL); } else { thread::park(); }
         }
     });
-    thread::spawn(|| {
+    thread::spawn(move || {
         let _ = FIREWALL_SCANNER.set(thread::current());
         loop {
-            if !state().lock().unwrap().firewall_checking {
-                thread::park();
-                continue;
-            }
-            let inbound = powershell(json!({"operation":"diagnose"})).ok()
-                .and_then(|value| serde_json::from_value(value).ok());
+            thread::park();
+            let inventory = powershell(json!({"operation":"firewall"})).ok()
+                .and_then(|value| serde_json::from_value::<Inventory>(value).ok());
+            let diagnose = {
+                let mut state = state().lock().unwrap();
+                state.firewall_failed = inventory.is_none();
+                if inventory.is_some() { state.inventory = inventory; }
+                state.firewall = None;
+                !state.firewall_failed && has_bindings(&state)
+            };
+            if diagnose { let _ = notifications.emit("host-ports-changed", ()); }
+            let inbound = if diagnose {
+                powershell(json!({"operation":"diagnose"})).ok().and_then(|value| serde_json::from_value(value).ok())
+            } else { None };
             {
                 let mut state = state().lock().unwrap();
+                state.firewall_failed |= diagnose && inbound.is_none();
                 state.firewall = inbound;
-                state.firewall_measured = Some(Instant::now());
+                state.firewall_measured = (diagnose || state.firewall_failed).then(Instant::now);
                 state.firewall_checking = false;
             }
-            request_scan();
+            let _ = notifications.emit("host-ports-changed", ());
         }
     });
     thread::spawn(|| {
@@ -194,20 +211,44 @@ pub fn start(app: tauri::AppHandle) {
     });
 }
 
+fn has_bindings(state: &State) -> bool {
+    state.snapshot["ports"].as_array().is_some_and(|ports| {
+        ports.iter().any(|port| port["bindings"].as_array().is_some_and(|bindings| !bindings.is_empty()))
+    })
+}
+
+fn refresh_firewall(state: &mut State) {
+    if let Some(worker) = FIREWALL_SCANNER.get() {
+        state.firewall_checking = true;
+        worker.unpark();
+    }
+}
+
 pub fn status(refresh: bool) -> Result<Value, String> {
     let mut state = state().lock().unwrap();
     if refresh { request_scan(); }
-    let has_bindings = state.snapshot["ports"].as_array().is_some_and(|ports| {
-        ports.iter().any(|port| port["bindings"].as_array().is_some_and(|bindings| !bindings.is_empty()))
-    });
     let due = state.firewall_measured.is_none_or(|time| time.elapsed() >= Duration::from_secs(30));
-    if has_bindings && !state.firewall_checking && (due || refresh) {
-        if let Some(worker) = FIREWALL_SCANNER.get() {
-            state.firewall_checking = true;
-            worker.unpark();
-        }
+    if !state.firewall_checking && (refresh || (has_bindings(&state) && due)) {
+        refresh_firewall(&mut state);
     }
     let mut snapshot = state.snapshot.clone();
+    snapshot["firewallFailed"] = json!(state.firewall_failed);
+    snapshot["connectionLimitReached"] = json!(relay::limit_reached());
+    if let Some(inventory) = &state.inventory {
+        snapshot["rules"] = json!(inventory.rules);
+        if !state.firewall_failed {
+            for port in snapshot["ports"].as_array_mut().into_iter().flatten() {
+                let Some(number) = port["port"].as_u64() else { continue };
+                for binding in port["bindings"].as_array_mut().into_iter().flatten() {
+                    let Some(interface) = state.interfaces.iter().find(|entry| binding["address"] == entry.address.to_string()) else { continue };
+                    let (verdict, profile, rules) = inventory.assess(interface, number as u16, state.firewall.as_ref());
+                    binding["firewall"] = json!(verdict);
+                    binding["firewallProfile"] = json!(profile);
+                    binding["firewallRules"] = json!(rules);
+                }
+            }
+        }
+    }
     snapshot["firewallChecking"] = json!(state.firewall_checking);
     snapshot["enabled"] = json!(state.preference.enabled);
     snapshot["exceptions"] = json!(state.preference.exceptions.iter().map(|(port, mode)| json!({"port":port,"mode":mode})).collect::<Vec<_>>());
@@ -242,7 +283,7 @@ fn powershell(mut request: Value) -> Result<Value, String> {
     }).collect();
     let input = format!("$env:PSModulePath = Join-Path $PSHOME 'Modules'\n$request = @'\n{ascii}\n'@ | ConvertFrom-Json\n{}",
         include_str!("../scripts/host-ports.ps1"));
-    let timeout = if request["operation"] == "diagnose" { 30 } else { 10 };
+    let timeout = if request["operation"] == "inventory" { 10 } else { 30 };
     let result = crate::process::execute(
         &crate::runtime::system_directory()?.join("WindowsPowerShell/v1.0/powershell.exe"),
         &["-NoLogo".into(), "-NoProfile".into(), "-NonInteractive".into(), "-Command".into(),
@@ -251,6 +292,16 @@ fn powershell(mut request: Value) -> Result<Value, String> {
     )?;
     if !result.status.success() { return Err("Windows port or firewall query failed.".into()); }
     serde_json::from_slice(&result.stdout).map_err(|_| "Windows port query returned an invalid response.".into())
+}
+
+pub(crate) fn remove_owned_rules(korean: bool) -> Result<(), String> {
+    let result = powershell(json!({"operation":"cleanup"}));
+    if result.is_ok_and(|value| value["ok"] == true) { return Ok(()); }
+    Err(if korean {
+        "DockSlate 방화벽 규칙 정리를 확인하지 못했습니다. 설정 → Windows 포트에서 관리자 권한으로 허용 규칙을 제거한 뒤 다시 시도하세요."
+    } else {
+        "Could not verify DockSlate firewall cleanup. Remove the allow rules as administrator in Settings → Windows ports and retry."
+    }.into())
 }
 
 fn guest() -> Result<Guest, String> {
@@ -282,7 +333,11 @@ fn scan() {
     if state.revision != revision { return; }
     state.measured = Some(Instant::now());
     state.snapshot = match result {
-        Ok((windows, guest)) => reconcile(&mut state, &windows, guest),
+        Ok((windows, guest)) => {
+            let snapshot = reconcile(&mut state, &windows, guest);
+            state.interfaces = windows.addresses;
+            snapshot
+        }
         Err(error) => {
             state.relays.clear();
             let mut value = blank();
@@ -304,8 +359,7 @@ fn binding_state(windows: &Windows, local: SocketAddrV4) -> (&'static str, Optio
 }
 
 fn reconcile(state: &mut State, windows: &Windows, guest: Result<Guest, String>) -> Value {
-    let rules: Vec<_> = windows.firewall.rules.iter().map(|rule| json!({"address":rule.address,"port":rule.port,"active":rule.active})).collect();
-    let mut snapshot = json!({"mode":"unknown","engineAvailable":false,"elevated":windows.elevated,"ports":[],"rules":rules});
+    let mut snapshot = json!({"mode":"unknown","engineAvailable":false,"elevated":windows.elevated,"ports":[],"rules":[]});
     let guest = match guest {
         Ok(guest) => guest,
         Err(error) => {
@@ -371,9 +425,8 @@ fn reconcile(state: &mut State, windows: &Windows, guest: Result<Guest, String>)
             else { "candidate" };
         let bindings: Vec<_> = interfaces.iter().filter_map(|entry| {
             let (result, pid) = local_states.get(&SocketAddrV4::new(entry.address, port.port))?;
-            let (firewall, profile, rules) = windows.firewall.assess(entry, port.port, state.firewall.as_ref());
             Some(json!({"address":entry.address,"interface":entry.name,"state":result,"pid":pid,
-                "firewall":firewall,"firewallProfile":profile,"firewallRules":rules}))
+                "firewall":"unknown","firewallProfile":null,"firewallRules":[]}))
         }).filter(|_| status == "candidate").collect();
         let loopback_listening = port.protocol == "tcp" && windows.listeners.iter().any(|listener| {
             listener.port == port.port && listener.address.is_loopback() && listener.address.is_ipv4() == port.guest_address.is_ipv4()
@@ -401,7 +454,6 @@ pub fn firewall(address: String, port: u16, allow: bool, approved: bool) -> Resu
         }
     }
     let result = powershell(json!({"operation":if allow {"allow"} else {"remove"},"address":address,"port":port}));
-    state().lock().unwrap().firewall_measured = None;
-    request_scan();
+    refresh_firewall(&mut state().lock().unwrap());
     result
 }

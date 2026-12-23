@@ -189,6 +189,7 @@ export function useDockSlateRuntime(externalBusy = false) {
     {confirmation === 'install' && preview ? <>
       <p>{preview.retryableInstallation ? t("가져오기 전에 실패한 다운로드를 다시 시도합니다. 대상과 영향을 확인하고 새로 승인하세요.") : t("다음 대상을 새로 설치합니다.")}</p>
       <ul className="dialog-target-list">{preview.targets.map((target, index) => <li key={index}>{target}</li>)}</ul>
+      <p>{t("새 엔진은 모든 IPv4 주소에 게시한 TCP 포트를 기본으로 Windows LAN에 전달합니다. 실제 접속은 방화벽 설정에 따라 달라집니다. 설정 → Windows 포트에서 끌 수 있습니다.")}</p>
       {preview.impact.map((impact, index) => <p key={index}>{impact}</p>)}
       <p><strong>{t("설치가 끝나면 새 Docker Engine을 시작하고 연결을 확인합니다.")}</strong></p>
       <p><strong>{t("필요한 환경")}</strong></p>

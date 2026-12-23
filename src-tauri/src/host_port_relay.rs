@@ -7,6 +7,33 @@ use std::{
     time::Duration,
 };
 
+static REFUSED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+pub(super) fn limit_reached() -> bool {
+    REFUSED.lock().unwrap().is_some_and(|time| time.elapsed() < Duration::from_secs(60))
+}
+
+#[cfg(windows)]
+fn monitor_peer(stream: &TcpStream) -> io::Result<()> {
+    use std::os::windows::io::AsRawSocket;
+    #[link(name = "ws2_32")]
+    unsafe extern "system" {
+        fn WSAIoctl(socket: usize, code: u32, input: *const u32, size: u32, output: *mut u8,
+            capacity: u32, returned: *mut u32, overlapped: *mut u8, completion: *mut u8) -> i32;
+        fn WSAGetLastError() -> i32;
+    }
+    const SIO_KEEPALIVE_VALS: u32 = 0x98000004;
+    let settings = [1u32, 120_000, 10_000];
+    let mut returned = 0;
+    let result = unsafe {
+        WSAIoctl(stream.as_raw_socket() as usize, SIO_KEEPALIVE_VALS,
+            settings.as_ptr(), std::mem::size_of_val(&settings) as u32, std::ptr::null_mut(), 0,
+            &mut returned, std::ptr::null_mut(), std::ptr::null_mut())
+    };
+    if result != 0 { return Err(io::Error::from_raw_os_error(unsafe { WSAGetLastError() })); }
+    Ok(())
+}
+
 static CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
 static NEXT_CONNECTION: AtomicUsize = AtomicUsize::new(0);
 
@@ -55,8 +82,11 @@ impl Relay {
     }
 
     fn forward(&self, mut client: TcpStream) {
+        #[cfg(windows)]
+        if monitor_peer(&client).is_err() { return; }
         let Ok(cancel_client) = client.try_clone() else { return };
         if CONNECTIONS.fetch_add(1, Ordering::Relaxed) >= 128 {
+            *REFUSED.lock().unwrap() = Some(std::time::Instant::now());
             CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
             return;
         }
@@ -67,6 +97,8 @@ impl Relay {
         let _ = thread::Builder::new().spawn(move || {
             let Ok(mut target) = TcpStream::connect_timeout(&address.into(), Duration::from_secs(3)) else { return };
             {
+                #[cfg(windows)]
+                if monitor_peer(&target).is_err() { return; }
                 let mut sessions = session.sessions.lock().unwrap();
                 let Some(streams) = sessions.as_mut().and_then(|items| items.get_mut(&id)) else { return };
                 let Ok(cancel_target) = target.try_clone() else { return };

@@ -111,6 +111,8 @@ export function HostPortsPanel() {
     </div>
     {error && <ErrorNotice message={error} onRetry={() => void refresh()} />}
     {status?.preferenceError && <ErrorNotice message={t(status.preferenceError)} onRetry={() => void refresh()} />}
+    {status?.firewallFailed && <ErrorNotice message={t("방화벽 조회에 실패했습니다. 표시된 규칙은 마지막 확인 결과입니다.")} onRetry={() => void refresh()} />}
+    {status?.connectionLimitReached && <p role="alert">{t("중계 연결이 128개에 도달해 새 연결을 거부했습니다.")}</p>}
     {status?.error && <p className="appearance-row muted">{t(status.error)}</p>}
     {status?.engineAvailable && !status.ports.length && <p className="appearance-row muted">{t('실행 중인 컨테이너에 게시된 포트가 없습니다.')}</p>}
     {status?.ports.map(port => <section className="host-port-group" key={JSON.stringify([port.containerId, port.guestAddress, port.port, port.protocol, port.containerPort])}>
@@ -121,7 +123,7 @@ export function HostPortsPanel() {
       {port.bindings.map(binding => {
         const blocked = binding.firewall === 'ruleConflict' || binding.firewall === 'ruleBlocked' || binding.firewall === 'policyBlock';
         const canAllow = status.elevated && binding.state === 'forwarding' &&
-          !status.firewallChecking && (binding.firewall === 'defaultBlock' || binding.firewall === 'ruleScoped' || binding.firewall === 'ruleInactive' || binding.firewall === 'unknown') &&
+          !status.firewallFailed && !status.firewallChecking && (binding.firewall === 'defaultBlock' || binding.firewall === 'ruleScoped' || binding.firewall === 'ruleInactive' || binding.firewall === 'unknown') &&
           !status.rules.some(rule => rule.address === binding.address && rule.port === port.port);
         return <div key={binding.address}>
           <div className="appearance-row">

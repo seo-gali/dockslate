@@ -133,7 +133,14 @@ export default function App() {
   } : engineQuery.data;
   const engineProps: EngineProps = { engine, engineLoading: engineQuery.loading, engineError: engine?.state === 'busy' ? null : engineQuery.error, reloadEngine: engineQuery.reload, openRuntimeSettings: showSettings, language, mutationBlocked: imageBuildBusy || imageRunBusy || containerEditBusy || volumeBusy || buildTransferBusy || composeBusy };
   const busy = diskBusy || containerEditBusy;
-  const events = useDockerEvents(engine, !runtime.busy && !diskBusy && !showEngineSetup);
+  const [trayPaused, setTrayPaused] = useState(false);
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    const subscription = listen<boolean>('tray-pause-events', event => setTrayPaused(event.payload))
+      .catch(error => setCloseNotice(errorMessage(error)));
+    return () => { void subscription.then(stop => stop?.()); };
+  }, []);
+  const events = useDockerEvents(engine, !trayPaused && !runtime.busy && !diskBusy && !showEngineSetup);
   const trayRefreshDisabled = engineQuery.loading || runtime.busy || runtime.preparing || diskBusy || !!engineProps.mutationBlocked;
   useEffect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return;

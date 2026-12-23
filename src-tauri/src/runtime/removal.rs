@@ -627,13 +627,14 @@ pub(super) fn run(korean: bool) -> Result<bool, String> {
         .collect::<Vec<_>>()
         .join("\n");
     let text = if korean {
-        format!("DockSlate 앱과 화면 설정, 전용 WSL 배포판 및 컨테이너·이미지·볼륨·ext4.vhdx를 영구 삭제합니다. 복구할 수 없습니다.\n\n앱: {}\n데이터:\n{}\n\n업데이트가 목적이면 취소하고 설치 파일에서 데이터 유지 업데이트를 선택하세요. Docker Desktop과 다른 WSL 배포판·공유 커널은 삭제하지 않습니다.\n\n완전히 삭제할까요?", application.display(), if paths.is_empty() { "확인된 엔진 데이터 없음" } else { &paths })
+        format!("DockSlate 앱과 화면 설정, 이 설치 경로에서 현재 사용자가 만든 DockSlate 방화벽 허용 규칙, 전용 WSL 배포판 및 컨테이너·이미지·볼륨·ext4.vhdx를 영구 삭제합니다. 복구할 수 없습니다.\n\n앱: {}\n데이터:\n{}\n\n업데이트가 목적이면 취소하고 설치 파일에서 데이터 유지 업데이트를 선택하세요. Docker Desktop과 다른 WSL 배포판·공유 커널은 삭제하지 않습니다.\n\n완전히 삭제할까요?", application.display(), if paths.is_empty() { "확인된 엔진 데이터 없음" } else { &paths })
     } else {
-        format!("Permanently remove DockSlate, its application settings, owned WSL distribution, containers, images, volumes and ext4.vhdx. This cannot be undone.\n\nApplication: {}\nData:\n{}\n\nFor an update, cancel and select the data-preserving update in Setup. Docker Desktop, other WSL distributions and shared kernels are not removed.\n\nRemove everything listed?", application.display(), if paths.is_empty() { "No owned engine data found" } else { &paths })
+        format!("Permanently remove DockSlate, its application settings, this user’s DockSlate firewall allow rules for this installation, owned WSL distribution, containers, images, volumes and ext4.vhdx. This cannot be undone.\n\nApplication: {}\nData:\n{}\n\nFor an update, cancel and select the data-preserving update in Setup. Docker Desktop, other WSL distributions and shared kernels are not removed.\n\nRemove everything listed?", application.display(), if paths.is_empty() { "No owned engine data found" } else { &paths })
     };
     if message(&text, "DockSlate", 0x31 | 0x100) != 1 {
         return Ok(false);
     }
+    crate::host_ports::remove_owned_rules(korean)?;
     remove_data(&mut plan, true, removal_registrations, unregister_runtime)?;
     Ok(true)
 }

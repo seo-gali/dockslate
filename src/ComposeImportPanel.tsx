@@ -34,7 +34,7 @@ export function ComposeSummary({ preview }: { preview: ComposePreview }) {
           <td className="mono">{service.build
             ? <><div>{service.build.contextPath}</div><div className="usage-note">{service.build.dockerfile}</div></>
             : t("빌드 없음")}</td>
-          <td className="mono">{ports(service)}</td>
+          <td className="mono">{service.networkMode === 'host' ? t("WSL 호스트 네트워크") : ports(service)}</td>
           <td className="mono">{service.volumes?.map(volume => `${volume.source || volume.type} → ${volume.target}${volume.read_only ? ` (${t('읽기 전용')})` : ''}`).join(', ') || t("없음")}</td>
         </tr>)}</tbody>
       </ResizableTable>
@@ -73,6 +73,13 @@ export function ComposeImportPanel({ compose, connected, blocked = false, childr
     <div className="compose-flow">
       {compose.selection && <>
         {!compose.preview && <p className="mono">{compose.selection.path}</p>}
+        {!!compose.selection.profiles?.length && <div className="toolbar compose-environment" role="group" aria-label={t("Compose 프로필")}>
+          <strong>{t("Compose 프로필")}</strong>
+          {compose.selection.profiles.map(name => <label className="check-label" key={name}>
+            <input type="checkbox" disabled={disabled} checked={compose.profiles.includes(name)} onChange={() => compose.toggleProfile(name)} />
+            {name}
+          </label>)}
+        </div>}
         {(compose.preview || !compose.requiredVariables.length) && environmentFile}
         {!compose.preview && <form className="compose-check" key={compose.environmentPath} onSubmit={event => {
           event.preventDefault();

@@ -89,7 +89,7 @@ pub(crate) fn new_token() -> Result<String, String> {
     }
     let mut bytes = [0u8; 32];
     if unsafe { BCryptGenRandom(std::ptr::null_mut(), bytes.as_mut_ptr(), 32, 2) } < 0 {
-        return Err("A secure runtime approval token cannot be generated.".into());
+        return Err("A secure approval token cannot be generated.".into());
     }
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
@@ -98,7 +98,7 @@ pub(crate) fn new_token() -> Result<String, String> {
     Err("Windows cryptographic approval is unavailable.".into())
 }
 
-fn capture(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Vec<u8>, String>> {
+pub(crate) fn capture(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Vec<u8>, String>> {
     thread::spawn(move || {
         let mut output = Vec::new();
         let mut buffer = [0u8; 8192];
@@ -106,7 +106,7 @@ fn capture(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Vec<u8>,
         loop {
             let count = stream
                 .read(&mut buffer)
-                .map_err(|_| "Runtime process output could not be read.".to_string())?;
+                .map_err(|_| "Command output could not be read.".to_string())?;
             if count == 0 {
                 break;
             }
@@ -115,7 +115,7 @@ fn capture(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Vec<u8>,
             exceeded |= count > remaining;
         }
         if exceeded {
-            Err("Runtime output exceeded its limit. The operation result is unverified.".into())
+            Err("Command output exceeded its limit. The operation result is unverified.".into())
         } else {
             Ok(output)
         }

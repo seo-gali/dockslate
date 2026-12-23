@@ -64,6 +64,8 @@ export interface HostPortsStatus {
   exceptions: { port: number; mode: HostPortException }[];
   rules: { address: string; port: number; active: boolean }[];
   firewallChecking: boolean;
+  firewallFailed: boolean;
+  connectionLimitReached: boolean;
   ports: {
     container: string;
     containerId: string;

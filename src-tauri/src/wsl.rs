@@ -1,7 +1,8 @@
+use crate::runtime::{capture, new_token};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
-    io::{Read, Write},
+    io::Write,
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
@@ -13,7 +14,6 @@ use std::{
 };
 
 const SCRIPT: &str = include_str!("../scripts/wsl-disks.ps1");
-const OUTPUT_LIMIT: usize = 262_144;
 const PREVIEW_LIFETIME: Duration = Duration::from_secs(120);
 
 struct Approval {
@@ -78,56 +78,6 @@ fn powershell_path() -> Result<PathBuf, String> {
 #[cfg(not(windows))]
 fn powershell_path() -> Result<PathBuf, String> {
     Err("WSL disk management is available only on Windows.".into())
-}
-
-#[cfg(windows)]
-fn new_token() -> Result<String, String> {
-    #[link(name = "bcrypt")]
-    unsafe extern "system" {
-        fn BCryptGenRandom(
-            algorithm: *mut std::ffi::c_void,
-            buffer: *mut u8,
-            length: u32,
-            flags: u32,
-        ) -> i32;
-    }
-    let mut bytes = [0u8; 32];
-    let status = unsafe { BCryptGenRandom(std::ptr::null_mut(), bytes.as_mut_ptr(), 32, 2) };
-    if status < 0 {
-        return Err("A secure one-time approval token cannot be generated.".into());
-    }
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
-}
-
-#[cfg(not(windows))]
-fn new_token() -> Result<String, String> {
-    Err("Windows cryptographic token generation is unavailable.".into())
-}
-
-fn capture(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Vec<u8>, String>> {
-    thread::spawn(move || {
-        let mut output = Vec::new();
-        let mut buffer = [0u8; 8192];
-        let mut exceeded = false;
-        loop {
-            let count = stream
-                .read(&mut buffer)
-                .map_err(|_| "Disk command output could not be read.".to_string())?;
-            if count == 0 {
-                break;
-            }
-            let remaining = OUTPUT_LIMIT.saturating_sub(output.len());
-            output.extend_from_slice(&buffer[..count.min(remaining)]);
-            if count > remaining {
-                exceeded = true;
-            }
-        }
-        if exceeded {
-            Err("Disk command output exceeded the permitted size. The result is unverified.".into())
-        } else {
-            Ok(output)
-        }
-    })
 }
 
 fn start(request: Value) -> Result<RunningCommand, String> {

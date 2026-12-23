@@ -9,6 +9,7 @@ try {
     $request = [pscustomobject]@{ operation = 'diagnose'; program = 'C:\DockSlate\DockSlate.exe' }
     function New-FixtureRule($name, $action, $profile, $program, $protocol, $address, $ports, $remote = 'Any', $source = 'Local') {
         [pscustomobject]@{
+            InstanceID = $name; InterfaceAlias = 'Any'; InterfaceType = 'Any'; Service = 'Any'; Authentication = 'NotRequired'; OverrideBlockRules = 'False'
             Name = $name; DisplayName = $name; Action = $action; Profile = $profile; PolicyStoreSourceType = $source
             Program = $program; Protocol = $protocol; LocalAddress = $address; LocalPort = $ports; RemoteAddress = $remote
         }
@@ -24,19 +25,50 @@ try {
         New-FixtureRule 'foreign-program' 'Block' 'Any' 'C:\Other.exe' 'TCP' 'Any' '18443'
         New-FixtureRule 'foreign-protocol' 'Block' 'Any' 'Any' 'UDP' 'Any' '18443'
     }
-    filter Get-NetFirewallApplicationFilter { $_ }
-    filter Get-NetFirewallPortFilter { $_ }
-    filter Get-NetFirewallAddressFilter { $_ }
-    filter Get-NetFirewallInterfaceFilter { [pscustomobject]@{ InterfaceAlias = 'Any' } }
-    filter Get-NetFirewallInterfaceTypeFilter { [pscustomobject]@{ InterfaceType = 'Any' } }
-    filter Get-NetFirewallServiceFilter { [pscustomobject]@{ Service = 'Any' } }
-    filter Get-NetFirewallSecurityFilter { [pscustomobject]@{ Authentication = 'NotRequired'; OverrideBlockRules = 'False' } }
+    $fixtures = @(Get-NetFirewallRule -PolicyStore ActiveStore -Enabled True -Direction Inbound -TracePolicyStore)
+    function Get-FixtureFilters($store, $rows) {
+        if ($store) { $fixtures | Sort-Object InstanceID -Descending } else { $rows }
+    }
+    function Get-NetFirewallApplicationFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
+    function Get-NetFirewallPortFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
+    function Get-NetFirewallAddressFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
+    function Get-NetFirewallInterfaceFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
+    function Get-NetFirewallInterfaceTypeFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
+    function Get-NetFirewallServiceFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
+    function Get-NetFirewallSecurityFilter($PolicyStore) { Get-FixtureFilters $PolicyStore @($input) }
     function New-NetFirewallRule { throw 'Firewall mutation attempted.' }
     function Remove-NetFirewallRule { throw 'Firewall mutation attempted.' }
 
     $inbound = & (Join-Path $root 'src-tauri/scripts/host-ports.ps1')
     [IO.File]::WriteAllText((Join-Path $work 'rules.json'), $inbound, $utf8)
-    $lock = Get-Content -LiteralPath (Join-Path $root 'src-tauri/Cargo.lock') -Raw
+    $request.operation = 'firewall'
+    $groupName = 'DockSlate Host Port Publishing'
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $fixtures = @(foreach ($port in 18001..18006) {
+        $name = "DockSlate-HostPort-$sid-192.0.2.10-$port"
+        $program = if ($port -eq 18006) { 'C:\other.exe' } else { $request.program }
+        $item = New-FixtureRule $name Allow Any $program TCP '192.0.2.10' $port
+        $item | Add-Member -NotePropertyMembers @{
+            Group = $groupName; Description = $name; Direction = 'Inbound'; EdgeTraversalPolicy = 'Block'; Enabled = 'True'
+        }
+        $item
+    })
+    $calls = [Collections.Generic.List[string]]::new()
+    function Get-NetFirewallRule($PolicyStore, $Group) {
+        if ($Group -ne $groupName) { throw 'Missing group filter.' }
+        $calls.Add($PolicyStore)
+        if ($PolicyStore -eq 'ActiveStore') { $fixtures[1] } else { $fixtures }
+    }
+    function Get-NetConnectionProfile {}
+    function Get-NetFirewallProfile {}
+    $managed = & (Join-Path $root 'src-tauri/scripts/host-ports.ps1') | ConvertFrom-Json
+    if ($managed.rules.Count -ne 5 -or ($calls -join ',') -ne 'PersistentStore,ActiveStore' -or
+        (@($managed.rules | Where-Object active).port -join ',') -ne '18002') {
+        throw 'Managed rule batching, scope or active status mismatch.'
+    }
+    $projectLock = Join-Path $root 'src-tauri/Cargo.lock'
+    Copy-Item -LiteralPath $projectLock -Destination (Join-Path $work 'Cargo.lock')
+    $lock = Get-Content -LiteralPath $projectLock -Raw
     function Get-LockedVersion($name) {
         $match = [regex]::Match($lock, '(?m)^name = "' + [regex]::Escape($name) + '"\r?\nversion = "([0-9.]+)"')
         if (!$match.Success) { throw "Lock entry not found: $name" }
@@ -96,7 +128,7 @@ fn main() {
     [IO.File]::WriteAllText((Join-Path $work 'src/main.rs'), $driver, $utf8)
     cargo +stable run --offline --quiet --config 'build.incremental=false' --manifest-path (Join-Path $work 'Cargo.toml')
     if ($LASTEXITCODE -ne 0) { throw 'Firewall diagnostic fixture failed.' }
-    $result = [ordered]@{ passed = $true; scenarios = 10; input = 'isolated Windows firewall cmdlet fixtures'; changedFirewall = $false }
+    $result = [ordered]@{ passed = $true; scenarios = 11; managedRules = 5; ruleQueries = $calls.Count; input = 'isolated Windows firewall cmdlet fixtures'; changedFirewall = $false }
     $json = $result | ConvertTo-Json
     [IO.File]::WriteAllText([IO.Path]::GetFullPath($Report), $json + [Environment]::NewLine, $utf8)
     $json

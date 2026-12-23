@@ -17,7 +17,7 @@ pub(super) struct Interface {
     pub(super) interface_index: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub(super) struct Rule {
     pub(super) address: Ipv4Addr,
     pub(super) port: u16,

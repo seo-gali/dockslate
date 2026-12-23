@@ -10,10 +10,7 @@ function Get-ManagedRules {
     catch { if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw } }
 }
 
-function Test-EndpointRule($rule, $address, $port) {
-    $app = $rule | Get-NetFirewallApplicationFilter
-    $addresses = $rule | Get-NetFirewallAddressFilter
-    $ports = $rule | Get-NetFirewallPortFilter
+function Test-EndpointRule($rule, $address, $port, $app, $addresses, $ports) {
     $localAddress = @($addresses.LocalAddress)
     $localPort = @($ports.LocalPort)
     $rule.Group -eq $group -and $rule.Description -eq $rule.Name -and
@@ -25,6 +22,48 @@ function Test-EndpointRule($rule, $address, $port) {
 }
 
 
+function Test-SingleEndpoint($rule, $address, $port) {
+    Test-EndpointRule $rule $address $port ($rule | Get-NetFirewallApplicationFilter) ($rule | Get-NetFirewallAddressFilter) ($rule | Get-NetFirewallPortFilter)
+}
+
+function Get-FilterIndex($rules, $kind, $store) {
+    $command = "Get-NetFirewall${kind}Filter"
+    $index = @{}
+    if (!$rules.Count) { return $index }
+    $filters = if ($admin -or $kind -in @('Application','Service','Security')) {
+        & $command -PolicyStore $store
+    } else {
+        $rules | & $command
+    }
+    foreach ($item in $filters) {
+        $id = $item.InstanceID
+        if (!$id -or $index.ContainsKey($id)) { throw 'Ambiguous firewall filter identity.' }
+        $index[$id] = $item
+    }
+    foreach ($rule in $rules) {
+        if (!$index.ContainsKey($rule.InstanceID)) { throw 'Incomplete firewall filter inventory.' }
+    }
+    $index
+}
+
+function Get-OwnedEndpoints {
+    $pattern = '^' + [regex]::Escape($prefix) + '([0-9.]+)-([0-9]+)$'
+    $managed = @(Get-ManagedRules | Where-Object { $_.Name -match $pattern })
+    if (!$managed.Count) { return }
+    $apps = Get-FilterIndex $managed Application PersistentStore
+    $addresses = Get-FilterIndex $managed Address PersistentStore
+    $ports = Get-FilterIndex $managed Port PersistentStore
+    foreach ($rule in $managed) {
+        $id = $rule.InstanceID
+        if ($rule.Name -notmatch $pattern) { continue }
+        $address = $Matches[1]
+        $port = [int]$Matches[2]
+        if (Test-EndpointRule $rule $address $port $apps[$id] $addresses[$id] $ports[$id]) {
+            [pscustomobject]@{ rule = $rule; address = $address; port = $port }
+        }
+    }
+}
+
 function Get-ProgramPath([string]$value) {
     $path = [Environment]::ExpandEnvironmentVariables($value.Trim().Trim('"')).Replace('/', '\')
     if ($path.StartsWith('\??\')) { $path = $path.Substring(4) }
@@ -34,20 +73,33 @@ function Get-ProgramPath([string]$value) {
 
 function Get-ActiveInboundRules {
     $program = Get-ProgramPath $request.program
-    $rules = Get-NetFirewallRule -PolicyStore ActiveStore -TracePolicyStore -Enabled True -Direction Inbound
-    foreach ($rule in $rules) {
-        if ($rule.Action -notin @('Allow', 'Block')) { continue }
-        $app = $rule | Get-NetFirewallApplicationFilter
+    $store = 'ActiveStore'
+    $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -TracePolicyStore -Enabled True -Direction Inbound |
+        Where-Object { $_.Action -in @('Allow', 'Block') })
+    $apps = Get-FilterIndex $rules Application $store
+    $services = Get-FilterIndex $rules Service $store
+    $rules = @(foreach ($rule in $rules) {
+        $app = $apps[$rule.InstanceID]
+        $service = $services[$rule.InstanceID]
         if ($app.Package -and $app.Package -ne 'Any') { continue }
         if ($app.Program -and $app.Program -ne 'Any' -and (Get-ProgramPath $app.Program) -ne $program) { continue }
-        $ports = $rule | Get-NetFirewallPortFilter
-        if ("$($ports.Protocol)" -notin @('TCP', '6', 'Any', '256')) { continue }
-        $service = $rule | Get-NetFirewallServiceFilter
         if ($service.Service -and $service.Service -ne 'Any') { continue }
-        $addresses = $rule | Get-NetFirewallAddressFilter
-        $interfaces = $rule | Get-NetFirewallInterfaceFilter
-        $interfaceTypes = $rule | Get-NetFirewallInterfaceTypeFilter
-        $security = $rule | Get-NetFirewallSecurityFilter
+        $rule
+    })
+    $portIndex = Get-FilterIndex $rules Port $store
+    $rules = @($rules | Where-Object { "$($portIndex[$_.InstanceID].Protocol)" -in @('TCP', '6', 'Any', '256') })
+    $addressIndex = Get-FilterIndex $rules Address $store
+    $interfaceIndex = Get-FilterIndex $rules Interface $store
+    $typeIndex = Get-FilterIndex $rules InterfaceType $store
+    $securityIndex = Get-FilterIndex $rules Security $store
+    foreach ($rule in $rules) {
+        $id = $rule.InstanceID
+        $app = $apps[$id]
+        $ports = $portIndex[$id]
+        $addresses = $addressIndex[$id]
+        $interfaces = $interfaceIndex[$id]
+        $interfaceTypes = $typeIndex[$id]
+        $security = $securityIndex[$id]
         $scoped = @($ports.RemotePort | Where-Object { $_ -and $_ -ne 'Any' }).Count -gt 0 -or
             @($addresses.RemoteAddress | Where-Object { $_ -and $_ -ne 'Any' }).Count -gt 0 -or
             @($interfaceTypes.InterfaceType | Where-Object { $_ -and $_ -ne 'Any' }).Count -gt 0 -or
@@ -75,7 +127,34 @@ if ($request.operation -eq 'diagnose') {
     return
 }
 
-if ($request.operation -ne 'inventory') {
+if ($request.operation -eq 'cleanup') {
+    $owned = @(Get-OwnedEndpoints)
+    if ($owned.Count -and !$admin) { throw 'Administrator privileges are required to remove owned rules.' }
+    foreach ($item in $owned) {
+        $current = @(Get-NetFirewallRule -PolicyStore PersistentStore -Name $item.rule.Name)
+        if ($current.Count -ne 1 -or !(Test-SingleEndpoint $current[0] $item.address $item.port)) {
+            throw 'Firewall rule ownership changed.'
+        }
+        $current[0] | Remove-NetFirewallRule
+    }
+    if (@(Get-OwnedEndpoints).Count) { throw 'Owned firewall rules remain.' }
+    '{"ok":true}'
+    return
+}
+
+if ($request.operation -eq 'inventory') {
+    $adapters = @(Get-NetIPInterface -AddressFamily IPv4 | Where-Object ConnectionState -eq 'Connected')
+    $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object { $_.InterfaceIndex -in $adapters.InterfaceIndex } | ForEach-Object {
+        [pscustomobject]@{ address = $_.IPAddress; name = $_.InterfaceAlias; interfaceIndex = $_.InterfaceIndex }
+    })
+    $listeners = @(Get-NetTCPConnection -State Listen | ForEach-Object {
+        [pscustomobject]@{ address = $_.LocalAddress; port = [int]$_.LocalPort; pid = [int]$_.OwningProcess }
+    })
+    [pscustomobject]@{ elevated = $admin; addresses = $addresses; listeners = $listeners } | ConvertTo-Json -Depth 4 -Compress
+    return
+}
+
+if ($request.operation -ne 'firewall') {
     if ($request.operation -notin @('allow', 'remove')) { throw 'Invalid firewall operation.' }
     if (!$admin) { throw 'Administrator privileges are required.' }
     $address = [Net.IPAddress]::Parse($request.address)
@@ -84,7 +163,7 @@ if ($request.operation -ne 'inventory') {
         $address.Equals([Net.IPAddress]::Any) -or $port -lt 1 -or $port -gt 65535) { throw 'Invalid firewall endpoint.' }
     $name = "$prefix$address-$port"
     $existing = @(Get-ManagedRules | Where-Object Name -eq $name)
-    if ($existing.Count -gt 1 -or ($existing.Count -eq 1 -and !(Test-EndpointRule $existing[0] "$address" $port))) {
+    if ($existing.Count -gt 1 -or ($existing.Count -eq 1 -and !(Test-SingleEndpoint $existing[0] "$address" $port))) {
         throw 'Firewall rule ownership could not be verified.'
     }
     if ($request.operation -eq 'allow' -and $existing.Count -eq 0) {
@@ -101,32 +180,18 @@ if ($request.operation -ne 'inventory') {
     return
 }
 
-$adapters = @(Get-NetIPInterface -AddressFamily IPv4 | Where-Object ConnectionState -eq 'Connected')
-$addresses = @(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object { $_.InterfaceIndex -in $adapters.InterfaceIndex } | ForEach-Object {
-    [pscustomobject]@{ address = $_.IPAddress; name = $_.InterfaceAlias; interfaceIndex = $_.InterfaceIndex }
+$owned = @(Get-OwnedEndpoints)
+$active = @{}
+if ($owned.Count) {
+    try {
+        Get-NetFirewallRule -PolicyStore ActiveStore -Group $group -ErrorAction Stop | Where-Object {
+            $_.PolicyStoreSourceType -eq 'Local' -and $_.Enabled -eq 'True'
+        } | ForEach-Object { $active[$_.Name] = $true }
+    } catch { if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw } }
+}
+$rules = @(foreach ($item in $owned) {
+    [pscustomobject]@{ address = $item.address; port = $item.port; active = $active.ContainsKey($item.rule.Name) }
 })
-$listeners = @(Get-NetTCPConnection -State Listen | ForEach-Object {
-    [pscustomobject]@{ address = $_.LocalAddress; port = [int]$_.LocalPort; pid = [int]$_.OwningProcess }
-})
-$rules = @()
-$policies = @()
-$profiles = @()
-try {
-    $rules = @(Get-ManagedRules | ForEach-Object {
-        if ($_.Name -match ('^' + [regex]::Escape($prefix) + '([0-9.]+)-([0-9]+)$')) {
-            $address = $Matches[1]
-            $port = [int]$Matches[2]
-            if (Test-EndpointRule $_ $address $port) {
-                $active = $false
-                try {
-                    $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name $_.Name -ErrorAction Stop |
-                        Where-Object { $_.PolicyStoreSourceType -eq 'Local' -and $_.Enabled -eq 'True' }).Count -gt 0
-                } catch { if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw } }
-                [pscustomobject]@{ address = $address; port = $port; active = $active }
-            }
-        }
-    })
-} catch { $rules = @() }
 try {
     $profiles = @(Get-NetConnectionProfile | ForEach-Object {
         $name = if ($_.NetworkCategory -eq 'DomainAuthenticated') { 'Domain' } else { "$($_.NetworkCategory)" }
@@ -145,7 +210,4 @@ try {
         }
     })
 } catch { $policies = @() }
-[pscustomobject]@{
-    elevated = $admin; addresses = $addresses; listeners = $listeners; rules = $rules
-    profiles = $profiles; policies = $policies
-} | ConvertTo-Json -Depth 4 -Compress
+[pscustomobject]@{ rules = $rules; profiles = $profiles; policies = $policies } | ConvertTo-Json -Depth 4 -Compress

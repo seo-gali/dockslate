@@ -115,17 +115,17 @@ fn host_ports_status(refresh: bool) -> Result<Value, String> {
 
 #[tauri::command]
 async fn host_ports_set(enabled: bool, approved: bool) -> Result<Value, String> {
-    read(move || host_ports::set_enabled(enabled, approved)).await
+    mutate(move || host_ports::set_enabled(enabled, approved)).await
 }
 
 #[tauri::command]
 async fn host_ports_set_exception(port: u16, exception: Option<host_ports::Exception>, approved: bool) -> Result<Value, String> {
-    read(move || host_ports::set_exception(port, exception, approved)).await
+    mutate(move || host_ports::set_exception(port, exception, approved)).await
 }
 
 #[tauri::command]
 async fn host_ports_firewall(address: String, port: u16, allow: bool, approved: bool) -> Result<Value, String> {
-    read(move || host_ports::firewall(address, port, allow, approved)).await
+    mutate(move || host_ports::firewall(address, port, allow, approved)).await
 }
 
 async fn read<F>(operation: F) -> Result<Value, String>
@@ -702,8 +702,9 @@ async fn compose_preview(
     id: String,
     approved: bool,
     values: Option<BTreeMap<String, String>>,
+    profiles: Option<Vec<String>>,
 ) -> Result<Value, String> {
-    read(move || compose::preview(id, approved, values.unwrap_or_default())).await
+    read(move || compose::preview(id, approved, values.unwrap_or_default(), profiles.unwrap_or_default())).await
 }
 #[tauri::command]
 async fn compose_build_start(id: String) -> Result<Value, String> {
@@ -867,6 +868,8 @@ fn main() {
                     request_exit(window.app_handle(), 2);
                 } else if let Err(error) = window.hide() {
                     let _ = window.emit("close-blocked", format!("창을 트레이로 숨기지 못했습니다: {error}"));
+                } else if !host_ports::enabled() {
+                    let _ = window.emit("tray-pause-events", true);
                 }
             }
         })
