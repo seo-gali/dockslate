@@ -203,7 +203,8 @@ impl Client {
         })
     }
     pub(crate) fn json(&self, method: &str, path: &str) -> Result<Value, String> {
-        let body = self.bytes(method, path, REQUEST_TIMEOUT, BODY_LIMIT)?;
+        let timeout = if method == "DELETE" { Duration::from_secs(120) } else { REQUEST_TIMEOUT };
+        let body = self.bytes(method, path, timeout, BODY_LIMIT)?;
         if body.is_empty() {
             return Ok(Value::Null);
         }
@@ -283,6 +284,9 @@ impl BuildEngine {
             .transport
             .spawn_configured_image_build(context, dockerfile, tag, no_cache, builder)
     }
+    pub(crate) fn cancel(&self) -> Result<(), String> {
+        self.0.transport.cancel_image_build()
+    }
     pub(crate) fn image_id(&self, tag: &str) -> Result<String, String> {
         self.verify_identity()?;
         let image = self
@@ -301,7 +305,7 @@ pub(crate) fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 fn array(value: &Value, key: &str) -> Vec<Value> {
     value[key].as_array().cloned().unwrap_or_default()
 }
-fn image_id(id: &str) -> bool {
+pub(crate) fn image_id(id: &str) -> bool {
     id.strip_prefix("sha256:").is_some_and(container_id)
 }
 fn container_id(id: &str) -> bool {
@@ -514,7 +518,7 @@ fn normalize_containers(containers: &[Value]) -> Value {
 pub fn container_action(id: String, action: String) -> Result<Value, String> {
     let _lock = MUTATION.lock().map_err(|_| "Operation lock unavailable")?;
     if !container_id(&id)
-        || !["start", "stop", "restart", "pause", "unpause"].contains(&action.as_str())
+        || !["start", "stop", "restart", "pause", "unpause", "kill"].contains(&action.as_str())
     {
         return Err("Unsupported container action or ID".into());
     }
@@ -527,12 +531,18 @@ pub fn container_action(id: String, action: String) -> Result<Value, String> {
     container_action_with_client(&client, &id, &action, text(&container, "State"))
 }
 
+fn port_conflict(error: String) -> String {
+    if error.contains("port is already allocated") || error.contains("address already in use") || error.contains("ports are not available") {
+        format!("내 PC 포트가 이미 사용 중입니다. 다른 포트로 바꾸거나 해당 포트를 쓰는 프로그램을 종료해 주세요. {error}")
+    } else { error }
+}
+
 fn container_action_with_client(client: &Client, id: &str, action: &str, current_state: &str) -> Result<Value, String> {
     if action == "start" && ["running", "paused", "restarting"].contains(&current_state)
     {
         return Err("Container is already active".into());
     }
-    if action == "stop" && !["running", "paused", "restarting"].contains(&current_state)
+    if ["stop", "kill"].contains(&action) && !["running", "paused", "restarting"].contains(&current_state)
     {
         return Err("Container is already stopped".into());
     }
@@ -547,7 +557,8 @@ fn container_action_with_client(client: &Client, id: &str, action: &str, current
     } else {
         String::new()
     };
-    client.bytes("POST", &format!("/containers/{id}/{action}{query}"), Duration::from_secs(120), BODY_LIMIT)?;
+    client.bytes("POST", &format!("/containers/{id}/{action}{query}"), Duration::from_secs(120), BODY_LIMIT).map_err(port_conflict)?;
+    if action == "kill" { std::thread::sleep(Duration::from_millis(300)); }
     let inspected = client.json("GET", &format!("/containers/{id}/json"))?;
     let state = text(&inspected["State"], "Status");
     let exit_code = inspected["State"]["ExitCode"].as_i64();
@@ -562,6 +573,7 @@ fn container_action_with_client(client: &Client, id: &str, action: &str, current
             match action {
                 "start" => "시작",
                 "stop" => "중지",
+                "kill" => "강제 종료",
                 "restart" => "재시작",
                 "pause" => "일시정지",
                 _ => "다시 진행",
@@ -870,6 +882,8 @@ pub struct ContainerPort {
     container_port: u16,
     host_port: Option<u16>,
     protocol: String,
+    #[serde(default)]
+    host_ip: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1092,6 +1106,7 @@ pub fn container_run(
         if port.container_port == 0
             || port.host_port == Some(0)
             || !["tcp", "udp"].contains(&port.protocol.as_str())
+            || !matches!(port.host_ip.as_deref(), None | Some("127.0.0.1" | "0.0.0.0"))
         {
             return Err("포트는 1~65535, 프로토콜은 TCP 또는 UDP를 사용하세요.".into());
         }
@@ -1106,7 +1121,7 @@ pub fn container_run(
         exposed.insert(key.clone(), json!({}));
         bindings.insert(
             key,
-            json!([{"HostIp":"127.0.0.1","HostPort":port.host_port.map(|host| host.to_string()).unwrap_or_default()}]),
+            json!([{"HostIp":port.host_ip.as_deref().unwrap_or("127.0.0.1"),"HostPort":port.host_port.map(|host| host.to_string()).unwrap_or_default()}]),
         );
     }
     let client = connected()?;
@@ -1197,7 +1212,7 @@ pub fn container_run(
         .into_iter()
         .filter_map(|warning| warning.as_str().map(str::to_owned))
         .collect();
-    if let Err(error) = client.json("POST", &format!("/containers/{id}/start")) {
+    if let Err(error) = client.json("POST", &format!("/containers/{id}/start")).map_err(port_conflict) {
         let inspected = client
             .json("GET", &format!("/containers/{id}/json"))
             .ok()
@@ -1372,6 +1387,20 @@ pub fn container_stats(id: String) -> Result<Value, String> {
         .find(|container| text(container, "Id") == id)
         .map(|container| text(container, "State"));
     Ok(stats_with_client(&client, &id, state))
+}
+
+pub fn usage_summary() -> Result<Option<(usize, f64, u64)>, String> {
+    let ids: Vec<String> = connected()?.containers()?.iter()
+        .filter(|container| text(container, "State") == "running")
+        .map(|container| text(container, "Id").to_owned()).take(256).collect();
+    if ids.is_empty() { return Ok(Some((0, 0.0, 0))); }
+    let count = ids.len();
+    let metrics = containers_metrics(ids)?;
+    let samples = array(&metrics, "samples");
+    let cpu = samples.iter().map(|sample| sample["cpuPercent"].as_f64()).sum::<Option<f64>>();
+    let memory = samples.iter().map(|sample| sample["memoryUsageBytes"].as_u64()).sum::<Option<u64>>();
+    let cpus = metrics["engineCpuCount"].as_u64().unwrap_or(1).max(1) as f64;
+    Ok(cpu.zip(memory).map(|(cpu, memory)| (count, cpu / cpus, memory)))
 }
 
 pub fn containers_metrics(ids: Vec<String>) -> Result<Value, String> {
@@ -1688,6 +1717,19 @@ pub fn image_pull(reference: String) -> Result<Value, String> {
     image_pull_with_progress(reference, |_| {})
 }
 
+pub(crate) struct Transfer;
+impl Drop for Transfer {
+    fn drop(&mut self) {
+        PULLING.store(false, Ordering::Release);
+    }
+}
+pub(crate) fn begin_transfer() -> Result<Transfer, String> {
+    if PULLING.swap(true, Ordering::AcqRel) {
+        return Err("다른 이미지나 파일을 전송하는 중입니다. 완료된 뒤 다시 시도해 주세요.".into());
+    }
+    Ok(Transfer)
+}
+
 pub fn is_pulling() -> bool {
     PULLING.load(Ordering::Acquire)
 }
@@ -1696,7 +1738,6 @@ pub fn image_pull_with_progress(
     reference: String,
     emit: impl FnMut(Value) + Send + 'static,
 ) -> Result<Value, String> {
-    let _lock = MUTATION.lock().map_err(|_| "Operation lock unavailable")?;
     if reference.is_empty()
         || reference.len() > 256
         || reference.starts_with(['-', '/', ':', '.', '@'])
@@ -1713,33 +1754,32 @@ pub fn image_pull_with_progress(
         } else {
             reference
         };
-    struct PullGuard;
-    impl Drop for PullGuard {
-        fn drop(&mut self) {
-            PULLING.store(false, Ordering::Release);
-        }
-    }
-    PULLING.store(true, Ordering::Release);
-    let _pull_guard = PullGuard;
+    let _transfer = begin_transfer()?;
     let progress = crate::image_pull::Progress::new(reference.clone(), emit);
     let outcome: Result<Value, String> = (|| {
         let client = connected()?;
-        let body = client.transport.request_observed(
+        let body = match client.transport.request_observed(
             "POST",
             &format!(
                 "/v{}/images/create?fromImage={}",
                 client.api,
                 encode(&reference)
             ),
-            Duration::from_secs(15 * 60),
+            Duration::from_secs(2 * 60 * 60),
             32 * 1024 * 1024,
             progress.observer(),
-        )?;
+        ) {
+            Err(error) if registry_denied(&error) => return authenticated_pull(&client, &reference, &progress, error),
+            result => result?,
+        };
         let mut final_status = None;
         for line in body.split(|b| *b == b'\n').filter(|line| !line.is_empty()) {
             let value: Value = serde_json::from_slice(line)
                 .map_err(|_| "Invalid Docker pull progress response; outcome may be unknown")?;
             if let Some(error) = value["error"].as_str() {
+                if registry_denied(error) {
+                    return authenticated_pull(&client, &reference, &progress, format!("Image pull failed: {error}"));
+                }
                 return Err(format!(
                     "Image pull failed: {}",
                     error.chars().take(1000).collect::<String>()
@@ -1762,6 +1802,17 @@ pub fn image_pull_with_progress(
         Err(error) => progress.phase("failed", "Image pull failed", Some(error)),
     }
     outcome
+}
+
+fn registry_denied(error: &str) -> bool {
+    ["denied", "unauthorized", "authentication required", "no basic auth"].iter().any(|value| error.contains(value))
+}
+fn authenticated_pull(client: &Client, reference: &str, progress: &crate::image_pull::Progress, denied: String) -> Result<Value, String> {
+    progress.phase("downloading", "Pulling with registry credentials", None);
+    match crate::docker_ops::authenticated_pull(client, reference) {
+        Some(result) => result.map(|_| json!({"message":"Image pull completed"})),
+        None => Err(denied),
+    }
 }
 
 fn measured_sum(values: &[Value], key: &str) -> Option<u64> {
@@ -1890,7 +1941,11 @@ fn validate_selection(client: &Client, preview: &Preview) -> Result<Option<u64>,
         None
     };
     for id in &preview.ids {
-        if let Some(error) = container_deletion_error(&containers, id) {
+        if preview.kind == "container_force_delete" {
+            if !containers.iter().any(|container| text(container, "Id") == id) {
+                return Err("Selected container no longer exists".into());
+            }
+        } else if let Some(error) = container_deletion_error(&containers, id) {
             return Err(error.into());
         }
     }
@@ -2011,14 +2066,28 @@ mod resource_deletion_security_tests {
     }
 }
 
+pub(crate) fn prune_previews(token: Option<&str>) -> bool {
+    let Some(store) = PREVIEWS.get() else { return false };
+    let Ok(mut current) = store.lock() else { return false };
+    if let Some(token) = token {
+        return current.remove(token).is_some();
+    }
+    let now = now_ms();
+    current.retain(|_, preview| preview.expires > now);
+    false
+}
+
 pub fn destructive_preview(request: Value) -> Result<Value, String> {
     let _lock = MUTATION.lock().map_err(|_| "Operation lock unavailable")?;
     let kind = request["kind"].as_str().ok_or("Operation kind required")?;
+    if kind == "project_down" {
+        return project_down_preview(&request);
+    }
     let ids = request_ids(
         &request,
         "ids",
         match kind {
-            "container_delete" | "network_delete" => container_id,
+            "container_delete" | "container_force_delete" | "network_delete" => container_id,
             "volume_delete" => |value| crate::volumes::name(value).is_ok(),
             _ => image_id,
         },
@@ -2026,7 +2095,7 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
     let mut image_ids = request_ids(&request, "imageIds", image_id)?;
     let cache_ids = request_ids(&request, "buildCacheIds", cache_id)?;
     match kind {
-        "container_delete" | "volume_delete" | "network_delete" if !ids.is_empty() && image_ids.is_empty() && cache_ids.is_empty() => {}
+        "container_delete" | "container_force_delete" | "volume_delete" | "network_delete" if !ids.is_empty() && image_ids.is_empty() && cache_ids.is_empty() => {}
         "image_delete" if !ids.is_empty() && image_ids.is_empty() && cache_ids.is_empty() => {
             image_ids = ids.clone();
         }
@@ -2037,7 +2106,7 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
     let images = image_ids.iter().map(|id| crate::image_removal::inspect_image(&client, id)).collect::<Result<Vec<_>, _>>()?;
     let mut preview = Preview {
         kind: kind.into(),
-        ids: if matches!(kind, "container_delete" | "volume_delete" | "network_delete") {
+        ids: if matches!(kind, "container_delete" | "container_force_delete" | "volume_delete" | "network_delete") {
             ids
         } else {
             Vec::new()
@@ -2093,6 +2162,9 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
     if resource {
         impact = vec![if kind == "volume_delete" { "선택한 미참조 볼륨과 저장된 파일을 영구 삭제합니다. 컨테이너와 이미지는 유지합니다." } else { "선택한 미사용 네트워크의 설정만 삭제합니다. 다시 만들면 ID와 IP 대역이 달라질 수 있습니다." }.to_owned()];
     }
+    if kind == "container_force_delete" {
+        impact.push("실행 중인 컨테이너는 즉시 종료하고 컨테이너 안에 저장된 파일과 설정을 삭제합니다. 이미지와 볼륨은 유지합니다.".into());
+    }
     if kind == "container_delete" {
         impact.push("The stopped container writable layer and configuration will be removed; its image and named/anonymous volumes are retained.".into());
     }
@@ -2102,8 +2174,15 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
     if !preview.cache_ids.is_empty() {
         impact.push("Only exact selected unused, unshared build cache IDs are requested. Subsequent builds may take longer.".into());
     }
-    let token = random_token()?;
     let expires = preview.expires;
+    let token = store_preview(preview)?;
+    Ok(
+        json!({"token":token,"kind":kind,"targets":targets,"impact":impact,"recoverable":false,"expiresAt":expires,"estimatedBytes":if kind.starts_with("container_"){None}else{estimated}}),
+    )
+}
+fn store_preview(preview: Preview) -> Result<String, String> {
+    crate::previews::watch()?;
+    let token = random_token()?;
     let mut previews = PREVIEWS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
@@ -2113,10 +2192,59 @@ pub fn destructive_preview(request: Value) -> Result<Value, String> {
         return Err("Too many pending previews; retry after existing previews expire".into());
     }
     previews.insert(token.clone(), preview);
-    Ok(
-        json!({"token":token,"kind":kind,"targets":targets,"impact":impact,"recoverable":false,"expiresAt":expires,"estimatedBytes":if kind=="container_delete"{None}else{estimated}}),
-    )
+    Ok(token)
 }
+
+fn project_down_preview(request: &Value) -> Result<Value, String> {
+    let project = request["project"].as_str().unwrap_or("");
+    let volumes = request["volumes"].as_bool().unwrap_or(false);
+    let client = connected()?;
+    let targets = crate::docker_ops::project_targets(&client, project, volumes)?;
+    if targets.is_empty() {
+        return Err("정리할 프로젝트 항목이 없습니다. 목록을 새로고침해 주세요.".into());
+    }
+    let expires = now_ms() + 120000;
+    let labels: Vec<_> = targets.iter().map(|target| json!({"id":target["id"],"name":target["name"],"kind":target["kind"]})).collect();
+    let ids: Vec<_> = targets.iter().map(|target| target["id"].clone()).collect();
+    let token = store_preview(Preview {
+        kind: "project_down".into(),
+        ids: Vec::new(),
+        image_ids: Vec::new(),
+        images: vec![json!({"project":project,"volumes":volumes})],
+        resources: targets,
+        cache_ids: Vec::new(),
+        expires,
+        identity: client.identity.clone(),
+        context: client.context.clone(),
+        owner: client.owner.clone(),
+    })?;
+    let impact = if volumes {
+        "프로젝트의 컨테이너를 중지한 뒤 컨테이너, 네트워크, 볼륨을 삭제합니다. 볼륨에 저장된 데이터도 영구 삭제합니다."
+    } else {
+        "프로젝트의 컨테이너를 중지한 뒤 컨테이너와 네트워크를 삭제합니다. 이미지와 볼륨은 유지합니다."
+    };
+    Ok(json!({"token":token,"kind":"project_down","targets":ids,"labels":labels,"impact":[impact],"recoverable":false,"expiresAt":expires,"estimatedBytes":null}))
+}
+
+fn project_down_execute(client: &Client, preview: &Preview, progress: impl Fn(Value)) -> Result<Value, String> {
+    let options = preview.images.first().ok_or("Approval preview is missing or already consumed")?;
+    let current = crate::docker_ops::project_targets(client, text(options, "project"), options["volumes"] == true)?;
+    if current != preview.resources {
+        return Err("프로젝트 구성이 승인한 뒤 바뀌었습니다. 대상을 다시 검사해 주세요.".into());
+    }
+    let total = current.len();
+    let mut deleted: Vec<Value> = Vec::new();
+    let mut failed = Vec::new();
+    for target in &current {
+        progress(json!({"phase":"deleting","completed":deleted.len()+failed.len(),"total":total,"target":target["name"]}));
+        match crate::docker_ops::project_remove(client, target) {
+            Ok(()) => deleted.push(target["id"].clone()),
+            Err(error) => failed.push(json!({"id":target["id"],"error":error})),
+        }
+    }
+    Ok(json!({"message":"Selected resources processed","deleted":deleted,"failed":failed}))
+}
+
 pub fn destructive_execute(token: String, approved: bool, progress: impl Fn(Value)) -> Result<Value, String> {
     if !approved {
         return Err("Explicit user approval is required".into());
@@ -2139,6 +2267,9 @@ pub fn destructive_execute(token: String, approved: bool, progress: impl Fn(Valu
         return Err(
             "Engine identity or context changed after approval; create a new preview".into(),
         );
+    }
+    if preview.kind == "project_down" {
+        return project_down_execute(&client, &preview, progress);
     }
     let total = preview.ids.len() + preview.image_ids.len() + preview.cache_ids.len();
     progress(json!({"phase":"validating","completed":0,"total":total}));
@@ -2174,7 +2305,7 @@ pub fn destructive_execute(token: String, approved: bool, progress: impl Fn(Valu
             ..preview.clone()
         };
         let result = validate_selection(&client, &selected)
-            .and_then(|_| client.json("DELETE", &format!("/containers/{id}?force=0&v=0")));
+            .and_then(|_| client.json("DELETE", &format!("/containers/{id}?force={}&v=0", u8::from(preview.kind == "container_force_delete"))));
         match result {
             Ok(_) => deleted.push(id.clone()),
             Err(error) => failed.push(json!({"id":id,"error":error})),

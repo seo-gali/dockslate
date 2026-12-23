@@ -11,6 +11,7 @@ mod container_tools;
 mod container_edit;
 mod desktop;
 mod docker;
+mod docker_ops;
 mod engine_events;
 mod host_ports;
 mod image_build;
@@ -18,6 +19,7 @@ mod image_pull;
 mod image_removal;
 mod live_logs;
 mod pipe;
+mod previews;
 mod process;
 mod resources;
 mod runtime;
@@ -27,6 +29,7 @@ mod startup;
 #[cfg(test)]
 mod security_tests;
 mod tray;
+mod window_state;
 mod volumes;
 mod wsl;
 
@@ -65,7 +68,7 @@ fn desktop_edit_menu(window: tauri::WebviewWindow, editable: bool) -> Result<(),
 fn request_exit(app: &tauri::AppHandle, code: i32) {
     let guard = MUTATION.try_lock();
     let blocked = if docker::is_pulling() {
-        Some("An image download is running. Wait for it to finish before closing DockSlate.")
+        Some("이미지나 파일을 전송하는 중입니다. 완료 후 앱을 종료할 수 있습니다.")
     } else if image_build::is_building() {
         Some("이미지 빌드가 진행 중입니다. 완료 후 앱을 종료할 수 있습니다.")
     } else if volumes::is_busy() || builds::is_busy() || compose::is_busy() {
@@ -85,6 +88,7 @@ fn request_exit(app: &tauri::AppHandle, code: i32) {
         return;
     }
     EXIT_PENDING.store(true, Ordering::Release);
+    window_state::save_main(app);
     app.exit(code);
 }
 
@@ -137,32 +141,97 @@ where
         .map_err(|error| error.to_string())?
 }
 
+fn admit() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    let guard = MUTATION
+        .try_lock()
+        .map_err(|_| "다른 작업이 진행 중입니다".to_string())?;
+    if EXIT_PENDING.load(Ordering::Acquire) {
+        return Err("DockSlate가 종료 중입니다.".into());
+    }
+    if wsl::is_compacting() {
+        return Err("VHDX 압축이 진행 중입니다".into());
+    }
+    if runtime::is_mutating() {
+        return Err("엔진 설치 또는 상태 변경이 진행 중입니다".into());
+    }
+    if volumes::is_busy() || builds::is_busy() || compose::is_busy() {
+        return Err("파일 전송 작업이 진행 중입니다. 완료 후 다시 시도하세요.".into());
+    }
+    if image_build::is_building() {
+        return Err("이미지 빌드가 진행 중입니다. 완료 후 다시 시도하세요.".into());
+    }
+    Ok(guard)
+}
+
 async fn mutate<F>(operation: F) -> Result<Value, String>
 where
     F: FnOnce() -> Result<Value, String> + Send + 'static,
 {
     read(move || {
-        let _guard = MUTATION
-            .try_lock()
-            .map_err(|_| "다른 작업이 진행 중입니다".to_string())?;
-        if EXIT_PENDING.load(Ordering::Acquire) {
-            return Err("DockSlate가 종료 중입니다.".into());
-        }
-        if wsl::is_compacting() {
-            return Err("VHDX 압축이 진행 중입니다".into());
-        }
-        if runtime::is_mutating() {
-            return Err("엔진 설치 또는 상태 변경이 진행 중입니다".into());
-        }
-        if volumes::is_busy() || builds::is_busy() || compose::is_busy() {
-            return Err("파일 전송 작업이 진행 중입니다. 완료 후 다시 시도하세요.".into());
-        }
-        if image_build::is_building() {
-            return Err("이미지 빌드가 진행 중입니다. 완료 후 다시 시도하세요.".into());
-        }
+        let _guard = admit()?;
         operation()
     })
     .await
+}
+
+async fn transfer<F>(operation: F) -> Result<Value, String>
+where
+    F: FnOnce() -> Result<Value, String> + Send + 'static,
+{
+    read(move || {
+        drop(admit()?);
+        operation()
+    })
+    .await
+}
+
+#[tauri::command]
+async fn container_top(id: String) -> Result<Value, String> {
+    read(move || docker_ops::container_top(id)).await
+}
+#[tauri::command]
+async fn container_changes(id: String) -> Result<Value, String> {
+    read(move || docker_ops::container_changes(id)).await
+}
+#[tauri::command]
+async fn container_commit(id: String, reference: String) -> Result<Value, String> {
+    mutate(move || docker_ops::container_commit(id, reference)).await
+}
+#[tauri::command]
+async fn container_copy(id: String, path: String, direction: String) -> Result<Value, String> {
+    transfer(move || docker_ops::container_copy(id, path, direction)).await
+}
+#[tauri::command]
+async fn image_tag(id: String, reference: String) -> Result<Value, String> {
+    mutate(move || docker_ops::image_tag(id, reference)).await
+}
+#[tauri::command]
+async fn image_push(reference: String, approved: bool) -> Result<Value, String> {
+    transfer(move || docker_ops::image_push(reference, approved)).await
+}
+#[tauri::command]
+async fn registry_list() -> Result<Value, String> {
+    read(docker_ops::registry_list).await
+}
+#[tauri::command]
+async fn registry_login(server: String, username: String, password: String) -> Result<Value, String> {
+    mutate(move || docker_ops::registry_login(server, username, password)).await
+}
+#[tauri::command]
+async fn registry_logout(server: String) -> Result<Value, String> {
+    mutate(move || docker_ops::registry_logout(server)).await
+}
+#[tauri::command]
+async fn project_logs(project: String) -> Result<Value, String> {
+    read(move || docker_ops::project_logs(project)).await
+}
+#[tauri::command]
+async fn network_attach(id: String, container: String, connect: bool) -> Result<Value, String> {
+    mutate(move || resources::network_attach(id, container, connect)).await
+}
+#[tauri::command]
+async fn image_build_cancel(id: String) -> Result<Value, String> {
+    read(move || image_build::cancel(id)).await
 }
 
 #[tauri::command]
@@ -248,6 +317,10 @@ async fn volume_execute(token: String, approved: bool) -> Result<Value, String> 
     mutate(move || volumes::execute(token, approved)).await
 }
 #[tauri::command]
+async fn discard_preview(kind: String, token: String) -> Result<Value, String> {
+    read(move || previews::discard(&kind, &token)).await
+}
+#[tauri::command]
 async fn volume_discard_preview(token: String) -> Result<Value, String> {
     read(move || volumes::discard_preview(token)).await
 }
@@ -292,6 +365,10 @@ async fn builds_transfer_start(
 #[tauri::command]
 async fn builds_transfer_status(id: String) -> Result<Value, String> {
     read(move || builds::transfer_status(id)).await
+}
+#[tauri::command]
+async fn builds_imported_delete(archive_id: String, approved: bool) -> Result<Value, String> {
+    mutate(move || builds::imported_delete(archive_id, approved)).await
 }
 #[tauri::command]
 async fn builds_pick_file(save: bool) -> Result<Value, String> {
@@ -460,8 +537,8 @@ async fn networks_list() -> Result<Value, String> {
     read(resources::networks_list).await
 }
 #[tauri::command]
-async fn network_create(name: String, internal: bool) -> Result<Value, String> {
-    mutate(move || resources::network_create(name, internal)).await
+async fn network_create(name: String, internal: bool, subnet: Option<String>, gateway: Option<String>) -> Result<Value, String> {
+    mutate(move || resources::network_create(name, internal, subnet.unwrap_or_default(), gateway.unwrap_or_default())).await
 }
 #[tauri::command]
 async fn container_logs(id: String) -> Result<Value, String> {
@@ -505,7 +582,7 @@ async fn image_pull(
     {
         return Err("Invalid image pull request identifier".into());
     }
-    mutate(move || {
+    transfer(move || {
         docker::image_pull_with_progress(reference, move |mut progress| {
             progress["requestId"] = Value::String(request_id.clone());
             let _ = app.emit("image-pull-progress", progress);
@@ -617,6 +694,10 @@ async fn runtime_stop(approved: bool) -> Result<Value, String> {
 #[tauri::command]
 async fn desktop_restart_elevated(app: tauri::AppHandle, approved: bool) -> Result<Value, String> {
     mutate(move || {
+        if docker::is_pulling() {
+            return Err("이미지나 파일을 전송하는 중입니다. 완료된 뒤 다시 시도해 주세요.".into());
+        }
+        window_state::save_main(&app);
         let result = desktop::restart_elevated(approved)?;
         if result["started"] == true {
             EXIT_PENDING.store(true, Ordering::Release);
@@ -777,12 +858,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    let mut context = tauri::generate_context!();
-    if tray_login {
-        if let Some(window) = context.config_mut().app.windows.iter_mut().find(|window| window.label == "main") {
-            window.visible = false;
-        }
-    }
+    let context = tauri::generate_context!();
     if first.as_deref() == Some("--verify-read-only") {
         let report = arguments
             .next()
@@ -794,16 +870,17 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             tray::setup(app)?;
+            window_state::restore(app.handle(), !tray_login)?;
             if !installer_setup_mode() { host_ports::start(app.handle().clone()); }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
  network_delete_preview, network_delete_execute, image_removal_preview, image_removal_execute, compose_pick_file, compose_pick_env_file, compose_preview, compose_build_start, compose_pull_start, compose_run_preview, compose_run_start, compose_job_status, compose_discard,
             volumes_list, volume_inspect, volume_create, volume_clone, volume_browse, volume_file_preview,
-            volume_pick_archive, volume_export, volume_import_preview, volume_destructive_preview, volume_execute, volume_discard_preview, volume_job_status,
-            builds_snapshot, builds_builder_inspect, builds_history_list, builds_history_detail, builds_builder_change, builds_transfer_start, builds_transfer_status, builds_pick_file,
+            volume_pick_archive, volume_export, volume_import_preview, volume_destructive_preview, volume_execute, volume_discard_preview, discard_preview, volume_job_status,
+            builds_snapshot, builds_builder_inspect, builds_history_list, builds_history_detail, builds_imported_delete, builds_builder_change, builds_transfer_start, builds_transfer_status, builds_pick_file,
             container_program_version, container_files,
             container_file_preview,
             terminal_open, terminal_read, terminal_input, terminal_resize, terminal_close,
@@ -842,6 +919,8 @@ fn main() {
             image_pull,
             image_build_start,
             image_build_status,
+            image_build_cancel, container_top, container_changes, container_commit, container_copy,
+            image_tag, image_push, registry_list, registry_login, registry_logout, project_logs, network_attach,
             image_build_pick_context,
             disk_usage,
             destructive_preview,
@@ -862,14 +941,18 @@ fn main() {
             desktop_tray_language, desktop_edit_menu
         ])
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(false) = event {
+                window_state::save_main(window.app_handle());
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
+                window_state::save_main(window.app_handle());
                 if installer_setup_mode() {
                     request_exit(window.app_handle(), 2);
                 } else if let Err(error) = window.hide() {
                     let _ = window.emit("close-blocked", format!("창을 트레이로 숨기지 못했습니다: {error}"));
-                } else if !host_ports::enabled() {
-                    let _ = window.emit("tray-pause-events", true);
+                } else {
+                    let _ = window.emit("tray-visibility", serde_json::json!({"hidden":true,"pauseEvents":!host_ports::enabled()}));
                 }
             }
         })

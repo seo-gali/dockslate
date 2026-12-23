@@ -52,7 +52,18 @@ fn inspect(client: &Client, id: &str) -> Result<Value, String> {
     if !object_id(id) {
         return Err("컨테이너 ID가 올바르지 않습니다.".into());
     }
-    let value = client.json("GET", &format!("/containers/{id}/json"))?;
+    let mut value = client.json("GET", &format!("/containers/{id}/json"))?;
+    let unresolved = |network: &Value| text(network, "NetworkID").is_empty();
+    if value["NetworkSettings"]["Networks"].as_object().is_some_and(|networks| networks.values().any(unresolved)) {
+        let listed = client.json("GET", "/networks")?;
+        for (name, network) in value["NetworkSettings"]["Networks"].as_object_mut().into_iter().flatten() {
+            if !unresolved(network) { continue; }
+            let known = listed.as_array().into_iter().flatten()
+                .find(|entry| text(entry, "Id") == name || text(entry, "Name") == name)
+                .ok_or_else(|| format!("컨테이너가 사용하는 네트워크를 찾을 수 없습니다: {name}"))?;
+            network["NetworkID"] = known["Id"].clone();
+        }
+    }
     if text(&value, "Id") != id
         || !value["Config"].is_object()
         || !value["HostConfig"].is_object()
@@ -165,6 +176,17 @@ fn blocked(source: &Value) -> Option<&'static str> {
     {
         return Some("고정 IP 네트워크 설정은 이름 변경만 지원합니다.");
     }
+    if host["Mounts"].as_array().into_iter().flatten()
+        .any(|mount| !text(&mount["VolumeOptions"], "Subpath").is_empty())
+    {
+        return Some("볼륨의 하위 경로 연결은 이름 변경만 지원합니다.");
+    }
+    if host["PortBindings"].as_object().into_iter().flatten()
+        .flat_map(|(_, bindings)| bindings.as_array().into_iter().flatten())
+        .any(|binding| text(binding, "HostPort").contains('-'))
+    {
+        return Some("포트 범위 연결은 이름 변경만 지원합니다.");
+    }
     None
 }
 pub fn read(id: String) -> Result<Value, String> {
@@ -242,13 +264,17 @@ fn configuration(
             );
         }
         let key = format!("{}/{}", port.container_port, port.protocol);
+        let host_port = port.host_port.to_string();
+        let every_address = port.host_ip == "0.0.0.0" && source["HostConfig"]["PortBindings"][&key].as_array().into_iter().flatten()
+            .any(|binding| text(binding, "HostIp").is_empty() && text(binding, "HostPort").parse().unwrap_or(0) == port.host_port);
+        let host_ip = if every_address { "" } else { &port.host_ip };
         exposed.insert(key.clone(), json!({}));
         bindings
             .entry(key)
             .or_insert_with(|| json!([]))
             .as_array_mut()
             .unwrap()
-            .push(json!({"HostIp":port.host_ip,"HostPort":port.host_port.to_string()}));
+            .push(json!({"HostIp":host_ip,"HostPort":host_port}));
     }
     host["PortBindings"] = json!(bindings);
     config["ExposedPorts"] = json!(exposed);
@@ -362,7 +388,7 @@ fn configuration(
         network.as_object_mut().unwrap().remove("Containers");
         networks.push(network);
     }
-    config["NetworkDisabled"] = json!(networks[0]["Name"] == "none");
+    config["NetworkDisabled"] = json!(false);
     config["HostConfig"] = host;
     config["NetworkingConfig"] = json!({"EndpointsConfig":endpoints});
     if config["Labels"].is_null() {
@@ -378,6 +404,16 @@ fn configuration(
     }
     Ok((config, json!({"networks":networks,"volumes":volumes})))
 }
+pub(crate) fn prune_previews(token: Option<&str>) -> bool {
+    let Some(store) = APPROVALS.get() else { return false };
+    let Ok(mut current) = store.lock() else { return false };
+    if let Some(token) = token {
+        return current.remove(token).is_some();
+    }
+    current.retain(|_, preview| preview.created.elapsed() < APPROVAL_TTL);
+    false
+}
+
 pub fn preview(mut request: Request) -> Result<Value, String> {
     if !valid_name(&request.name) {
         return Err("컨테이너 이름은 영문·숫자로 시작하는 1~128자의 영문·숫자·밑줄·마침표·하이픈으로 입력하세요.".into());
@@ -390,6 +426,12 @@ pub fn preview(mut request: Request) -> Result<Value, String> {
             port.host_port,
         )
     });
+    for mount in &mut request.mounts {
+        if mount.target.starts_with('/') {
+            let parts: Vec<_> = mount.target.split('/').filter(|part| !part.is_empty()).collect();
+            mount.target = format!("/{}", parts.join("/"));
+        }
+    }
     request
         .mounts
         .sort_by(|left, right| left.target.cmp(&right.target));
@@ -430,6 +472,7 @@ pub fn preview(mut request: Request) -> Result<Value, String> {
     } else {
         Value::Null
     };
+    crate::previews::watch()?;
     let token = approval_token()?;
     let result = json!({"token":token,"expiresAt":now_ms()+APPROVAL_TTL.as_millis() as u64,"before":current,"after":request,"recreate":recreate,"wasRunning":source["State"]["Running"],"networkNames":resources["networks"].as_array().into_iter().flatten().map(|network|network["Name"].clone()).collect::<Vec<_>>()});
     let mut approvals = approvals()
@@ -597,6 +640,11 @@ pub fn execute(token: String, approved: bool) -> Result<Value, String> {
             })();
             if let Err(failure) = restore {
                 failures.push(format!("기존 컨테이너 {} 복구 실패: {failure}", request.id));
+            }
+            if failures.is_empty() {
+                if let Some(image) = &saved_image {
+                    if client.json("DELETE", &format!("/images/{}", encode(image))).is_ok() { saved_image = None; }
+                }
             }
             Err(format!("설정 변경 실패: {error}\n{}\n보존 이미지: {}. 볼륨은 삭제하지 않았습니다. 알 수 없는 생성 결과는 {temporary} 이름으로 확인하세요.",if failures.is_empty(){"기존 컨테이너의 이름과 실행 상태를 복구했습니다.".into()}else{failures.join("\n")},saved_image.unwrap_or_else(||"없음".into())))
         }

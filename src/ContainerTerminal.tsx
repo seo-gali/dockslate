@@ -12,7 +12,7 @@ const blank = (): Cell => ({ text: ' ', fg: '#d8e0ec', bg: 'transparent', bold: 
 class Screen {
   lines: Cell[][] = []; history: Cell[][] = []; row = 0; col = 0; saved = [0, 0]; style = blank();
   pending = ''; mode: 'text' | 'escape' | 'csi' | 'osc' | 'oscEscape' = 'text'; wrap = true; cursorVisible = true;
-  bracketedPaste = false; alternate: { lines: Cell[][]; row: number; col: number } | null = null;
+  bracketedPaste = false; applicationKeys = false; alternate: { lines: Cell[][]; row: number; col: number } | null = null;
   scrollTop = 0; scrollBottom: number;
   constructor(public cols: number, public rows: number) { this.scrollBottom = rows - 1; this.lines = Array.from({ length: rows }, () => this.empty()); }
   empty() { return Array.from({ length: this.cols }, blank); }
@@ -78,6 +78,7 @@ class Screen {
     else if ((final === 'h' || final === 'l') && privateMode) {
       const enabled = final === 'h';
       for (const value of values) {
+        if (value === 1) this.applicationKeys = enabled;
         if (value === 25) this.cursorVisible = enabled;
         if (value === 7) this.wrap = enabled;
         if (value === 2004) this.bracketedPaste = enabled;
@@ -168,7 +169,7 @@ export function ContainerTerminal({ container, active }: { container: Container;
   const queuedInput = useRef(0);
   const send = useCallback((data: string) => {
     const id = session.current; if (!id || !data) return;
-    if (queuedInput.current + data.length > 65536) { setFailure('입력 대기열이 가득 찼습니다. 잠시 뒤 다시 입력하세요.'); return; }
+    if (queuedInput.current + data.length > 65536) { setFailure(t('입력 대기열이 가득 찼습니다. 잠시 뒤 다시 입력해 주세요.')); return; }
     queuedInput.current += data.length;
     pendingInput.current = pendingInput.current.then(async () => {
       const characters = Array.from(data);
@@ -204,13 +205,13 @@ export function ContainerTerminal({ container, active }: { container: Container;
       try {
         const result = await backend('terminal_read', { sessionId, cursor: cursor.current });
         if (cancelled || session.current !== sessionId) return;
-        if (result.truncated) { decoder.current = new TextDecoder('utf-8'); screen.current.feed('\r\n[이전 출력 일부가 버퍼에서 제외되었습니다.]\r\n', send); }
+        if (result.truncated) { decoder.current = new TextDecoder('utf-8'); screen.current.feed(`\r\n[${t('이전 출력 일부가 제외되었습니다.')}]\r\n`, send); }
         cursor.current = result.cursor;
         if (result.bytes.length) {
           screen.current.feed(decoder.current.decode(Uint8Array.from(result.bytes), { stream: true }), send);
           redraw(n => n + 1); if (viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
         }
-        if (result.exited) { setEnded(`셸이 종료되었습니다${result.exitCode === null ? '' : ` (종료 코드 ${result.exitCode})`}.`); await close(); return; }
+        if (result.exited) { setEnded(result.exitCode === null ? t('셸이 종료되었습니다.') : t('셸이 종료되었습니다. 종료 코드는 {code}입니다.', { code: result.exitCode })); await close(); return; }
       } catch (error) { if (!cancelled) { setFailure(errorMessage(error)); await close(); } return; }
       if (!cancelled) timer = window.setTimeout(poll, 250);
     };
@@ -235,10 +236,12 @@ export function ContainerTerminal({ container, active }: { container: Container;
     if (!session.current || event.nativeEvent.isComposing) return;
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'v') return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') return;
+    if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'c') return;
     let data = '';
     if (event.ctrlKey && !event.altKey && /^[a-z]$/i.test(event.key)) data = String.fromCharCode(event.key.toUpperCase().charCodeAt(0) - 64);
     else if (event.ctrlKey && event.key === ' ') data = '\0';
     else data = ({ Enter: '\r', Backspace: '\x7f', Tab: event.shiftKey ? '\x1b[Z' : '\t', Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D', Home: '\x1b[H', End: '\x1b[F', Delete: '\x1b[3~', PageUp: '\x1b[5~', PageDown: '\x1b[6~', F1: '\x1bOP', F2: '\x1bOQ', F3: '\x1bOR', F4: '\x1bOS' } as Record<string, string>)[event.key] || '';
+    if (screen.current.applicationKeys && /^\x1b\[[ABCDHF]$/.test(data)) data = data.replace('[', 'O');
     if (data) { event.preventDefault(); send(data); }
     else if (event.altKey && event.key.length === 1) { event.preventDefault(); send(`\x1b${event.key}`); }
   };
@@ -247,7 +250,7 @@ export function ContainerTerminal({ container, active }: { container: Container;
     <div className="toolbar"><label className="muted">{t("셸") + " "}<select className="text-input terminal-shell" aria-label={t("컨테이너 셸")} value={shell} onChange={event => setShell(event.target.value)} disabled={busy || !!sessionId}><option value="sh">/bin/sh</option><option value="bash">/bin/bash</option></select></label>{sessionId ? <><button className="button" onClick={() => send('\x03')}>Ctrl+C</button><button className="button" onClick={() => void close()}>{t("터미널 종료")}</button></> : <button className="button primary" disabled={busy || container.state !== 'running'} onClick={() => void open()}>{busy ? t("연결 중…") : t("터미널 연결")}</button>}</div>
 
     {failure && <div className="notice error" role="alert">{failure}</div>}{ended && <p role="status" className="muted">{ended}</p>}
-    <div className="terminal-viewport" ref={viewport} onClick={() => input.current?.focus()} style={{ position: 'relative', overflow: 'auto', maxHeight: 520, minHeight: 390, background: '#090d12', color: '#d8e0ec', border: '1px solid #2b3b4f', borderRadius: 6, padding: 12, fontFamily: 'Consolas, "Cascadia Mono", monospace', fontSize: '1rem', lineHeight: 1.4, cursor: 'text', userSelect: 'text' }} aria-label={t("터미널 화면")} role="log" aria-live="off">
+    <div className="terminal-viewport" ref={viewport} onClick={() => { if (window.getSelection()?.isCollapsed !== false) input.current?.focus(); }} style={{ position: 'relative', overflow: 'auto', maxHeight: 520, minHeight: 390, background: '#090d12', color: '#d8e0ec', border: '1px solid #2b3b4f', borderRadius: 6, padding: 12, fontFamily: 'Consolas, "Cascadia Mono", monospace', fontSize: '1rem', lineHeight: 1.4, cursor: 'text', userSelect: 'text' }} aria-label={t("터미널 화면")} role="log" aria-live="off">
       {!terminal.alternate && terminal.history.map((line, index) => renderLine(line, index - terminal.history.length, null))}
       {terminal.lines.map((line, index) => renderLine(line, index, sessionId && active && terminal.cursorVisible && index === terminal.row ? Math.min(terminal.col, terminal.cols - 1) : null))}
       <textarea ref={input} aria-label={t("터미널 입력")} disabled={!sessionId || !active} autoComplete="off" autoCapitalize="off" spellCheck={false} onKeyDown={keyDown} onChange={event => { if (!(event.nativeEvent as InputEvent).isComposing && event.target.value) { send(event.target.value); event.target.value = ''; } }} onCompositionEnd={event => { if (event.currentTarget.value) { send(event.currentTarget.value); event.currentTarget.value = ''; } }} onPaste={event => { event.preventDefault(); const text = event.clipboardData.getData('text'); if (text.length > 65536) { setFailure('붙여넣기는 한 번에 64KB까지 사용할 수 있습니다.'); return; } send(screen.current.bracketedPaste ? `\x1b[200~${text}\x1b[201~` : text); }} style={{ position: 'absolute', left: 12, bottom: 0, opacity: 0, width: 1, height: 1, padding: 0 }} />

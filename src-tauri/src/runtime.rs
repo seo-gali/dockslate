@@ -45,6 +45,16 @@ struct RuntimeState {
     last_operation: Option<Value>,
 }
 
+pub(crate) fn prune_previews(token: Option<&str>) -> bool {
+    let Some(store) = STATE.get() else { return false };
+    let Ok(mut current) = store.lock() else { return false };
+    if let Some(token) = token {
+        return current.approvals.remove(token).is_some();
+    }
+    current.approvals.retain(|_, preview| preview.created.elapsed() < APPROVAL_LIFETIME);
+    false
+}
+
 fn state() -> &'static Mutex<RuntimeState> {
     STATE.get_or_init(|| Mutex::new(RuntimeState::default()))
 }
@@ -346,6 +356,7 @@ pub fn installation_preview() -> Result<Value, String> {
     object.insert("token".into(), Value::Null);
     object.insert("expiresAt".into(), Value::Null);
     if object.get("eligible").and_then(Value::as_bool) == Some(true) && !expected.is_null() {
+        crate::previews::watch()?;
         let token = new_token()?;
         let mut guard = state()
             .lock()
@@ -427,6 +438,9 @@ fn require_idle() -> Result<(), String> {
     let _ = poll_operation()?;
     if is_mutating() || crate::wsl::is_compacting() {
         return Err("A runtime or disk operation is already running.".into());
+    }
+    if crate::docker::is_pulling() {
+        return Err("이미지나 파일을 전송하는 중입니다. 완료된 뒤 다시 시도해 주세요.".into());
     }
     Ok(())
 }

@@ -44,8 +44,8 @@ export function StatePanel({ icon = 'containers', title, description, children, 
   return <div className="state-panel" aria-busy={busy}><div className={`state-icon ${busy ? 'working' : ''}`}><Icon name={busy ? 'refresh' : icon} size={28} /></div><h2>{title}</h2>{description && <p>{description}</p>}{children && <div className="state-actions">{children}</div>}</div>;
 }
 
-export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return <div className="notice error" role="alert"><Icon name="warning" /><div><strong>{t("조회 실패")}</strong><p>{t(message)}</p></div>{onRetry && <button className="button subtle" onClick={onRetry}>{t("다시 시도")}</button>}</div>;
+export function ErrorNotice({ title, message, onRetry }: { title?: string; message: string; onRetry?: () => void }) {
+  return <div className="notice error" role="alert"><Icon name="warning" /><div><strong>{title ?? t("조회 실패")}</strong><p>{t(message)}</p></div>{onRetry && <button className="button subtle" onClick={onRetry}>{t("다시 시도")}</button>}</div>;
 }
 
 export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
@@ -59,8 +59,7 @@ export function RefreshButton({ busy, onClick }: { busy: boolean; onClick: () =>
 export function Pagination({ page, count, size = 50, onPage }: { page: number; count: number; size?: number; onPage: (page: number) => void }) {
   const pages = Math.max(1, Math.ceil(count / size));
   const current = Math.min(page, pages - 1);
-  if (pages === 1) return null;
-  return <div className="pagination"><span>{current * size + 1}~{Math.min(count, (current + 1) * size)} / {count.toLocaleString()}{t("개")}</span><button className="button small" disabled={current === 0} onClick={() => onPage(current - 1)}>{t("이전")}</button><span>{current + 1} / {pages}</span><button className="button small" disabled={current + 1 === pages} onClick={() => onPage(current + 1)}>{t("다음")}</button></div>;
+  return <div className="pagination"><span>{count ? current * size + 1 : 0}–{Math.min(count, (current + 1) * size)} / {count.toLocaleString()}{t("개")}</span>{pages > 1 && <><button className="button small" disabled={current === 0} onClick={() => onPage(current - 1)}>{t("이전")}</button><span>{current + 1} / {pages}</span><button className="button small" disabled={current + 1 === pages} onClick={() => onPage(current + 1)}>{t("다음")}</button></>}</div>;
 }
 
 export function DetailPanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

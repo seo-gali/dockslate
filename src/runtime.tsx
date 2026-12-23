@@ -1,5 +1,6 @@
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { OperationNotice,type Operation } from './actions';
+import { usePreviewCleanup } from './previewCleanup';
 import { backend,refreshDashboardAfterMutation,useBackendQuery } from './api';
 import { ConfirmDialog,ErrorNotice,Icon,StatePanel,StatusBadge,errorMessage } from './components';
 import { getLocale,t } from "./i18n";
@@ -22,7 +23,7 @@ const isWorking = (state?: RuntimeState) => state === 'installing' || state === 
 const statusMessages: Partial<Record<RuntimeState, string>> = {
   not_installed: 'DockSlate 전용 런타임이 설치되지 않았습니다.',
   stopped: 'DockSlate 엔진이 중지되었습니다. 시작 버튼으로 다시 실행할 수 있습니다.',
-  running: 'DockSlate 전용 배포판이 실행 중입니다. 엔진 연결 상태는 아래에서 확인하세요.',
+  running: 'DockSlate 전용 배포판이 실행 중입니다. 엔진 연결 상태는 엔진 연결 정보 탭에서 확인해 주세요.',
   installing: 'DockSlate 전용 런타임을 설치하고 있습니다.',
   starting: 'DockSlate 전용 엔진을 시작하고 있습니다.',
   stopping: 'DockSlate 전용 엔진과 배포판을 중지하고 있습니다.',
@@ -37,6 +38,7 @@ export function useDockSlateRuntime(externalBusy = false) {
   const [tracking, setTracking] = useState<RuntimeAction | null>(null);
   const [confirmation, setConfirmation] = useState<RuntimeAction | null>(null);
   const [preview, setPreview] = useState<RuntimeInstallPreview | null>(null);
+  usePreviewCleanup('runtime', preview?.token);
   const [acknowledged, setAcknowledged] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [operation, setOperation] = useState<Operation>(null);
@@ -125,6 +127,7 @@ export function useDockSlateRuntime(externalBusy = false) {
 
   const cancel = () => {
     if (pending) return;
+    if (confirmation === 'install') setPreview(null);
     setConfirmation(null);
     setAcknowledged(false);
     setDialogError(null);
@@ -215,14 +218,14 @@ export function RuntimePanel({ runtime }: { runtime: ReturnType<typeof useDockSl
   const operationTime = status?.operation?.completedAt ?? status?.operation?.updatedAt ?? status?.operation?.startedAt;
   const operationDate = operationTime == null ? null : new Date(operationTime);
   const blockers = preview && !preview.eligible && (status?.state === 'not_installed' || status?.retryableInstallation) ? preview.blockedReasons : status?.blockedReasons ?? [];
-  return <section className="settings-panel" style={{ marginBottom: 18 }} aria-busy={runtime.busy || runtime.preparing}>
+  return <section className="settings-panel" style={{ marginBottom: 16 }} aria-busy={runtime.busy || runtime.preparing}>
     <h2>{t("DockSlate 런타임")}</h2>
     <div className="settings-help">
       <OperationNotice operation={runtime.operation} onDismiss={() => runtime.setOperation(null)} />
       {query.error && <ErrorNotice message={query.error} onRetry={() => void query.reload()} />}
       {query.loading && !status ? <StatePanel busy icon="settings" title={t("런타임 상태 확인 중")} description={t("DockSlate 배포판과 엔진의 현재 상태를 조회합니다.")} /> : status && <>
         <dl className="settings-properties" style={{ padding: 0 }}>
-          <dt>{t("런타임 상태")}</dt><dd><StatusBadge tone={status.state === 'running' ? 'success' : status.state === 'failed' ? 'danger' : isWorking(status.state) ? 'accent' : status.state === 'stopped' ? 'muted' : 'warning'}>{t(stateLabels[status.state])}</StatusBadge>{query.loading && <span className="muted" style={{ marginLeft: 10 }}>{t("상태 갱신 중…")}</span>}</dd>
+          <dt>{t("런타임 상태")}</dt><dd><StatusBadge tone={status.state === 'running' ? 'success' : status.state === 'failed' ? 'danger' : isWorking(status.state) ? 'accent' : status.state === 'stopped' ? 'muted' : 'warning'}>{t(stateLabels[status.state])}</StatusBadge>{query.loading && <span className="muted" style={{ marginLeft: 12 }}>{t("상태 갱신 중…")}</span>}</dd>
           <dt>{t("WSL 배포판")}</dt><dd>{status.distribution}</dd>
           <dt>{t("설치 위치")}</dt><dd className="mono">{status.installPath ?? (status.state === 'not_installed' ? t("설치 전") : t("미확인"))}</dd>
           <dt>{t("상태 안내")}</dt><dd>{runtimeMessage(status.state) ?? status.message}</dd>

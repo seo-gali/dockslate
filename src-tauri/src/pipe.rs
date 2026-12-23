@@ -181,7 +181,7 @@ mod windows {
             return Ok(true);
         }
         match unsafe { GetLastError() } {
-            535 => return Ok(true),
+            232 | 535 => return Ok(true),
             997 => {}
             _ => return Err(native::error("Cannot accept a DockSlate pipe connection")),
         }

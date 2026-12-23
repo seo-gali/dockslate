@@ -237,6 +237,7 @@ fn local_command(arguments: &[OsString]) -> bool {
             "--debug" | "-D" => index += 1,
             "--log-level" | "-l" => index += 2,
             value if value.starts_with("--log-level=") => index += 1,
+            "context" => return true,
             "compose" | "buildx" => {
                 return matches!(
                     arguments.get(index + 1).and_then(|a| a.to_str()),
@@ -247,6 +248,17 @@ fn local_command(arguments: &[OsString]) -> bool {
         }
     }
     true
+}
+
+fn selected_context(config: &Path) -> Result<bool, String> {
+    let path = config.join("config.json");
+    if !path.try_exists().map_err(|error| error.to_string())? {
+        return Ok(false);
+    }
+    let mut text = String::new();
+    plain_file(&path)?.take(4 * 1024 * 1024).read_to_string(&mut text).map_err(|error| error.to_string())?;
+    let value: serde_json::Value = serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(value["currentContext"].as_str().is_some_and(|name| !name.is_empty() && name != "default"))
 }
 
 fn run() -> Result<i32, String> {
@@ -274,7 +286,9 @@ fn run() -> Result<i32, String> {
             &config.join("cli-plugins").join(name),
         )?;
     }
-    if !local_command(&arguments) {
+    let external = selected_context(&config)?;
+    let switching = arguments.first().is_some_and(|value| value == "context") && arguments.get(1).is_some_and(|value| value == "use");
+    if !external && !local_command(&arguments) {
         cli_platform::ensure_proxy(&root.join("dockslate.exe"))?;
     }
     let mut command = Command::new(&native);
@@ -282,7 +296,7 @@ fn run() -> Result<i32, String> {
         .arg("--config")
         .arg(&config)
         .args(&arguments)
-        .env("DOCKER_HOST", cli_platform::endpoint()?)
+        .env_remove("DOCKER_HOST")
         .env_remove("DOCKER_CONTEXT")
         .env_remove("DOCKER_TLS")
         .env_remove("DOCKER_TLS_VERIFY")
@@ -295,6 +309,9 @@ fn run() -> Result<i32, String> {
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit());
+    if !external && !switching {
+        command.env("DOCKER_HOST", cli_platform::endpoint()?);
+    }
     let status = command
         .status()
         .map_err(|error| format!("The official Windows Docker CLI could not run: {error}"))?;

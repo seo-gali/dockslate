@@ -15,7 +15,7 @@ export default function DockerUsage(props: EngineProps) {
   const query = useBackendQuery('disk_usage', undefined, props.engine?.state === 'connected');
   const columnSpecs: ResizableColumn[] = [
     {id:'selection',width:44,minWidth:44,maxWidth:44}, {id:'type',width:96,minWidth:80,maxWidth:220},
-    {id:'target',width:380,minWidth:180,maxWidth:1200}, {id:'created',width:210,minWidth:190,maxWidth:380},
+    {id:'target',width:380,minWidth:180,maxWidth:1200}, {id:'created',width:210,minWidth:170,maxWidth:380},
     {id:'size',width:100,minWidth:76,maxWidth:240}, {id:'state',width:140,minWidth:112,maxWidth:320},
   ];
   const [selected, setSelected] = useState<Set<string>>(new Set());

@@ -608,7 +608,7 @@ fn command(
     operation: &str,
     env_file: Option<&str>,
     values: &[u8],
-    profiles: &[String],
+    extra: &[String],
 ) -> Result<ComposeOutput, String> {
     let mutation = !matches!(operation, "config" | "plan");
     verify(client)?;
@@ -684,7 +684,7 @@ fn command(
         if operation != "config" || !project.is_empty() {
             arguments.extend(["--project-name", project].into_iter().map(String::from));
         }
-        for profile in profiles {
+        for profile in extra {
             arguments.extend(["--profile".to_owned(), profile.clone()]);
         }
     }
@@ -700,11 +700,16 @@ fn command(
                 .into_iter()
                 .map(String::from),
         ),
-        "build" => arguments.extend(
-            ["buildx", "bake", "--builder", "default", "--progress", "plain", "--file", "-"]
-                .into_iter()
-                .map(String::from),
-        ),
+        "build" => {
+            arguments.extend(
+                ["buildx", "bake", "--builder", "default", "--progress", "plain", "--file", "-"]
+                    .into_iter()
+                    .map(String::from),
+            );
+            for path in extra {
+                arguments.extend(["--allow".to_owned(), format!("fs.read={path}")]);
+            }
+        }
         "pull" => arguments.extend(
             ["pull", "--policy", "missing"]
                 .into_iter()
@@ -816,13 +821,13 @@ fn relative(root: &Path, path: &str) -> Result<PathBuf, String> {
             )
         })
     {
-        return Err("빌드 경로는 선택한 Compose 폴더 안의 상대 경로만 허용합니다. 원격·절대·상위 폴더 경로는 지원하지 않습니다.".into());
+        return Err(format!("{path} 경로를 읽을 수 없습니다. 선택한 Compose 폴더 안의 상대 경로로 지정해 주세요."));
     }
     let path = root.join(path);
     plain(&path)?;
-    let path = fs::canonicalize(path).map_err(|_| "Compose 빌드 경로를 찾을 수 없습니다.")?;
+    let path = fs::canonicalize(path).map_err(|_| "Compose가 참조하는 경로를 찾을 수 없습니다.")?;
     if !path.starts_with(root) {
-        return Err("Compose 폴더 밖의 빌드 경로는 허용하지 않습니다.".into());
+        return Err("선택한 Compose 폴더 밖을 가리키는 경로입니다.".into());
     }
     Ok(path)
 }
@@ -843,19 +848,30 @@ impl ApprovedFolders {
         if mount["read_only"] != true {
             return Err("프로젝트 밖 폴더는 읽기 전용으로만 연결할 수 있습니다. read_only: true 또는 :ro를 지정하세요.".into());
         }
-        let path = if let Some(rest) = source.strip_prefix("/mnt/") {
-            let (drive, tail) = rest.split_once('/').ok_or("Windows 드라이브의 폴더를 지정하세요.")?;
-            if drive.len() != 1 || !drive.as_bytes()[0].is_ascii_alphabetic() {
-                return Err("Windows 드라이브의 폴더를 지정하세요.".into());
-            }
-            format!("{drive}:/{tail}")
-        } else if Path::new(source).is_relative() && !source.contains(':') {
-            format!("{}/{source}", display(root)?)
-        } else {
-            source.to_owned()
-        };
-        local_drive(&path)?;
-        let expected = std::path::absolute(path).map_err(|_| "외부 폴더 경로를 확인하세요.")?;
+        self.external(root, source, format!("{service} 서비스에 읽기 전용으로 연결할 외부 폴더를 선택하세요."))
+    }
+
+    fn build_path(&mut self, base: &Path, path: &str, directory: bool, service: &str) -> Result<PathBuf, String> {
+        if path.is_empty() || path.len() > 2048 || path.chars().any(char::is_control) {
+            return Err("빌드 경로를 확인해 주세요.".into());
+        }
+        if !path.contains([':', '\\']) && !path.starts_with('/') && !path.split('/').any(|part| part == "..") {
+            return relative(base, path);
+        }
+        let expected = windows_target(base, path)?;
+        let folder = if directory { expected.as_path() } else { expected.parent().ok_or("Dockerfile 경로를 확인해 주세요.")? };
+        let base = PathBuf::from(display(base)?);
+        let inside = folder.starts_with(&base) || self.paths.keys().any(|approved| folder.starts_with(approved));
+        if !inside {
+            let shown = folder.display();
+            self.external(&base, &folder.to_string_lossy(), format!("{service} 서비스를 빌드할 때 읽을 폴더를 선택하세요: {shown}"))?;
+        }
+        plain(&expected)?;
+        fs::canonicalize(&expected).map_err(|_| format!("빌드 경로를 찾을 수 없습니다: {}", expected.display()))
+    }
+
+    fn external(&mut self, root: &Path, source: &str, prompt: String) -> Result<PathBuf, String> {
+        let expected = windows_target(root, source)?;
         if expected.parent().is_none() {
             return Err("드라이브 전체를 연결할 수 없습니다.".into());
         }
@@ -863,15 +879,15 @@ impl ApprovedFolders {
             return Ok(approved.clone());
         }
         #[cfg(windows)]
-        let selected = crate::image_build::picker::pick(format!("{service} 서비스에 읽기 전용으로 연결할 외부 폴더를 선택하세요."))?;
+        let selected = crate::image_build::picker::pick(prompt, expected.to_str())?;
         #[cfg(not(windows))]
-        let selected: Option<String> = None;
+        let selected: Option<String> = { let _ = prompt; None };
         let selected = selected.ok_or("외부 폴더 연결을 취소했습니다.")?;
         local_drive(&selected)?;
         let folder = Path::new(&selected);
         let selected_path = std::path::absolute(folder).map_err(|_| "외부 폴더 경로를 확인하세요.")?;
         if !selected_path.as_os_str().eq_ignore_ascii_case(expected.as_os_str()) {
-            return Err("선택한 폴더가 Compose의 읽기 전용 경로와 다릅니다.".into());
+            return Err(format!("Compose에 적힌 폴더와 다른 폴더입니다. {} 폴더를 선택해 주세요.", expected.display()));
         }
         plain(folder)?;
         for ancestor in folder.ancestors() {
@@ -885,6 +901,45 @@ impl ApprovedFolders {
         self.paths.insert(expected, canonical.clone());
         Ok(canonical)
     }
+}
+
+fn windows_target(base: &Path, source: &str) -> Result<PathBuf, String> {
+    let path = if let Some(rest) = source.strip_prefix("/mnt/") {
+        let (drive, tail) = rest.split_once('/').ok_or("Windows 드라이브의 폴더를 지정하세요.")?;
+        if drive.len() != 1 || !drive.as_bytes()[0].is_ascii_alphabetic() {
+            return Err("Windows 드라이브의 폴더를 지정하세요.".into());
+        }
+        format!("{drive}:/{tail}")
+    } else if source.starts_with('/') {
+        return Err(format!("{source} 경로는 Windows에서 찾을 수 없습니다. D:\\폴더 또는 /mnt/d/폴더 형식으로 지정해 주세요."));
+    } else if Path::new(source).is_relative() && !source.contains(':') {
+        format!("{}/{source}", display(base)?)
+    } else {
+        source.to_owned()
+    };
+    local_drive(&path)?;
+    std::path::absolute(path).map_err(|_| "외부 폴더 경로를 확인하세요.".into())
+}
+
+fn remote_context(context: &str) -> Result<bool, String> {
+    let lower = context.to_ascii_lowercase();
+    if lower.starts_with("git@") || lower.starts_with("ssh://") {
+        return Err("SSH 원격 빌드는 키를 전달하지 않아 지원하지 않습니다. https:// 주소를 사용해 주세요.".into());
+    }
+    if lower.starts_with("github.com/") {
+        return Ok(true);
+    }
+    let Some((scheme, rest)) = lower.split_once("://") else {
+        return Ok(false);
+    };
+    if !["https", "http", "git"].contains(&scheme) {
+        return Err("원격 빌드 주소는 https://, http://, git://를 지원합니다.".into());
+    }
+    let host = rest.split(['/', '#', '?']).next().unwrap_or("");
+    if host.is_empty() || host.contains('@') || context.len() > 2048 || context.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("원격 빌드 주소를 확인해 주세요. 사용자 이름이나 토큰이 든 주소는 사용할 수 없습니다.".into());
+    }
+    Ok(true)
 }
 
 fn service_summary(name: &str, service: &Value, build: Value) -> Value {
@@ -907,6 +962,7 @@ fn normalize(
     let mut folders = ApprovedFolders::default();
     let mut summaries = Vec::new();
     let mut has_build = false;
+    let mut remote = false;
     let services = config["services"]
         .as_object_mut()
         .ok_or("Compose 서비스가 없습니다.")?;
@@ -994,30 +1050,38 @@ fn normalize(
                 ],
                 "빌드",
             )?;
-            let context = relative(&selection.root, build["context"].as_str().unwrap_or("."))?;
-            if !context.is_dir() {
-                return Err("빌드 context는 프로젝트 폴더여야 합니다.".into());
-            }
-            let dockerfile = relative(
-                &context,
-                build["dockerfile"].as_str().unwrap_or("Dockerfile"),
-            )?;
-            if !dockerfile.is_file()
-                || fs::metadata(&dockerfile)
-                    .map_err(|_| "Dockerfile 정보를 확인할 수 없습니다.")?
-                    .len()
-                    > FILE_LIMIT
-            {
-                return Err("빌드 Dockerfile은 1 MiB 이하의 일반 파일이어야 합니다.".into());
-            }
-            let guest_context = guest_path(&context)?;
-            let guest_file = guest_path(&dockerfile)?;
-            build["context"] = json!(guest_context);
-            build["dockerfile"] = json!(guest_file);
-            build_summary =
-                json!({"contextPath":display(&context)?,"dockerfile":display(&dockerfile)?});
-            if !contexts.contains(&context) {
-                contexts.push(context);
+            let source = build["context"].as_str().unwrap_or(".").to_owned();
+            let recipe = build["dockerfile"].as_str().unwrap_or("Dockerfile").to_owned();
+            if remote_context(&source)? {
+                if recipe.starts_with('/') || recipe.contains([':', '\\']) || recipe.split('/').any(|part| part == "..") {
+                    return Err("원격 빌드의 Dockerfile은 저장소 안의 상대 경로로 지정해 주세요.".into());
+                }
+                build["dockerfile"] = json!(recipe);
+                build_summary = json!({"contextPath":source,"dockerfile":recipe});
+                remote = true;
+            } else {
+                let context = folders.build_path(&selection.root, &source, true, name)?;
+                if !context.is_dir() {
+                    return Err("빌드 context는 폴더여야 합니다.".into());
+                }
+                let dockerfile = folders.build_path(&context, &recipe, false, name)?;
+                if !dockerfile.is_file()
+                    || fs::metadata(&dockerfile)
+                        .map_err(|_| "Dockerfile 정보를 확인할 수 없습니다.")?
+                        .len()
+                        > FILE_LIMIT
+                {
+                    return Err("빌드 Dockerfile은 1 MiB 이하의 일반 파일이어야 합니다.".into());
+                }
+                build["context"] = json!(guest_path(&context)?);
+                build["dockerfile"] = json!(guest_path(&dockerfile)?);
+                build_summary =
+                    json!({"contextPath":display(&context)?,"dockerfile":display(&dockerfile)?});
+                for path in [context, dockerfile] {
+                    if !contexts.contains(&path) {
+                        contexts.push(path);
+                    }
+                }
             }
             if service["image"].is_null() {
                 service["image"] = json!(format!("{}-{}:latest", selection.project, name));
@@ -1187,7 +1251,10 @@ fn normalize(
         warnings.push("호스트 모드는 전용 WSL 엔진의 네트워크를 공유합니다. Windows LAN 포트 자동 전달은 적용되지 않습니다.");
     }
     if !folders.paths.is_empty() {
-        warnings.push("서비스가 선택한 외부 폴더의 파일을 읽을 수 있습니다. 연결 경로를 확인하세요.");
+        warnings.push("서비스나 빌드가 선택한 외부 폴더의 파일을 읽을 수 있습니다. 연결 경로를 확인하세요.");
+    }
+    if remote {
+        warnings.push("원격 저장소의 내용을 내려받아 그 안의 명령을 실행합니다. 미리보기 이후 원격 내용이 바뀔 수 있으니 신뢰하는 주소인지 확인하세요.");
     }
     if has_build {
         warnings.push("빌드 시 Dockerfile과 .dockerignore에 따라 파일을 읽고 이미지를 만듭니다. 비밀 파일이 빌드에 포함되지 않도록 확인하세요.");
@@ -1884,7 +1951,11 @@ pub fn build_start(id: String) -> Result<Value, String> {
             }
             let definition = serde_json::to_vec(&definition).map_err(|_| "빌드 계획을 준비할 수 없습니다.")?;
             verify_build_tags(&prepared, &client, &project)?;
-            command(&client, &root, &project, &definition, "build", None, &[], &[])?;
+            let mut readable = Vec::new();
+            for path in &prepared.contexts {
+                readable.push(client.transport.build_path(&display(path)?)?);
+            }
+            command(&client, &root, &project, &definition, "build", None, &[], &readable)?;
             let (fingerprint, _) = context_snapshot(&prepared.contexts)?;
             if fingerprint != prepared.fingerprint {
                 return Err("빌드 중 소스 폴더가 변경되었습니다. 실행을 차단했습니다. 파일을 다시 선택하세요.".into());
@@ -2040,6 +2111,16 @@ pub fn pull_start(id: String, references: Vec<String>) -> Result<Value, String> 
     }
     outcome
 }
+pub(crate) fn expire_run() {
+    if let Ok(mut current) = store().try_lock() {
+        if let Some(selection) = current.as_mut() {
+            if selection.run.as_ref().is_some_and(|run| run.created.elapsed() >= Duration::from_secs(120)) {
+                selection.run = None;
+            }
+        }
+    }
+}
+
 pub fn run_preview(id: String) -> Result<Value, String> {
     if is_busy() {
         return Err("Compose 작업을 마친 뒤 실행하세요.".into());
@@ -2095,6 +2176,7 @@ pub fn run_preview(id: String) -> Result<Value, String> {
             .ok_or("서비스 구성을 확인할 수 없습니다.")?
             .remove("build");
     }
+    crate::previews::watch()?;
     let approval = token()?;
     let mut result = prepared.summary.clone();
     if let Some(resources) = result["resources"].as_array_mut() {
@@ -2180,6 +2262,7 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
         replace_compose_dollars(&mut config, "$", "$$");
         let config = serde_json::to_vec(&config).map_err(|_| "실행 구성을 준비할 수 없습니다.")?;
         let job_id = token()?;
+        let id = selection.token.clone();
         drop(guard);
         launch(job_id, "run", project.clone(), move || {
             let _pins = pins;
@@ -2205,6 +2288,10 @@ pub fn run_start(approval: String, approved: bool) -> Result<Value, String> {
                     "name":service, "id":container["Id"], "state":container["State"],
                     "imageMatches":text(container, "ImageID") == image
                 }));
+            }
+            let mut current = store().lock().map_err(|_| "가져오기 상태에 접근할 수 없습니다.")?;
+            if current.as_ref().is_some_and(|selection| selection.token == id) {
+                *current = None;
             }
             Ok(services)
         })

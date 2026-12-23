@@ -1,13 +1,15 @@
 use crate::{
     docker::{self, Client},
-    resources::{approval_token, encode, now_ms, object_id, EngineBinding, APPROVAL_TTL},
+    resources::{approval_token, encode, now_ms, object_id, EngineBinding},
 };
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     sync::{Mutex, OnceLock},
-    time::Instant,
+    time::{Duration, Instant},
 };
+
+const APPROVAL_TTL: Duration = Duration::from_secs(600);
 
 static APPROVALS: OnceLock<Mutex<HashMap<String, ImageApproval>>> = OnceLock::new();
 
@@ -194,6 +196,16 @@ pub(crate) fn delete_unreferenced(client: &Client, image: &Value) -> Result<(), 
     }, |reference| client.json("DELETE", &format!("/images/{}?force=0&noprune=1", encode(reference))).map(|_| ()))
 }
 
+pub(crate) fn prune_previews(token: Option<&str>) -> bool {
+    let Some(store) = APPROVALS.get() else { return false };
+    let Ok(mut current) = store.lock() else { return false };
+    if let Some(token) = token {
+        return current.remove(token).is_some();
+    }
+    current.retain(|_, preview| preview.created.elapsed() < APPROVAL_TTL);
+    false
+}
+
 pub fn preview(id: String, delete_referencing_containers: bool) -> Result<Value, String> {
     if !image_id(&id) { return Err("Invalid image ID".into()); }
     let client = docker::connected()?;
@@ -236,6 +248,7 @@ pub fn preview(id: String, delete_referencing_containers: bool) -> Result<Value,
     let Some(token) = token else {
         return Ok(response);
     };
+    crate::previews::watch()?;
     let mut approvals = APPROVALS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()

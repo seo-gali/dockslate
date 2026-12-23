@@ -85,7 +85,10 @@ impl Transport {
             "--user",
             "root",
             "--exec",
-            "/usr/bin/docker",
+            "/bin/sh",
+            "-c",
+            r#"printf '%s' "$$" > /run/dockslate-image-build.pid; exec /usr/bin/docker "$@""#,
+            "dockslate-image-build",
             "--host",
             "unix:///var/run/docker.sock",
             "buildx",
@@ -124,6 +127,58 @@ impl Transport {
         command
             .spawn()
             .map_err(|error| format!("DockSlate 이미지 빌드를 시작할 수 없습니다: {error}"))
+    }
+
+    pub(crate) fn cancel_image_build(&self) -> Result<(), String> {
+        self.verify_tool_session()?;
+        const STOP: &str = r#"file=/run/dockslate-image-build.pid
+pid=$(cat "$file" 2>/dev/null) || exit 3
+check() { [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$(readlink -f /usr/bin/docker)" ]; }
+check || exit 3
+children=$(pgrep -P "$pid")
+kill -TERM "$pid"
+count=0
+while check && [ "$count" -lt 40 ]; do sleep 0.2; count=$((count + 1)); done
+check && kill -KILL $children "$pid" 2>/dev/null
+rm -f "$file"
+exit 0"#;
+        let output = crate::process::execute(
+            &system_directory()?.join("wsl.exe"),
+            &["--distribution", "DockSlate", "--user", "root", "--exec", "/bin/sh", "-c", STOP].map(String::from),
+            None,
+            Duration::from_secs(20),
+            4096,
+        )?;
+        if output.status.success() { Ok(()) } else { Err("빌드 프로세스를 찾지 못했습니다. 잠시 뒤 다시 시도해 주세요.".into()) }
+    }
+
+    pub(crate) fn registry_servers(&self) -> Result<Vec<u8>, String> {
+        self.verify(false)?;
+        const LIST: &str = r#"import json, os
+path = os.path.expanduser("~/.docker/config.json")
+try:
+    with open(path, encoding="utf-8") as source:
+        print(json.dumps(sorted(json.load(source).get("auths", {}))))
+except FileNotFoundError:
+    print("[]")"#;
+        let output = crate::process::execute(
+            &system_directory()?.join("wsl.exe"),
+            &["--distribution", "DockSlate", "--user", "root", "--exec", "/usr/bin/python3", "-I", "-c", LIST].map(String::from),
+            None,
+            Duration::from_secs(10),
+            64 * 1024,
+        )?;
+        if !output.status.success() { return Err("레지스트리 로그인 정보를 확인하지 못했습니다.".into()); }
+        Ok(output.stdout)
+    }
+
+    pub(crate) fn network_attachment(&self, api: &str, network: &str, container: &str, connect: bool) -> Result<(), String> {
+        if !crate::resources::object_id(network) || !crate::resources::object_id(container) {
+            return Err("네트워크와 컨테이너를 확인해 주세요.".into());
+        }
+        let action = if connect { "connect" } else { "disconnect" };
+        let body = serde_json::to_vec(&serde_json::json!({"Container":container})).unwrap();
+        self.request_inner("POST", &format!("/v{api}/networks/{network}/{action}"), Some(&body), Duration::from_secs(60), 1024 * 1024, None).map(|_| ())
     }
 
     pub fn discover() -> Result<Self, String> {
@@ -417,6 +472,18 @@ check || exit 0
         timeout: Duration,
         limit: usize,
     ) -> Result<std::process::Output, String> {
+        let arguments: Vec<String> = std::iter::once("buildx".into()).chain(arguments.iter().cloned()).collect();
+        self.docker_command(&arguments, mutation, input, timeout, limit)
+    }
+
+    pub(crate) fn docker_command(
+        &self,
+        arguments: &[String],
+        mutation: bool,
+        input: Option<&[u8]>,
+        timeout: Duration,
+        limit: usize,
+    ) -> Result<std::process::Output, String> {
         if arguments.is_empty() || arguments.iter().any(|arg| arg.contains('\0')) {
             return Err("Invalid internal Buildx request.".into());
         }
@@ -441,7 +508,6 @@ check || exit 0
             "/usr/bin/docker",
             "--host",
             "unix:///var/run/docker.sock",
-            "buildx",
         ]
         .into_iter()
         .map(String::from)

@@ -12,7 +12,7 @@ export interface RunOptions {
 
 export interface ImageBuildStatus {
   id: string;
-  state: 'running' | 'completed' | 'failed';
+  state: 'running' | 'completed' | 'failed' | 'cancelled';
   contextPath: string;
   dockerfile: string;
   tag: string;

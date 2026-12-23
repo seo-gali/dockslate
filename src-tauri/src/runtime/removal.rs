@@ -615,6 +615,7 @@ pub(super) fn run(korean: bool) -> Result<bool, String> {
         local.join("DockSlateData/host-port-publishing"),
         local.join("DockSlateData/host-ports.json"),
         local.join("DockSlateData/host-ports.lock"),
+        local.join("DockSlateData/window.json"),
         local.join("dev.dockslate.desktop"),
         roaming.join("dev.dockslate.desktop"),
     ]);

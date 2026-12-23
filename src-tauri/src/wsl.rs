@@ -44,6 +44,16 @@ static STATE: OnceLock<Mutex<DiskState>> = OnceLock::new();
 static MUTATION: Mutex<()> = Mutex::new(());
 static COMPACTION_ACTIVE: AtomicBool = AtomicBool::new(false);
 
+pub(crate) fn prune_previews(token: Option<&str>) -> bool {
+    let Some(store) = STATE.get() else { return false };
+    let Ok(mut current) = store.lock() else { return false };
+    if let Some(token) = token {
+        return current.approvals.remove(token).is_some();
+    }
+    current.approvals.retain(|_, preview| preview.created.elapsed() < PREVIEW_LIFETIME);
+    false
+}
+
 fn state() -> &'static Mutex<DiskState> {
     STATE.get_or_init(|| Mutex::new(DiskState::default()))
 }
@@ -233,6 +243,9 @@ fn assert_idle() -> Result<(), String> {
             "A disk optimization is already running. Refresh WSL Disks to check its result.".into(),
         );
     }
+    if crate::docker::is_pulling() {
+        return Err("이미지나 파일을 전송하는 중입니다. 완료된 뒤 다시 시도해 주세요.".into());
+    }
     Ok(())
 }
 
@@ -283,6 +296,7 @@ fn prepare(disk_id: String, mode: &str) -> Result<Value, String> {
         .ok_or("The disk preview did not return an object.")?;
     let fingerprint = object.remove("fingerprint").unwrap_or(Value::Null);
     if object.get("eligible").and_then(Value::as_bool) == Some(true) && !fingerprint.is_null() {
+        crate::previews::watch()?;
         let token = new_token()?;
         let mut guard = state()
             .lock()

@@ -88,6 +88,7 @@ fn approval_denied(result: Result<Value, String>) {
 fn unapproved_operations_stop_before_system_changes() {
     approval_denied(runtime::install("invalid".into(), false, false));
     approval_denied(runtime::start(false));
+    approval_denied(crate::builds::imported_delete("0".repeat(64), false));
     approval_denied(runtime::stop(false));
     approval_denied(runtime::reinstall(false, true));
     approval_denied(desktop::restart_elevated(false));
@@ -109,7 +110,7 @@ fn approval_boolean_does_not_replace_a_valid_token() {
 #[test]
 fn network_names_are_validated_before_engine_access() {
     for name in ["", "bridge", "host", "none", "../network", "network\n", "-option"] {
-        let error = resources::network_create(name.into(), false).expect_err("Invalid network name accepted");
+        let error = resources::network_create(name.into(), false, String::new(), String::new()).expect_err("Invalid network name accepted");
         assert!(error.contains("네트워크 이름"), "Unexpected system access: {error}");
     }
 }

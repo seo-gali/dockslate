@@ -14,6 +14,7 @@ use std::{
 
 const LOG_LIMIT: usize = 1024 * 1024;
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+static CANCELLED: AtomicBool = AtomicBool::new(false);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static JOB: OnceLock<Mutex<Option<Job>>> = OnceLock::new();
 
@@ -38,7 +39,7 @@ pub fn is_building() -> bool {
     ACTIVE.load(Ordering::Acquire)
 }
 
-fn valid_tag(tag: &str) -> bool {
+pub(crate) fn valid_tag(tag: &str) -> bool {
     if tag.is_empty()
         || tag.len() > 256
         || tag.contains('@')
@@ -262,6 +263,7 @@ fn finish(id: &str, outcome: Result<String, String>) {
                     job.state = "completed";
                     job.image_id = Some(image);
                 }
+                Err(_) if CANCELLED.load(Ordering::Acquire) => job.state = "cancelled",
                 Err(error) => {
                     job.state = "failed";
                     job.error = Some(error);
@@ -300,6 +302,7 @@ pub fn start(
     if ACTIVE.swap(true, Ordering::AcqRel) {
         return Err("이미지 빌드가 이미 진행 중입니다.".into());
     }
+    CANCELLED.store(false, Ordering::Release);
     let id = format!(
         "{}-{}-{}",
         std::process::id(),
@@ -351,6 +354,9 @@ pub fn start(
                 append(&worker_id, format!("빌더: {builder}\n").as_bytes());
                 let context = engine.path(&context)?;
                 let dockerfile = engine.path(&file)?;
+                if CANCELLED.load(Ordering::Acquire) {
+                    return Err("이미지 빌드를 취소했습니다.".into());
+                }
                 let mut child = engine.spawn_on(&context, &dockerfile, &tag, no_cache, &builder)?;
                 let stdout = capture(
                     worker_id.clone(),
@@ -395,10 +401,45 @@ pub fn start(
     Ok(initial)
 }
 
+pub fn cancel(id: String) -> Result<Value, String> {
+    status(id.clone(), None)?;
+    if !is_building() {
+        return status(id, None);
+    }
+    CANCELLED.store(true, Ordering::Release);
+    let engine = crate::docker::prepare_image_build()?;
+    let mut result = Ok(());
+    for _ in 0..5 {
+        if !is_building() { break; }
+        result = engine.cancel();
+        if result.is_ok() { break; }
+        thread::sleep(std::time::Duration::from_secs(1));
+    }
+    if is_building() {
+        if let Err(error) = result {
+            CANCELLED.store(false, Ordering::Release);
+            return Err(error);
+        }
+    }
+    status(id, None)
+}
+
+pub fn pick_folder(title: String) -> Result<Option<String>, String> {
+    #[cfg(windows)]
+    {
+        picker::pick(title, None)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = title;
+        Err("폴더 선택은 Windows에서 지원합니다.".into())
+    }
+}
+
 pub fn pick_context() -> Result<Value, String> {
     #[cfg(windows)]
     {
-        picker::pick("Dockerfile과 소스가 있는 빌드 폴더 선택".into()).map(|path| json!({"path":path}))
+        picker::pick("Dockerfile과 소스가 있는 빌드 폴더 선택".into(), None).map(|path| json!({"path":path}))
     }
     #[cfg(not(windows))]
     {
@@ -432,7 +473,24 @@ pub(crate) mod picker {
         fn CoUninitialize();
         fn CoTaskMemFree(value: Handle);
     }
-    pub fn pick(title: String) -> Result<Option<String>, String> {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SendMessageW(window: Handle, message: u32, first: usize, second: isize) -> isize;
+        fn SetForegroundWindow(window: Handle) -> i32;
+    }
+    unsafe extern "system" fn opened(window: Handle, message: u32, _: isize, initial: isize) -> i32 {
+        if message == 1 {
+            unsafe {
+                SetForegroundWindow(window);
+                if initial != 0 {
+                    SendMessageW(window, 0x400 + 103, 1, initial);
+                }
+            }
+        }
+        0
+    }
+    pub fn pick(title: String, initial: Option<&str>) -> Result<Option<String>, String> {
+        let initial: Option<Vec<u16>> = initial.map(|path| path.encode_utf16().chain(Some(0)).collect());
         thread::spawn(move || {
             if unsafe { CoInitializeEx(std::ptr::null_mut(), 2) } < 0 {
                 return Err("Windows 폴더 선택 창을 준비할 수 없습니다.".into());
@@ -448,8 +506,8 @@ pub(crate) mod picker {
                 display: display.as_mut_ptr(),
                 title: title.as_ptr(),
                 flags: 0x1 | 0x10 | 0x40 | 0x200,
-                callback: std::ptr::null_mut(),
-                parameter: 0,
+                callback: opened as *const () as Handle,
+                parameter: initial.as_ref().map_or(0, |path| path.as_ptr() as isize),
                 image: 0,
             };
             let id = unsafe { SHBrowseForFolderW(&info) };

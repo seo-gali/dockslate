@@ -772,8 +772,12 @@ fn transfer_run(request: &TransferRequest) -> Result<Value, String> {
                 .create_new(true)
                 .open(&archive)
                 .map_err(|_| "빌드 기록 보관 파일을 만들 수 없습니다.")?;
-            file.write_all(&bytes)
-                .map_err(|_| "빌드 기록 파일을 저장할 수 없습니다.")?;
+            let written = file.write_all(&bytes).and_then(|_| file.sync_all());
+            drop(file);
+            if written.is_err() {
+                let _ = fs::remove_file(&archive);
+                return Err("빌드 기록 파일을 저장할 수 없습니다.".into());
+            }
         } else {
             plain(&archive)?;
             let mut existing = Vec::new();
@@ -858,8 +862,12 @@ fn transfer_run(request: &TransferRequest) -> Result<Value, String> {
         .create_new(true)
         .open(&path)
         .map_err(|_| "새 빌드 기록 파일을 만들 수 없습니다. 파일 이름을 확인하세요.")?;
-    file.write_all(&bytes)
-        .map_err(|_| "기록 파일 쓰기에 실패했습니다. 불완전한 파일을 확인하세요.")?;
+    let written = file.write_all(&bytes).and_then(|_| file.sync_all());
+    drop(file);
+    if written.is_err() {
+        let _ = fs::remove_file(&path);
+        return Err("기록 파일을 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.".into());
+    }
     Ok(json!({"message":"빌드 기록을 내보냈습니다.","path":request.path,"bytes":bytes.len()}))
 }
 pub fn transfer_start(request: TransferRequest, approved: bool) -> Result<Value, String> {
@@ -920,6 +928,35 @@ pub fn transfer_start(request: TransferRequest, approved: bool) -> Result<Value,
     Ok(initial)
 }
 
+pub fn imported_delete(archive_id: String, approved: bool) -> Result<Value, String> {
+    if !approved {
+        return Err("삭제할 기록을 확인한 뒤 승인해 주세요.".into());
+    }
+    if archive_id.len() != 64 || !archive_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err("보관 기록 식별 정보가 올바르지 않습니다.".into());
+    }
+    if ACTIVE.swap(true, Ordering::AcqRel) {
+        return Err("빌드 기록을 전송하고 있습니다.".into());
+    }
+    let outcome = (|| {
+        let directory = library()?;
+        let index = directory.join(format!("{archive_id}.json"));
+        if !index.exists() {
+            return Err("보관한 빌드 기록을 찾을 수 없습니다.".to_string());
+        }
+        for path in [directory.join(format!("{archive_id}.dockerbuild")), index] {
+            if !path.exists() {
+                continue;
+            }
+            plain(&path)?;
+            fs::remove_file(&path).map_err(|_| "보관한 빌드 기록 파일을 삭제할 수 없습니다.")?;
+        }
+        Ok(json!({"message":"가져온 빌드 기록을 삭제했습니다."}))
+    })();
+    ACTIVE.store(false, Ordering::Release);
+    outcome
+}
+
 pub fn pick_file(save: bool) -> Result<Value, String> {
     #[cfg(windows)]
     {
@@ -928,6 +965,16 @@ pub fn pick_file(save: bool) -> Result<Value, String> {
     #[cfg(not(windows))]
     {
         let _ = save;
+        Err("파일 선택은 Windows에서 지원합니다.".into())
+    }
+}
+pub(crate) fn pick_any_file() -> Result<Option<String>, String> {
+    #[cfg(windows)]
+    {
+        picker::choose(false, "모든 파일 (*.*)\0*.*\0\0", "컨테이너에 복사할 파일 선택\0", "\0")
+    }
+    #[cfg(not(windows))]
+    {
         Err("파일 선택은 Windows에서 지원합니다.".into())
     }
 }
@@ -978,6 +1025,14 @@ mod picker {
         }
     }
     pub fn pick(save: bool) -> Result<Option<String>, String> {
+        choose(
+            save,
+            "Build records (*.dockerbuild)\0*.dockerbuild\0\0",
+            if save { "빌드 기록을 저장할 새 파일 선택\0" } else { "가져올 빌드 기록 선택\0" },
+            "dockerbuild\0",
+        )
+    }
+    pub fn choose(save: bool, filter: &'static str, title: &'static str, extension: &'static str) -> Result<Option<String>, String> {
         thread::Builder::new()
             .name("dockslate-build-record-picker".into())
             .spawn(move || {
@@ -990,17 +1045,9 @@ mod picker {
                 }
                 let _apartment = Apartment;
                 let mut file = vec![0u16; 32768];
-                let filter: Vec<_> = "Build records (*.dockerbuild)\0*.dockerbuild\0\0"
-                    .encode_utf16()
-                    .collect();
-                let title: Vec<_> = if save {
-                    "빌드 기록을 저장할 새 파일 선택\0"
-                } else {
-                    "가져올 빌드 기록 선택\0"
-                }
-                .encode_utf16()
-                .collect();
-                let extension: Vec<_> = "dockerbuild\0".encode_utf16().collect();
+                let filter: Vec<_> = filter.encode_utf16().collect();
+                let title: Vec<_> = title.encode_utf16().collect();
+                let extension: Vec<_> = extension.encode_utf16().collect();
                 let mut value: OpenFileName = unsafe { std::mem::zeroed() };
                 value.size = std::mem::size_of::<OpenFileName>() as u32;
                 value.filter = filter.as_ptr();
@@ -1008,7 +1055,9 @@ mod picker {
                 value.file = file.as_mut_ptr();
                 value.max_file = file.len() as u32;
                 value.title = title.as_ptr();
-                value.default_extension = extension.as_ptr();
+                if extension.len() > 1 {
+                    value.default_extension = extension.as_ptr();
+                }
                 value.flags = 0x80000 | 0x800 | 0x8 | if save { 0 } else { 0x1000 };
                 let result = unsafe {
                     if save {

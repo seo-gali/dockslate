@@ -31,7 +31,7 @@ function JsonText({ content }: { content: string }) {
     element.addEventListener('scroll', render, { passive: true });
     return () => element.removeEventListener('scroll', render);
   }, [content]);
-  return <div ref={view} className="inspect-json selectable" tabIndex={0} aria-label={t("컨테이너 Inspect JSON")} style={{ height: 80, padding: '0 14px', position: 'relative' }}><div style={{ height: 0, position: 'relative' }}><pre style={{ position: 'absolute', top: 0, margin: 0, font: 'inherit', lineHeight: '20px', whiteSpace: 'pre', minWidth: '100%' }} /></div></div>;
+  return <div ref={view} className="inspect-json selectable" tabIndex={0} aria-label={t("컨테이너 Inspect JSON")} style={{ height: 80, padding: '0 12px', position: 'relative' }}><div style={{ height: 0, position: 'relative' }}><pre style={{ position: 'absolute', top: 0, margin: 0, font: 'inherit', lineHeight: '20px', whiteSpace: 'pre', minWidth: '100%' }} /></div></div>;
 }
 export function ContainerInspect({ container, revision, active = true, focusSection }: { container: Container; revision: number; active?: boolean; focusSection?: string }) {
   const [data, setData] = useState<Record<string, unknown> | null>(null);

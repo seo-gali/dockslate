@@ -47,7 +47,7 @@ export function StartupPanel({ settings, runtime, busy }: { settings: ReturnType
   return <section className="settings-panel appearance-panel" aria-label={t('자동 시작')}>
     <h2>{t('자동 시작')}</h2>
     {settings.error && <ErrorNotice message={settings.error} onRetry={() => void settings.load()} />}
-    {value?.conflict && <ErrorNotice message={t('다른 실행 파일의 자동 시작 등록이 있습니다. 기존 등록을 보존했습니다. Windows 시작 앱에서 기존 DockSlate 등록을 확인하세요.')} />}
+    {value?.conflict && <ErrorNotice title={t('자동 시작 등록 충돌')} message={t('다른 실행 파일의 자동 시작 등록이 있습니다. 기존 등록을 보존했습니다. Windows 시작 앱에서 기존 DockSlate 등록을 확인하세요.')} />}
     <div className="appearance-row"><label htmlFor="engine-on-launch">{t('DockSlate 실행 시 엔진 시작')}</label><input id="engine-on-launch" type="checkbox" checked={settings.engineOnLaunch} disabled={busy || settings.loading} onChange={event => settings.changeEngineOnLaunch(event.target.checked)} /></div>
     <div className="appearance-row"><div><label htmlFor="startup-engine">{t('Windows 로그인 시 엔진 시작')}</label><p className="muted">{t('DockSlate 창을 열지 않고 엔진만 시작할 수도 있습니다.')}</p></div><input id="startup-engine" type="checkbox" checked={value?.startEngine ?? false} disabled={disabled || (!installed && !value?.startEngine)} onChange={event => void settings.change(event.target.checked, value?.startApp ?? false)} /></div>
     <div className="appearance-row"><div><label htmlFor="startup-app">{t('Windows 로그인 시 DockSlate 창 열기')}</label><p className="muted">{t('엔진만 자동 시작할 때는 창을 열지 않습니다.')}</p></div><input id="startup-app" type="checkbox" checked={value?.startApp ?? false} disabled={disabled} onChange={event => void settings.change(value?.startEngine ?? false, event.target.checked)} /></div>

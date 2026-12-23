@@ -266,6 +266,16 @@ pub fn networks_list() -> Result<Value, String> {
     networks_from_values(&networks?, &containers?)
 }
 
+pub(crate) fn prune_previews(token: Option<&str>) -> bool {
+    let Some(store) = APPROVALS.get() else { return false };
+    let Ok(mut current) = store.lock() else { return false };
+    if let Some(token) = token {
+        return current.remove(token).is_some();
+    }
+    current.retain(|_, preview| preview.created.elapsed() < APPROVAL_TTL);
+    false
+}
+
 pub fn network_delete_preview(id: String) -> Result<Value, String> {
     if !object_id(&id) { return Err("Invalid network ID".into()); }
     let client = docker::connected()?;
@@ -279,6 +289,7 @@ pub fn network_delete_preview(id: String) -> Result<Value, String> {
     if let Some(reason) = deletion_block(&network, &references) {
         return Err(reason.into());
     }
+    crate::previews::watch()?;
     let token = approval_token()?;
     let mut approvals = APPROVALS
         .get_or_init(|| Mutex::new(HashMap::new()))
@@ -377,7 +388,50 @@ mod security_tests {
     }
 }
 
-pub fn network_create(name: String, internal: bool) -> Result<Value, String> {
+fn subnet(value: &str) -> Result<(std::net::Ipv4Addr, u32), String> {
+    let invalid = || "IP 대역은 172.30.0.0/16처럼 입력해 주세요.".to_string();
+    let (address, prefix) = value.split_once('/').ok_or_else(invalid)?;
+    let address: std::net::Ipv4Addr = address.parse().map_err(|_| invalid())?;
+    let prefix: u32 = prefix.parse().map_err(|_| invalid())?;
+    if !(8..=30).contains(&prefix) || u32::from(address) & (u32::MAX >> prefix) != 0 {
+        return Err(invalid());
+    }
+    Ok((address, u32::MAX << (32 - prefix)))
+}
+
+pub fn network_attach(id: String, container: String, connect: bool) -> Result<Value, String> {
+    let _lock = docker::MUTATION.lock().map_err(|_| "Operation lock unavailable")?;
+    let client = docker::connected()?;
+    let network = inspect_network(&client, &id)?;
+    if ["host", "none"].contains(&text(&network, "Name")) {
+        return Err("host와 none 네트워크에는 연결을 추가하거나 해제할 수 없습니다.".into());
+    }
+    client.transport.network_attachment(&client.api, &id, &container, connect).map_err(|error| {
+        if error.contains("already exists in network") { "이미 이 네트워크에 연결된 컨테이너입니다.".into() }
+        else if error.contains("is not connected to") { "이미 연결이 해제된 컨테이너입니다.".into() }
+        else { error }
+    })?;
+    Ok(json!({"message":if connect { "컨테이너를 네트워크에 연결했습니다." } else { "컨테이너의 네트워크 연결을 해제했습니다." }}))
+}
+
+pub fn network_create(name: String, internal: bool, subnet_value: String, gateway: String) -> Result<Value, String> {
+    let (subnet_value, gateway) = (subnet_value.trim(), gateway.trim());
+    if !gateway.is_empty() && subnet_value.is_empty() {
+        return Err("게이트웨이를 지정하려면 IP 대역도 입력해 주세요.".into());
+    }
+    let mut ipam = json!({"Driver":"default"});
+    if !subnet_value.is_empty() {
+        let (address, mask) = subnet(subnet_value)?;
+        let mut config = json!({"Subnet":subnet_value});
+        if !gateway.is_empty() {
+            let value: std::net::Ipv4Addr = gateway.parse().map_err(|_| "게이트웨이는 172.30.0.1처럼 입력해 주세요.")?;
+            if u32::from(value) & mask != u32::from(address) || value == address {
+                return Err("게이트웨이는 입력한 IP 대역 안의 주소여야 합니다.".into());
+            }
+            config["Gateway"] = json!(gateway);
+        }
+        ipam["Config"] = json!([config]);
+    }
     let _lock = docker::MUTATION.lock().map_err(|_| "Operation lock unavailable")?;
     let has_controls = name.chars().any(char::is_control);
     let name = name.trim();
@@ -401,7 +455,7 @@ pub fn network_create(name: String, internal: bool) -> Result<Value, String> {
     }
     let body = serde_json::to_vec(&json!({
         "Name":name,"Driver":"bridge","Scope":"local","Internal":internal,
-        "Attachable":false,"Ingress":false,"ConfigOnly":false
+        "Attachable":false,"Ingress":false,"ConfigOnly":false,"IPAM":ipam
     }))
     .map_err(|_| "네트워크 생성 요청을 구성하지 못했습니다.")?;
     let response =

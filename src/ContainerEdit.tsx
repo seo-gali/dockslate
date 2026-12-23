@@ -1,6 +1,7 @@
 import { useEffect,useRef,useState } from 'react';
 import { backend,refreshDashboardAfterMutation,useBackendQuery } from './api';
 import { ConfirmDialog,ErrorNotice,Icon,errorMessage } from './components';
+import { usePreviewCleanup } from './previewCleanup';
 import { ContainerDialog } from './ContainerDialog';
 import { t } from './i18n';
 import type { Preview,Result,Settings,Source } from './ipc/contracts/containers';
@@ -22,6 +23,7 @@ export default function ContainerEdit({ id, active, blocked, onClose, onBusy, on
   const [preview, setPreview] = useState<Preview | null>(null);
   const [approved, setApproved] = useState(false);
   const request = useRef(false);
+  usePreviewCleanup('container', preview?.token);
   const volumes = useBackendQuery('volumes_list');
   const networks = useBackendQuery('networks_list');
   useEffect(() => { let live = true; void backend('container_edit_read', { id }).then(value => { if (live) { setSource(value); setSettings(value.settings); } }).catch(failure => { if (live) setError(errorMessage(failure)); }); return () => { live = false; }; }, [id]);

@@ -40,6 +40,10 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   callbacks.current = { onDone, onDockerfileSelected };
   const busy = working || refreshing || job?.state === 'running';
   useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
+  const clearSelection = () => {
+    setSelection(null); setEnvironmentPath(null); setTrusted(false); setRequiredVariables([]);
+    setProfiles([]); setPreview(null); setApproval(null); setAcknowledged(false); setMissingImages([]);
+  };
   const poll = async () => {
     if (!job || job.state !== 'running' || polling.current) return;
     polling.current = true;
@@ -55,6 +59,7 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
   useEffect(() => {
     if (!job || job.state === 'running' || refreshed.current === job.id) return;
     refreshed.current = job.id;
+    if (job.operation === 'run' && job.state === 'completed') clearSelection();
     if (job.operation === 'pull' && job.state === 'completed') setMissingImages([]);
     setRefreshing(true);
     void (async () => {
@@ -185,12 +190,12 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     finally { setApproval(null); setAcknowledged(false); request.current = false; setWorking(false); }
   };
   const discard = async () => {
-    if (!selection?.token || busy || request.current) return;
+    if (busy || request.current) return;
     request.current = true; setWorking(true); setError(null);
     try {
-      await backend('compose_discard', { id: selection.token });
-      setSelection(null); setEnvironmentPath(null); setTrusted(false); setRequiredVariables([]);
-      editValues();
+      if (selection?.token) await backend('compose_discard', { id: selection.token });
+      clearSelection();
+      setJob(null); setPollError(null);
     }
     catch (failure) { setError(errorMessage(failure)); }
     finally { request.current = false; setWorking(false); }
@@ -201,5 +206,5 @@ export function useComposeImport({ onBusy, onDone, onDockerfileSelected }: Optio
     setRequiredVariables([]);
     setProfiles(current => current.includes(name) ? current.filter(item => item !== name) : [...current, name]);
   };
-  return { selection, profiles, toggleProfile, environmentPath, trusted, setTrusted, requiredVariables, editValues, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { if (!working) { setApproval(null); setAcknowledged(false); } }, supportsDockerfile: !!onDockerfileSelected };
+  return { selection, profiles, toggleProfile, environmentPath, trusted, setTrusted, requiredVariables, editValues, chooseEnvironment, load, build, preview, job, approval, missingImages, pull, acknowledged, setAcknowledged, busy, working, refreshing, error, pollError, choose, prepareRun, run, discard, poll, cancelApproval: () => { void discard(); }, supportsDockerfile: !!onDockerfileSelected };
 }

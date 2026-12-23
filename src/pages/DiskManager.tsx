@@ -7,9 +7,9 @@ import type { useDockSlateRuntime } from '../runtime';
 import { t } from "../i18n";
 
 
-export default function DiskManager(props: EngineProps & { onDiskBusy: (busy: boolean) => void; runtime: ReturnType<typeof useDockSlateRuntime>; dockerTabRequest: number }) {
-  const [tab, setTab] = useState<'docker' | 'wsl'>('docker');
-  const [wslVisited, setWslVisited] = useState(false);
+export default function DiskManager(props: EngineProps & { onDiskBusy: (busy: boolean) => void; runtime: ReturnType<typeof useDockSlateRuntime>; dockerTabRequest: number; openWsl?: boolean }) {
+  const [tab, setTab] = useState<'docker' | 'wsl'>(props.openWsl ? 'wsl' : 'docker');
+  const [wslVisited, setWslVisited] = useState(!!props.openWsl);
   const [compacting, setCompacting] = useState(false);
   const updateCompacting = useCallback((busy: boolean) => { setCompacting(busy); props.onDiskBusy(busy); }, [props.onDiskBusy]);
   const onWslLoading = useCallback((_loading: boolean) => {}, []);

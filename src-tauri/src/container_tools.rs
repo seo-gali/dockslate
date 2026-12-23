@@ -12,6 +12,7 @@ use std::{
 };
 
 const FILE_SCRIPT: &str = include_str!("../scripts/container-files.sh");
+const CLOSE_SCRIPT: &str = include_str!("../scripts/close-terminals.py");
 const RING_LIMIT: usize = 1024 * 1024;
 static SESSIONS: OnceLock<Mutex<HashMap<String, Session>>> = OnceLock::new();
 
@@ -233,9 +234,10 @@ pub fn files(id: String, path: String) -> Result<Value, String> {
         let name = fields
             .next()
             .ok_or("컨테이너 파일 목록 형식이 올바르지 않습니다.")?;
-        let name = std::str::from_utf8(name)
-            .map_err(|_| "UTF-8 형식이 아닌 파일 이름은 표시할 수 없습니다.")?;
         let kind = std::str::from_utf8(kind).map_err(|_| "파일 종류를 확인하지 못했습니다.")?;
+        let readable = std::str::from_utf8(name).is_ok();
+        let name = String::from_utf8_lossy(name);
+        let name = name.as_ref();
         if name.is_empty()
             || name.contains('/')
             || !["directory", "file", "symlink", "other"].contains(&kind)
@@ -253,7 +255,7 @@ pub fn files(id: String, path: String) -> Result<Value, String> {
         } else {
             format!("{path}/{name}")
         };
-        entries.push(json!({"name":name,"path":item_path,"kind":kind,"size":numeric(size),"modifiedAt":numeric(modified)}));
+        entries.push(json!({"name":name,"path":item_path,"kind":if readable { kind } else { "other" },"size":numeric(size),"modifiedAt":numeric(modified)}));
     }
     entries.sort_by(|a, b| {
         let directory = |v: &Value| v["kind"] == "directory";
@@ -487,14 +489,34 @@ struct Output {
 struct Session {
     client: Client,
     container_id: String,
+    marker: String,
     console: platform::Console,
     output: Arc<Mutex<Output>>,
     touched: Instant,
 }
 impl Drop for Session {
     fn drop(&mut self) {
+        let shell_running = self.console.exit_code().is_none();
         self.console.close();
+        if shell_running && !self.marker.is_empty() {
+            let transport = self.client.transport.clone();
+            let marker = std::mem::take(&mut self.marker);
+            thread::spawn(move || release(&transport, vec![marker]));
+        }
     }
+}
+fn release(transport: &crate::transport::Transport, markers: Vec<String>) {
+    if markers.is_empty() || transport.verify_tool_session().is_err() {
+        return;
+    }
+    let Ok(program) = wsl_program() else { return };
+    let mut args: Vec<String> = ["--distribution", "DockSlate", "--user", "root", "--exec",
+        "/usr/bin/python3", "-I", "-c", CLOSE_SCRIPT]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    args.extend(markers);
+    let _ = crate::process::execute(&program, &args, None, Duration::from_secs(6), 4096);
 }
 fn sessions() -> &'static Mutex<HashMap<String, Session>> {
     SESSIONS.get_or_init(|| {
@@ -514,7 +536,18 @@ fn sessions() -> &'static Mutex<HashMap<String, Session>> {
 pub fn close_all() {
     if let Some(state) = SESSIONS.get() {
         if let Ok(mut sessions) = state.lock() {
+            let mut markers = Vec::new();
+            let mut transport = None;
+            for session in sessions.values_mut() {
+                if session.console.exit_code().is_none() {
+                    markers.push(std::mem::take(&mut session.marker));
+                    transport.get_or_insert_with(|| session.client.transport.clone());
+                }
+            }
             sessions.clear();
+            if let Some(transport) = transport {
+                release(&transport, markers);
+            }
         }
     }
 }
@@ -544,12 +577,15 @@ pub fn terminal_open(id: String, shell: String, cols: u16, rows: u16) -> Result<
         );
     }
     let session_id = platform::random_id()?;
+    let marker = format!("DOCKSLATE_TERMINAL={session_id}");
     let mut args = docker_args();
     args.extend(
         [
             "exec",
             "--env",
             "TERM=xterm-256color",
+            "--env",
+            &marker,
             "--interactive",
             "--tty",
             "--",
@@ -572,6 +608,7 @@ pub fn terminal_open(id: String, shell: String, cols: u16, rows: u16) -> Result<
         Session {
             client,
             container_id: id.clone(),
+            marker: session_id.clone(),
             console,
             output,
             touched: Instant::now(),
@@ -611,7 +648,7 @@ pub fn terminal_read(session_id: String, cursor: u64) -> Result<Value, String> {
         .copied()
         .collect();
     Ok(
-        json!({"bytes":bytes,"cursor":begin+bytes.len()as u64,"truncated":truncated,"exited":output.exited,"exitCode":output.exit_code,"containerId":session.container_id}),
+        json!({"bytes":bytes,"cursor":begin+bytes.len()as u64,"truncated":truncated,"exited":output.exited && begin + bytes.len() as u64 == output.end,"exitCode":output.exit_code,"containerId":session.container_id}),
     )
 }
 pub fn terminal_input(session_id: String, data: String) -> Result<Value, String> {

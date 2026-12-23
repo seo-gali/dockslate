@@ -1,11 +1,11 @@
 import type { RunOptions } from './ImageRunAdvanced';
 
+export interface RunPort { containerPort: string; hostPort: string; protocol: string; hostIp: '127.0.0.1' | '0.0.0.0' }
+
 export interface RunCommandInput {
   imageId: string;
   name: string;
-  containerPort: string;
-  hostPort: string;
-  protocol: string;
+  ports: RunPort[];
   options: RunOptions;
   networkNone: boolean;
 }
@@ -21,9 +21,8 @@ export function runCommand(input: RunCommandInput, platform: 'powershell' | 'doc
   ];
   if (input.name.trim()) settings.push(`--name ${quote(input.name.trim())}`);
   settings.push(`--network ${quote(input.networkNone ? 'none' : options.networkId || 'bridge')}`);
-  if (input.containerPort && !input.networkNone) {
-    const port = `127.0.0.1:${input.hostPort ? Number(input.hostPort) : ''}:${Number(input.containerPort)}/${input.protocol}`;
-    settings.push(`--publish ${quote(port)}`);
+  for (const value of input.networkNone ? [] : input.ports.filter(port => port.containerPort)) {
+    settings.push(`--publish ${quote(`${value.hostIp}:${value.hostPort ? Number(value.hostPort) : ''}:${Number(value.containerPort)}/${value.protocol}`)}`);
   }
   for (const value of options.env ?? []) settings.push(`--env ${quote(value)}`);
   if (options.workingDir) settings.push(`--workdir ${quote(options.workingDir)}`);

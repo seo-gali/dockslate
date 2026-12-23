@@ -17,7 +17,6 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static JOB: OnceLock<Mutex<Option<Value>>> = OnceLock::new();
 static APPROVALS: OnceLock<Mutex<HashMap<String, Approval>>> = OnceLock::new();
 static ARCHIVES: OnceLock<Mutex<HashMap<String, Arc<Archive>>>> = OnceLock::new();
-static EXPIRATION: OnceLock<Result<(), String>> = OnceLock::new();
 const MAX_ARCHIVE: u64 = 2 * 1024 * 1024 * 1024;
 const TTL: Duration = Duration::from_secs(120);
 
@@ -56,26 +55,13 @@ fn approvals() -> &'static Mutex<HashMap<String, Approval>> {
 fn archives() -> &'static Mutex<HashMap<String, Arc<Archive>>> {
     ARCHIVES.get_or_init(|| Mutex::new(HashMap::new()))
 }
-fn expire_handles() -> Result<(), String> {
-    EXPIRATION
-        .get_or_init(|| {
-            thread::Builder::new()
-                .name("volume-approval-expiry".into())
-                .stack_size(128 * 1024)
-                .spawn(|| loop {
-                    thread::sleep(Duration::from_secs(5));
-                    if let Ok(mut current) = approvals().lock() {
-                        current.retain(|_, value| value.created.elapsed() < TTL);
-                    }
-                    if let Ok(mut current) = archives().lock() {
-                        current
-                            .retain(|_, value| value.created.elapsed() < Duration::from_secs(600));
-                    }
-                })
-                .map(|_| ())
-                .map_err(|_| "파일 선택 만료 처리를 준비할 수 없습니다.".into())
-        })
-        .clone()
+pub(crate) fn expire_handles() {
+    if let Ok(mut current) = approvals().lock() {
+        current.retain(|_, value| value.created.elapsed() < TTL);
+    }
+    if let Ok(mut current) = archives().lock() {
+        current.retain(|_, value| value.created.elapsed() < Duration::from_secs(600));
+    }
 }
 pub fn is_busy() -> bool {
     ACTIVE.load(Ordering::Acquire)
@@ -655,7 +641,7 @@ pub fn pick_archive(purpose: String) -> Result<Value, String> {
         return Ok(json!({"cancelled":true}));
     };
     let archive = Arc::new(local_file(&path, &purpose)?);
-    expire_handles()?;
+    crate::previews::watch()?;
     let id = token()?;
     let mut current = archives()
         .lock()
@@ -690,15 +676,22 @@ pub fn export(value: String, archive_id: String) -> Result<Value, String> {
             use std::os::windows::fs::OpenOptionsExt;
             options.share_mode(3).custom_flags(0x00200000);
         }
-        let _file = options
+        let file = options
             .open(&archive.path)
             .map_err(|_| "새 tar 파일을 만들 수 없습니다. 기존 파일은 덮어쓰지 않습니다.")?;
-        let path = client
-            .transport
-            .build_path(&archive.path.to_string_lossy())?;
-        let mut task = request(&client, "export", &volume);
-        task["archivePath"] = json!(path);
-        let result = helper(&client, &task, true, Some(id))?;
+        let outcome = client.transport.build_path(&archive.path.to_string_lossy()).and_then(|path| {
+            let mut task = request(&client, "export", &volume);
+            task["archivePath"] = json!(path);
+            helper(&client, &task, true, Some(id))
+        });
+        drop(file);
+        let result = match outcome {
+            Ok(result) => result,
+            Err(error) => {
+                let _ = std::fs::remove_file(&archive.path);
+                return Err(error);
+            }
+        };
         Ok(
             json!({"message":result["message"],"path":archive.path.to_string_lossy(),"entries":result["entries"],"bytes":result["bytes"]}),
         )
@@ -762,7 +755,7 @@ fn preview(
     };
     let result = json!({"kind":kind,"name":value,"mode":if kind=="import"{Some(&import_mode)}else{None},"importPlan":import_plan,"eligible":eligible,"token":id,"expiresAt":if eligible{Some(expires)}else{None},"references":references,"blockedReasons":blocked,"summary":tree,"archive":archive.as_ref().map(|selected|json!({"path":selected.path.to_string_lossy(),"entries":archive_info["entries"],"bytes":archive_info["bytes"]})),"impact":impact,"warnings":["DockSlate에서 이 작업을 되돌릴 수 없습니다.","실행 직전에 볼륨과 컨테이너 참조를 다시 확인합니다."]});
     if let Some(id) = id {
-        expire_handles()?;
+        crate::previews::watch()?;
         let mut current = approvals()
             .lock()
             .map_err(|_| "승인 정보를 보관할 수 없습니다.")?;

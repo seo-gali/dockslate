@@ -71,7 +71,7 @@ impl State {
         self.status = status.chars().take(300).collect();
         if let Some(id) = value["id"]
             .as_str()
-            .filter(|id| !id.is_empty() && id.len() <= 128 && !id.chars().any(char::is_control))
+            .filter(|id| !status.starts_with("Pulling from ") && !id.is_empty() && id.len() <= 128 && !id.chars().any(char::is_control))
         {
             if self.layers.contains_key(id) || self.layers.len() < LAYER_LIMIT {
                 let layer = self.layers.entry(id.into()).or_default();
@@ -83,6 +83,10 @@ impl State {
                 if status == "Downloading" {
                     layer.downloaded = layer.current.or(layer.downloaded);
                     layer.download_total = layer.total.or(layer.download_total);
+                }
+                if status == "Already exists" {
+                    layer.downloaded = Some(0);
+                    layer.download_total = Some(0);
                 }
                 if status == "Download complete" {
                     layer.downloaded = layer.download_total.or(layer.downloaded);

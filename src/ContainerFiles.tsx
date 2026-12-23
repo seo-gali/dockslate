@@ -1,7 +1,7 @@
 import { ResizableTable } from './ResizableColumns';
 import { TableFilters, useTableRows } from './TableRows';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { type Container } from './api';
+import { backend, type Container } from './api';
 import { errorMessage, formatBytes, Icon } from './components';
 import { readContainerDirectory, readContainerFilePreview, type ContainerDirectory, type ContainerFileEntry, type ContainerFilePreview } from './containerFileReads';
 import './container-files.css';
@@ -20,10 +20,23 @@ function normalizedPath(path: string): string {
   if (!path.startsWith('/') || path.length > 4096 || path.includes('\0') || path.split('/').some(part => part === '.' || part === '..') || path.split('/').filter(Boolean).length > 32) throw new Error('/로 시작하는 경로를 입력하세요. . 또는 .. 경로는 사용할 수 없습니다.');
   return `/${path.split('/').filter(Boolean).join('/')}`;
 }
+const treeLimit = 96;
+function expandPaths(previous: Set<string>, paths: string[]) {
+  const next = new Set(previous);
+  for (const target of paths) {
+    next.delete(target);
+    next.add(target);
+  }
+  for (const oldest of next) {
+    if (next.size <= treeLimit) break;
+    if (oldest !== '/') next.delete(oldest);
+  }
+  return next;
+}
 function updateNode(nodes: Record<string, Node>, path: string, value: Node) {
   const next = { ...nodes };
   delete next[path]; next[path] = value;
-  while (Object.keys(next).length > 96) {
+  while (Object.keys(next).length > treeLimit) {
     const oldest = Object.keys(next).find(key => key !== '/' && key !== path);
     if (!oldest) break;
     delete next[oldest];
@@ -81,11 +94,11 @@ export function ContainerFiles({ container, revision, active = true }: { contain
     previewRequest.current++;
     selected.current = normalized;
     setPath(normalized); setInput(normalized); setPreview(null); setFilePath(null); setPreviewFailure(null); setPreviewLoading(false); setFailure(null);
-    setExpanded(previous => new Set([...previous, ...ancestors(normalized).slice(0, -1), '/']));
     setDirectory(null); setLoading(true);
     try {
       const value = await readNode(normalized);
       if (!current(epoch) || selectedRequest.current !== token) return;
+      setExpanded(previous => expandPaths(previous, ['/', ...ancestors(value.path).slice(1, -1)]));
       setDirectory(value); setPath(value.path); setInput(value.path); selected.current = value.path;
     } catch (error) { if (current(epoch) && selectedRequest.current === token) setFailure(errorMessage(error)); }
     finally { if (current(epoch) && selectedRequest.current === token) setLoading(false); }
@@ -121,10 +134,10 @@ export function ContainerFiles({ container, revision, active = true }: { contain
   };
   const toggle = (target: string) => {
     if (expanded.has(target)) { setExpanded(previous => { const value = new Set(previous); value.delete(target); return value; }); return; }
-    setExpanded(previous => new Set(previous).add(target));
+    setExpanded(previous => expandPaths(previous, ancestors(target)));
     if (!nodes[target]?.loading) void readNode(target).catch(() => undefined);
   };
-  const implicit = new Set([...ancestors(path), ...expanded]);
+  const implicit = new Set([...ancestors(failure ? '/' : path), ...expanded]);
   const children = (target: string) => {
     const paths = new Set(nodes[target]?.directories ?? []);
     for (const candidate of implicit) if (candidate !== '/' && parentPath(candidate) === target) paths.add(candidate);
@@ -161,6 +174,16 @@ export function ContainerFiles({ container, revision, active = true }: { contain
       {isExpanded && <ul role="group" id={group}>{node?.error && <li role="none" className="container-files-tree-error" style={{ paddingLeft: 20 + depth * 13 }}><span role="alert">{node.error}</span><button type="button" className="button subtle small" onClick={() => void readNode(target).catch(() => undefined)}>{t("다시 시도")}</button></li>}{!node?.loading && node?.directories && descendants.length === 0 && <li role="none" className="container-files-tree-empty">{t("하위 폴더 없음")}</li>}{descendants.map(child => renderNode(child, depth + 1))}{node?.truncated && <li role="none" className="container-files-tree-limit">{t("일부 폴더만 표시")}</li>}</ul>}
     </li>;
   };
+  const [copying, setCopying] = useState(false);
+  const [copyResult, setCopyResult] = useState<{ failed: boolean; message: string } | null>(null);
+  const copy = async (direction: 'export' | 'import-file' | 'import-folder') => {
+    setCopying(true); setCopyResult(null);
+    try {
+      const result = await backend('container_copy', { id: container.id, path: direction === 'export' && filePath ? filePath : path, direction });
+      if (result.message) { setCopyResult({ failed: false, message: result.message }); if (direction !== 'export') void load(path); }
+    } catch (error) { setCopyResult({ failed: true, message: errorMessage(error) }); }
+    finally { setCopying(false); }
+  };
   const closePreview = () => { previewRequest.current++; setFilePath(null); setPreview(null); setPreviewLoading(false); setPreviewFailure(null); };
   return <section className="container-files-browser" aria-label={t("컨테이너 파일")}>
     <aside className="container-files-tree" aria-label={t("폴더 탐색")}><div className="container-files-tree-heading">{t("폴더")}</div><ul role="tree" aria-label={t("컨테이너 폴더")}>{renderNode('/', 0)}</ul></aside>
@@ -170,9 +193,11 @@ export function ContainerFiles({ container, revision, active = true }: { contain
         <input className="text-input mono" aria-label={t("컨테이너 파일 경로")} value={input} onChange={event => setInput(event.target.value)} placeholder="/" maxLength={4096} />
         <button className="button small" disabled={!active}>{t("이동")}</button><button type="button" className="button small" disabled={loading || !active} onClick={() => void load(path)} aria-label={t("컨테이너 폴더 새로고침")} data-tooltip={t("새로고침")}><Icon name="refresh" size={15} /></button>
       </form>
+      <div className="container-files-toolbar"><button type="button" className="button small" disabled={!active || copying || (path === '/' && !filePath)} onClick={() => void copy('export')}>{filePath ? t('선택한 파일을 내 PC로 복사…') : t('현재 폴더를 내 PC로 복사…')}</button><button type="button" className="button small" disabled={!active || copying} onClick={() => void copy('import-file')}>{t('파일 넣기…')}</button><button type="button" className="button small" disabled={!active || copying} onClick={() => void copy('import-folder')}>{t('폴더 넣기…')}</button>{copying && <span className="muted" role="status">{t('복사 중…')}</span>}</div>
+      {copyResult && <div className={`notice ${copyResult.failed ? 'error' : 'info'}`} role={copyResult.failed ? 'alert' : 'status'}><div>{copyResult.message}</div></div>}
       {failure && <div className="notice error" role="alert">{failure}</div>}
       <TableFilters controls={fileRows} labels={{1:t("종류")}} /><div className="container-files-list table-wrap" aria-busy={loading}>
-        <ResizableTable storageKey="container-files" controls={fileRows} widths={[420,110,120]} className="data-table" aria-label={t("컨테이너 파일 목록")}><thead><tr><th>{t("이름")}</th><th>{t("종류")}</th><th>{t("크기")}</th></tr></thead><tbody>{fileRows.rows.map(entry => <tr key={entry.path} className={filePath === entry.path ? 'container-files-selected' : undefined}><td><button type="button" className="container-files-entry" disabled={!active || !['directory', 'file'].includes(entry.kind)} onClick={() => void openFile(entry)} data-tooltip={entry.path}><span aria-hidden="true" className="container-files-kind">{entry.kind === 'directory' ? '▸' : entry.kind === 'symlink' ? '↗' : '·'}</span><span className="container-files-entry-name">{entry.name}</span></button></td><td>{t(({ directory: '폴더', file: '파일', symlink: '링크', other: '기타' })[entry.kind])}</td><td>{entry.kind === 'file' ? formatBytes(entry.size) : '—'}</td></tr>)}</tbody></ResizableTable>
+        {!!directory?.entries.length && <ResizableTable storageKey="container-files" controls={fileRows} widths={[420,110,120]} className="data-table" aria-label={t("컨테이너 파일 목록")}><thead><tr><th>{t("이름")}</th><th>{t("종류")}</th><th>{t("크기")}</th></tr></thead><tbody>{fileRows.rows.map(entry => <tr key={entry.path} className={filePath === entry.path ? 'container-files-selected' : undefined}><td><button type="button" className="container-files-entry" disabled={!active || !['directory', 'file'].includes(entry.kind)} onClick={() => void openFile(entry)} data-tooltip={entry.path}><span aria-hidden="true" className="container-files-kind">{entry.kind === 'directory' ? '▸' : entry.kind === 'symlink' ? '↗' : '·'}</span><span className="container-files-entry-name">{entry.name}</span></button></td><td>{t(({ directory: '폴더', file: '파일', symlink: '링크', other: '기타' })[entry.kind])}</td><td>{entry.kind === 'file' ? formatBytes(entry.size) : '—'}</td></tr>)}</tbody></ResizableTable>}
         {loading && <p className="container-files-empty muted" role="status">{t("폴더를 읽는 중…")}</p>}{!loading && directory?.entries.length === 0 && <p className="container-files-empty muted">{t("빈 폴더")}</p>}
       </div>
       {directory?.truncated && <p className="container-files-limit warning">{t("처음 256개 항목만 표시합니다.")}</p>}

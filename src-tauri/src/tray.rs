@@ -1,3 +1,7 @@
+use std::{
+    sync::{atomic::{AtomicBool, Ordering}, Mutex},
+    time::{Duration, Instant},
+};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -5,6 +9,34 @@ use tauri::{
 };
 
 const ID: &str = "dockslate";
+static ENGLISH: AtomicBool = AtomicBool::new(false);
+static MEASURING: AtomicBool = AtomicBool::new(false);
+static MEASURED: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn measure(app: AppHandle) {
+    let recent = MEASURED.lock().map(|value| value.is_some_and(|time| time.elapsed() < Duration::from_secs(10))).unwrap_or(true);
+    if recent || crate::runtime::is_mutating() || crate::wsl::is_compacting() || MEASURING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("dockslate-tray-usage".into()).spawn(move || {
+        let usage = crate::docker::usage_summary();
+        let english = ENGLISH.load(Ordering::Acquire);
+        let text = match usage {
+            Ok(Some((0, _, _))) => if english { "DockSlate\nNo running containers".to_owned() } else { "DockSlate\n실행 중인 컨테이너 없음".to_owned() },
+            Ok(Some((count, cpu, memory))) => {
+                let memory = if memory >= 1_000_000_000 { format!("{:.1} GB", memory as f64 / 1e9) } else { format!("{:.0} MB", memory as f64 / 1e6) };
+                if english { format!("DockSlate\n{count} running\nCPU {cpu:.1}% · Memory {memory}") } else { format!("DockSlate\n컨테이너 {count}개 실행 중\nCPU {cpu:.1}% · 메모리 {memory}") }
+            }
+            Ok(None) | Err(_) => "DockSlate".to_owned(),
+        };
+        if let Some(tray) = app.tray_by_id(ID) {
+            let _ = tray.set_tooltip(Some(text));
+        }
+        if let Ok(mut measured) = MEASURED.lock() { *measured = Some(Instant::now()); }
+        MEASURING.store(false, Ordering::Release);
+    });
+    if spawned.is_err() { MEASURING.store(false, Ordering::Release); }
+}
 
 fn menu(app: &AppHandle, english: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(app, "tray-open", if english { "Open DockSlate" } else { "열기" }, true, None::<&str>)?;
@@ -20,11 +52,11 @@ fn menu(app: &AppHandle, english: bool) -> tauri::Result<Menu<tauri::Wry>> {
 
 pub fn show_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        if let Err(error) = window.show().and_then(|_| window.unminimize()).and_then(|_| window.set_focus()) {
+        if let Err(error) = crate::window_state::reveal(&window).and_then(|_| window.unminimize()).and_then(|_| window.set_focus()) {
             eprintln!("DockSlate tray window: {error}");
         }
         if window.is_visible().unwrap_or(false) {
-            let _ = window.emit("tray-pause-events", false);
+            let _ = window.emit("tray-visibility", serde_json::json!({"hidden":false,"pauseEvents":false}));
         }
     }
 }
@@ -40,6 +72,9 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .menu(&menu(app.handle(), false)?)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
+            if matches!(event, TrayIconEvent::Enter { .. }) {
+                measure(tray.app_handle().clone());
+            }
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                 show_window(tray.app_handle());
             }
@@ -63,6 +98,7 @@ pub fn set_language(app: &AppHandle, language: &str) -> Result<(), String> {
     if !matches!(language, "ko" | "en") {
         return Err("지원하지 않는 언어입니다.".into());
     }
+    ENGLISH.store(language == "en", Ordering::Release);
     if let Some(tray) = app.tray_by_id(ID) {
         tray.set_menu(Some(menu(app, language == "en").map_err(|error| error.to_string())?))
             .map_err(|error| error.to_string())?;

@@ -49,7 +49,7 @@ fn number(bytes: &[u8]) -> Result<u64, String> {
     u64::from_str_radix(value, 8).map_err(|_| "TAR 숫자 형식이 올바르지 않습니다.".into())
 }
 pub fn safe_path(value: &str) -> Result<String, String> {
-    if value.len() > 4096 || value.starts_with('/') || value.contains('\0') || value.contains('\\')
+    if value.len() > 4096 || value.starts_with('/') || value.contains('\0')
     {
         return Err("안전하지 않은 TAR 경로가 포함되어 있습니다.".into());
     }

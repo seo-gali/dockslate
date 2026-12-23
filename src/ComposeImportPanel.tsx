@@ -138,7 +138,7 @@ export function ComposeImportPanel({ compose, connected, blocked = false, childr
         ? <div className="compose-actions">{buildActions}</div>
         : reviewRun && <div className="compose-actions">{reviewRun}</div>}
       {compose.pollError && <div className="notice error" role="alert"><p>{t("작업 상태 확인 실패:") + " "}{compose.pollError}</p><button className="button small" onClick={() => void compose.poll()}>{t("다시 확인")}</button></div>}
-      {compose.selection && <footer className="build-panel-footer"><button className="button" disabled={compose.busy} onClick={() => void compose.discard()}>{t("파일 선택 닫기")}</button></footer>}
+      {(compose.selection || compose.job) && <footer className="build-panel-footer"><button className="button" disabled={compose.busy} onClick={() => void compose.discard()}>{t("파일 선택 닫기")}</button></footer>}
     </div>
     {compose.approval && <ConfirmDialog title={t("Compose 서비스 실행")} label={compose.approval.updatesExistingServices ? "서비스 업데이트 및 시작" : "서비스 생성 및 시작"} busy={compose.working} error={null} acknowledged={compose.acknowledged} onAcknowledge={compose.setAcknowledged} onCancel={compose.cancelApproval} onConfirm={() => void compose.run()}><p>{t(compose.approval.impact)}</p><ComposeSummary preview={compose.approval} /><p className="usage-note">{t("승인은") + " "}{compose.approval.expiresInSeconds}{t("초 동안 유효합니다. 소스·이미지·실행 대상이 변경되면 승인을 다시 받아야 합니다.")}</p></ConfirmDialog>}
     {children}

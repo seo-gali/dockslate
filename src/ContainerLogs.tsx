@@ -59,7 +59,12 @@ export default function ContainerLogs({ container, revision, active }: { contain
     };
     void start();
     return () => { disposed = true; unlisten?.(); void stop(); };
-  }, [active, container.id, container.state, revision, restart]);
+  }, [active, container.id, container.state, restart]);
+  const connectionRef = useRef(connection);
+  connectionRef.current = connection;
+  useEffect(() => {
+    if (connectionRef.current === 'closed' || connectionRef.current === 'error') setRestart(value => value + 1);
+  }, [revision]);
   const content = entry?.data.content ?? '';
   const deferredSearch = useDeferredValue(search.trim().toLowerCase());
   const visible = deferredSearch ? content.split('\n').filter(line => line.toLowerCase().includes(deferredSearch)).join('\n') : content;

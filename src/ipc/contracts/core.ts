@@ -62,10 +62,12 @@ export interface DiskUsage {
   warnings: string[];
 }
 export type DestructiveRequest = {
-    kind: 'container_delete' | 'image_delete' | 'volume_delete' | 'network_delete' | 'cleanup';
+    kind: 'container_delete' | 'container_force_delete' | 'project_down' | 'image_delete' | 'volume_delete' | 'network_delete' | 'cleanup';
   ids?: string[];
   imageIds?: string[];
   buildCacheIds?: string[];
+  project?: string;
+  volumes?: boolean;
 };
 export interface DestructivePreview {
   token: string | null;
@@ -76,6 +78,7 @@ export interface DestructivePreview {
   expiresAt: number;
   estimatedBytes: number | null;
   blocked?: { id: string; error: string }[];
+  labels?: { id: string; name: string; kind: 'container' | 'network' | 'volume' }[];
 }
 export interface ActionResult { message: string }
 export interface ContainerActionResult extends ActionResult { state: string; exitCode: number | null }

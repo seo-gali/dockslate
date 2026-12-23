@@ -19,6 +19,7 @@ export function useImageBuild(onBusy?: (busy: boolean) => void, enabled = true) 
   const [job, setJob] = useState<ImageBuildStatus | null>(null);
   const [starting, setStarting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -62,6 +63,13 @@ export function useImageBuild(onBusy?: (busy: boolean) => void, enabled = true) 
     catch (failure) { setError(errorMessage(failure)); }
     finally { setStarting(false); request.current = false; }
   };
+  const cancel = async () => {
+    if (job?.state !== 'running' || cancelling) return;
+    setCancelling(true); setStatusError(null);
+    try { update(await backend('image_build_cancel', { id: job.id })); }
+    catch (failure) { setStatusError(errorMessage(failure)); }
+    finally { setCancelling(false); }
+  };
   const pick = async () => {
     if (busy || picking) return;
     setPicking(true); setError(null);
@@ -76,5 +84,5 @@ export function useImageBuild(onBusy?: (busy: boolean) => void, enabled = true) 
     setContextPath(''); setDockerfile('Dockerfile'); setTag(''); setNoCache(false);
     setJob(null); setError(null); setStatusError(null);
   };
-  return { contextPath, setContextPath, dockerfile, setDockerfile, tag, setTag, noCache, setNoCache, job, busy, starting, refreshing, picking, error, statusError, start, pick, poll, discard, target, targetLoading: targets.loading, targetError: targets.data?.selectionError ?? targets.error };
+  return { contextPath, setContextPath, dockerfile, setDockerfile, tag, setTag, noCache, setNoCache, job, busy, starting, refreshing, picking, error, statusError, start, cancel, cancelling, pick, poll, discard, target, targetLoading: targets.loading, targetError: targets.data?.selectionError ?? targets.error };
 }
