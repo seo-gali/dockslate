@@ -10,12 +10,12 @@
     {
       "file": "src-tauri/Cargo.lock",
       "normalization": "LF",
-      "sha256": "b6ba5385c73d658562bf20f6bc9942774064d0cd95e4df94dbc4d9892bf9dc46"
+      "sha256": "2b86af30605f1a2f9ab1462d4d86fa29c9abed86a30d8cda48f7252598ad0773"
     },
     {
       "file": "src-tauri/Cargo.toml",
       "normalization": "LF",
-      "sha256": "8ae8626efc0dcabf7cf6bdfa65951e01a7af4e9fadd1d54e85bab6dc083ba463"
+      "sha256": "64e248d16725e6b02113f866009847f6f00e64fc90b72f37974367b03d58f947"
     },
     {
       "file": "scripts/windows-docker.manifest.json",
