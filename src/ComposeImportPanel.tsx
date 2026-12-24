@@ -9,7 +9,7 @@ import type { ComposePreview, ComposeService, useComposeImport } from './Compose
 function ports(service: ComposeService) {
   return service.ports?.map(port => `${port.host_ip ? `${port.host_ip}:` : ''}${port.published || t('자동')} → ${port.target}/${port.protocol || 'tcp'}`).join(', ') || t('없음');
 }
-export function ComposeSummary({ preview }: { preview: ComposePreview }) {
+function ComposeSummary({ preview }: { preview: ComposePreview }) {
   const services = useTableRows(preview.services, [{ value: service => service.name }, { value: service => service.build?.contextPath }, { value: ports }, { value: service => service.volumes?.map(volume => volume.target).join(', ') }]);
   const resourceNames = (resources: ComposePreview['resources']) => resources.map(resource =>
     `${resource.kind === 'volumes' ? t('볼륨') : t('네트워크')} ${resource.name}`).join(' · ');
@@ -63,10 +63,10 @@ export function ComposeImportPanel({ compose, connected, blocked = false, childr
   </div>;
   return <section className="panel image-build-panel compose-import" aria-label={t("파일에서 빌드")} aria-busy={compose.busy}>
     <header className="section-heading">
-      <h2>{t("파일에서 빌드")}</h2>
+      <h2 className="sr-only">{t("파일에서 빌드")}</h2>
       <div className="toolbar">
-        {compose.supportsDockerfile && <button className="button" disabled={disabled} onClick={() => void compose.choose('dockerfile')}><Icon name="images" size={16} />{t("Dockerfile 선택")}</button>}
-        <button className="button primary" disabled={disabled} onClick={() => void compose.choose('compose')}><Icon name="images" size={16} />{t("Compose 파일 선택")}</button>
+        {compose.supportsDockerfile && <button className="button" disabled={disabled} onClick={() => void compose.choose('dockerfile')}><Icon name="file" size={16} />{t("Dockerfile 선택")}</button>}
+        <button className="button primary" disabled={disabled} onClick={() => void compose.choose('compose')}><Icon name="file" size={16} />{t("Compose 파일 선택")}</button>
       </div>
     </header>
     {!connected && <p className="usage-note">{t("Settings에서 전용 엔진을 시작하면 파일을 가져올 수 있습니다.")}</p>}

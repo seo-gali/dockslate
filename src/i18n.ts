@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { korean } from './locales';
 
 export type Language = 'ko' | 'en';
-export type TranslationParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
+type TranslationParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
 const storageKey = 'dockslate.language';
 const valid = (value: unknown): value is Language => value === 'ko' || value === 'en';
 function readLanguage(): Language {
@@ -26,7 +26,7 @@ export async function initializeLanguage(): Promise<void> {
     catch { language = 'ko'; document.documentElement.lang = language; }
   }
 }
-export const getLanguage = (): Language => language;
+const getLanguage = (): Language => language;
 export const getLocale = (): 'ko-KR' | 'en-US' => language === 'en' ? 'en-US' : 'ko-KR';
 export async function setLanguage(value: Language): Promise<void> {
   if (!valid(value)) return;

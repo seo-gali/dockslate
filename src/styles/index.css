@@ -1,0 +1,10 @@
+@import './tokens.css';
+@import './controls.css';
+@import './layout.css';
+@import './data.css';
+@import './pages.css';
+@import './overlay.css';
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

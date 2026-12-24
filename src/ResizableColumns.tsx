@@ -13,7 +13,7 @@ export type ResizableColumn = {
 type Options = { storageKey: string; columns: readonly ResizableColumn[] };
 type Drag = { index: number; pointerId: number; startX: number; widths: number[]; element: HTMLSpanElement };
 
-export type ResizableColumnsController = ReturnType<typeof createController>;
+type ResizableColumnsController = ReturnType<typeof createController>;
 
 function createController({ storageKey, columns }: Options) {
   const specs = columns.map(column => {
@@ -249,7 +249,7 @@ function createController({ storageKey, columns }: Options) {
   };
 }
 
-export function useResizableColumns(options: Options, headings: string): ResizableColumnsController {
+function useResizableColumns(options: Options, headings: string): ResizableColumnsController {
   const signature = JSON.stringify(options.columns);
   const [instance, setInstance] = useState(() => ({ storageKey: options.storageKey, signature, controller: createController(options) }));
   if (instance.storageKey !== options.storageKey || instance.signature !== signature) setInstance({ storageKey: options.storageKey, signature, controller: createController(options) });
@@ -259,7 +259,7 @@ export function useResizableColumns(options: Options, headings: string): Resizab
   return controller;
 }
 
-export function ResizableColumnGroup({ controller }: { controller: ResizableColumnsController }) {
+function ResizableColumnGroup({ controller }: { controller: ResizableColumnsController }) {
   return <colgroup>{controller.columns.map((column, index) => <col key={column.id} style={{ width: `var(--resizable-column-${index}, ${column.width}px)` } as CSSProperties} />)}</colgroup>;
 }
 
@@ -278,7 +278,7 @@ export function ResizableTable({ storageKey, widths, columnSpecs, controls, chil
   return <table {...props} className={`data-table resizable-table ${className}`} style={{ ...style, minWidth: undefined }} ref={columns.tableRef}><ResizableColumnGroup controller={columns} />{parts.map(child => child === head ? cloneElement(head, {}, cloneElement(row, {}, cells.map((cell, index) => cloneElement(cell, { key: index, 'aria-sort': controls?.direction(index), style: { ...cell.props.style, width: undefined } } as Partial<TablePart['props']>, controls?.heading(index, cell.props.children) ?? cell.props.children, <ColumnResizeHandle key="resize" controller={columns} column={columns.columns[index].id} label={t('{column} 열 너비 조절', { column: partText(cell.props.children) || cell.props['aria-label'] || t('선택') })} />)))) : isValidElement(child) && child.type === 'tbody' && Children.toArray((child as TablePart).props.children).length === 0 ? cloneElement(child as TablePart, {}, <tr><td colSpan={cells.length}>{t('검색 결과가 없습니다')}</td></tr>) : child)}</table>;
 }
 
-export function ColumnResizeHandle({ controller, column, label }: { controller: ResizableColumnsController; column: string; label: string }) {
+function ColumnResizeHandle({ controller, column, label }: { controller: ResizableColumnsController; column: string; label: string }) {
   useSyncExternalStore(controller.subscribe, () => `${controller.getWidth(column)}:${controller.getColumn(column).minWidth}`, () => `${controller.getWidth(column)}:${controller.getColumn(column).minWidth}`);
   const width = controller.getWidth(column);
   const spec = controller.getColumn(column);

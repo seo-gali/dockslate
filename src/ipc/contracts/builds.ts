@@ -1,6 +1,6 @@
 export interface BuildRecord { id?: string; ref: string; name: string; status: string; createdAt: string | null; completedAt: string | null; totalSteps: number | null; cachedSteps: number | null; source?: string }
 
-export interface BuilderNode { name: string; endpoint: string; status: string | number | null; version: string | null; platforms: string[]; error?: string | null }
+interface BuilderNode { name: string; endpoint: string; status: string | number | null; version: string | null; platforms: string[]; error?: string | null }
 
 export interface Builder { name: string; driver: string; current: boolean; nodes: BuilderNode[]; platforms: string[]; error?: string | null; lastActivity?: string | null }
 

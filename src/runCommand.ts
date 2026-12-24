@@ -2,7 +2,7 @@ import type { RunOptions } from './ImageRunAdvanced';
 
 export interface RunPort { containerPort: string; hostPort: string; protocol: string; hostIp: '127.0.0.1' | '0.0.0.0' }
 
-export interface RunCommandInput {
+interface RunCommandInput {
   imageId: string;
   name: string;
   ports: RunPort[];

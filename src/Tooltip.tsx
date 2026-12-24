@@ -1,27 +1,45 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+const delayMs = 500;
+
 export function TooltipLayer() {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const bubble = useRef<HTMLSpanElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
   useEffect(() => {
-    const enter = (event: Event) => setTarget(event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tooltip]') : null);
-    const leave = (event: Event) => { const related = (event as MouseEvent).relatedTarget; if (!(related instanceof Element) || !related.closest('[data-tooltip]')) setTarget(null); };
-    const close = () => setTarget(null);
-    document.addEventListener('pointerover', enter);
-    document.addEventListener('pointerout', leave);
-    document.addEventListener('focusin', enter);
-    document.addEventListener('focusout', close);
-    document.addEventListener('keydown', close);
+    let timer = 0, hovered: HTMLElement | null = null;
+    const show = (element: HTMLElement | null) => {
+      if (element === hovered) return;
+      hovered = element;
+      window.clearTimeout(timer);
+      setTarget(null);
+      if (element) timer = window.setTimeout(() => { if (element.isConnected) setTarget(element); }, delayMs);
+    };
+    const find = (node: EventTarget | null) => node instanceof Element ? node.closest<HTMLElement>('[data-tooltip]') : null;
+    const over = (event: Event) => show(find(event.target));
+    const focus = (event: Event) => { if (event.target instanceof Element && event.target.matches(':focus-visible')) show(find(event.target)); };
+    const close = () => { window.clearTimeout(timer); hovered = null; setTarget(null); };
+    const events = [['pointerover', over], ['focusin', focus], ['focusout', close], ['pointerdown', close], ['keydown', close]] as const;
+    for (const [name, listener] of events) document.addEventListener(name, listener, true);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
-    return () => { document.removeEventListener('pointerover', enter); document.removeEventListener('pointerout', leave); document.removeEventListener('focusin', enter); document.removeEventListener('focusout', close); document.removeEventListener('keydown', close); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+    return () => {
+      window.clearTimeout(timer);
+      for (const [name, listener] of events) document.removeEventListener(name, listener, true);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
   }, []);
   useLayoutEffect(() => {
-    if (!target || !bubble.current) return;
-    const bounds = target.getBoundingClientRect(), size = bubble.current.getBoundingClientRect();
-    setPosition({ left: Math.max(8, Math.min(bounds.left, innerWidth - size.width - 8)), top: bounds.bottom + size.height + 8 < innerHeight ? bounds.bottom + 8 : Math.max(8, bounds.top - size.height - 8) });
+    const element = bubble.current;
+    if (!target || !element) return;
+    element.showPopover();
+    const bounds = target.getBoundingClientRect(), size = element.getBoundingClientRect();
+    element.style.left = `${Math.max(8, Math.min(bounds.left + (bounds.width - size.width) / 2, innerWidth - size.width - 8))}px`;
+    element.style.top = `${bounds.bottom + size.height + 8 < innerHeight ? bounds.bottom + 8 : Math.max(8, bounds.top - size.height - 8)}px`;
+    const observer = new MutationObserver(() => { if (!target.isConnected || !target.getClientRects().length) setTarget(null); });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
+    return () => observer.disconnect();
   }, [target]);
-  return target?.dataset.tooltip ? createPortal(<span ref={bubble} role="tooltip" className="action-tooltip" style={position}>{target.dataset.tooltip}</span>, document.body) : null;
+  return target?.dataset.tooltip ? createPortal(<span ref={bubble} popover="manual" role="tooltip" className="action-tooltip">{target.dataset.tooltip}</span>, document.body) : null;
 }

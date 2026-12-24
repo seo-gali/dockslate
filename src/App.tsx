@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { backend, type EngineStatus, useBackendQuery, useDockerEvents } from './api';
-import { ErrorNotice, Icon, RefreshButton, StatePanel, StatusBadge, errorMessage, type IconName } from './components';
+import { ErrorNotice, Icon, StatePanel, StatusBadge, errorMessage, type IconName } from './components';
 const Overview = lazy(() => import('./pages/Overview').then(module => ({ default: module.default })));
 const Containers = lazy(() => import('./pages/Containers').then(module => ({ default: module.default })));
 const Images = lazy(() => import('./pages/Images').then(module => ({ default: module.default })));
@@ -15,6 +15,7 @@ const Settings = lazy(() => import('./pages/Settings').then(module => ({ default
 import { useDockSlateRuntime } from './runtime';
 import { useStartupSettings } from './startup';
 import { pendingCompaction } from './compactionIntent';
+import { useBusyFlags } from './useBusyFlags';
 const EngineSetup = lazy(() => import('./EngineSetup'));
 import type { RunResult } from './ImageRun';
 export interface ContainerOpenRequest extends RunResult { sequence: number }
@@ -36,11 +37,12 @@ const menu: { page: Page; icon: IconName }[] = [
   { page: 'Overview', icon: 'overview' },
   { page: 'Containers', icon: 'containers' },
   { page: 'Images', icon: 'images' },
-  { page: 'Resources', icon: 'disk' },
-  { page: 'Builds', icon: 'images' },
+  { page: 'Resources', icon: 'network' },
+  { page: 'Builds', icon: 'build' },
   { page: 'Disk Manager', icon: 'disk' },
   { page: 'Settings', icon: 'settings' },
 ];
+const listPages: ReadonlySet<Page> = new Set(['Containers', 'Images', 'Resources', 'Builds', 'Disk Manager']);
 
 export function engineLabel(engine: EngineStatus | null, loading = false): string {
   if (loading && !engine) return t('연결 확인 중');
@@ -60,17 +62,14 @@ export default function App() {
   const [page, updatePage] = useState<Page>('Overview');
   const [showEngineSetup, setShowEngineSetup] = useState(false);
   const setupChecked = useRef(false);
-  const [visited, setVisited] = useState(1);
-  const setPage = useCallback((next: Page) => { setVisited(current => current | (1 << menu.findIndex(item => item.page === next))); updatePage(next); }, []);
-  const [diskBusy, setDiskBusy] = useState(false);
-  const [imageBuildBusy, setImageBuildBusy] = useState(false);
-  const [imageRunBusy, setImageRunBusy] = useState(false);
-  const [containerEditBusy, setContainerEditBusy] = useState(false);
-  const [volumeBusy, setVolumeBusy] = useState(false);
-  const [buildTransferBusy, setBuildTransferBusy] = useState(false);
-  const [composeBusy, setComposeBusy] = useState(false);
-  const build = useImageBuild(setImageBuildBusy, (visited & (1 << menu.findIndex(item => item.page === 'Builds'))) !== 0);
-  const compose = useComposeImport({ onBusy: setComposeBusy, onDockerfileSelected: async selection => {
+  const [visited, setVisited] = useState<ReadonlySet<Page>>(() => new Set<Page>(['Overview']));
+  const setPage = useCallback((next: Page) => { setVisited(current => current.has(next) ? current : new Set(current).add(next)); updatePage(next); }, []);
+  const busyFlags = useBusyFlags();
+  const diskBusy = busyFlags.has('disk');
+  const containerEditBusy = busyFlags.has('edit');
+  const imageBuildBusy = busyFlags.has('build');
+  const build = useImageBuild(busyFlags.report.build, visited.has('Builds'));
+  const compose = useComposeImport({ onBusy: busyFlags.report.compose, onDockerfileSelected: async selection => {
     if (!selection.contextPath || !selection.dockerfile) throw new Error('빌드 소스 파일을 확인하세요.');
     setPage('Builds');
     await build.start({ contextPath: selection.contextPath, dockerfile: selection.dockerfile, tag: `dockslate-import-${Date.now().toString(36)}:latest` });
@@ -78,7 +77,6 @@ export default function App() {
   const [containerRequest, setContainerRequest] = useState<ContainerOpenRequest | null>(null);
   const [containerShow, setContainerShow] = useState<ContainerShowRequest | null>(null);
   const showContainer = useCallback((id: string, tab: ContainerShowRequest['tab']) => { setContainerShow({ id, tab, sequence: Date.now() }); setPage('Containers'); }, [setPage]);
-  const [imagePullBusy, setImagePullBusy] = useState(false);
   const [wslTabRequest] = useState(() => pendingCompaction() !== null);
   const [dockerTabRequest, setDockerTabRequest] = useState(0);
   const [runtimeTabRequest, setRuntimeTabRequest] = useState(0);
@@ -95,7 +93,7 @@ export default function App() {
   const [setupError, setSetupError] = useState<string | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const startup = useStartupSettings();
-  const runtime = useDockSlateRuntime(imagePullBusy || imageBuildBusy || imageRunBusy || containerEditBusy || volumeBusy || buildTransferBusy || composeBusy);
+  const runtime = useDockSlateRuntime(busyFlags.has('pull', 'build', 'run', 'edit', 'volume', 'transfer', 'compose'));
   useEffect(() => { if (installerMode) setShowEngineSetup(true); }, [installerMode]);
   const completeSetup = useCallback(async () => {
     if (!installerMode) { setShowEngineSetup(false); return; }
@@ -138,7 +136,7 @@ export default function App() {
     apiVersion: engineQuery.data?.apiVersion ?? null, ownerPath: engineQuery.data?.ownerPath ?? null,
     message: diskBusy ? t("디스크 작업이 끝날 때까지 엔진 연결을 기다립니다.") : t("런타임 작업이 끝나면 연결 상태를 자동으로 확인합니다."),
   } : engineQuery.data;
-  const engineProps: EngineProps = { engine, engineLoading: engineQuery.loading, engineError: engine?.state === 'busy' ? null : engineQuery.error, reloadEngine: engineQuery.reload, openRuntimeSettings: showSettings, language, mutationBlocked: imageBuildBusy || imageRunBusy || containerEditBusy || volumeBusy || buildTransferBusy || composeBusy };
+  const engineProps: EngineProps = { engine, engineLoading: engineQuery.loading, engineError: engine?.state === 'busy' ? null : engineQuery.error, reloadEngine: engineQuery.reload, openRuntimeSettings: showSettings, language, mutationBlocked: busyFlags.has('build', 'run', 'edit', 'volume', 'transfer', 'compose') };
   const busy = diskBusy || containerEditBusy;
   const [tray, setTray] = useState({ hidden: false, pauseEvents: false });
   useEffect(() => {
@@ -179,5 +177,34 @@ export default function App() {
   if (installerMode === null) return <main className="main-content"><StatePanel busy={!installerQuery.error} title={t('설치 상태를 확인하고 있습니다.')} />{installerQuery.error && <ErrorNotice message={installerQuery.error} onRetry={() => void installerQuery.reload()} />}</main>;
   if (showEngineSetup) return <Suspense fallback={<StatePanel busy title={t('Docker Engine 준비')} description={t('설치 상태를 확인하고 있습니다.')} />}><EngineSetup runtime={runtime} engine={engine} installerMode={installerMode} finishing={finishingSetup} finishError={setupError} onContinue={() => void completeSetup()} onSettings={() => { setShowEngineSetup(false); showSettings(); }} />{runtime.dialog}</Suspense>;
 
-  return <div className="app-shell"><header className="app-topbar"><div className="app-brand"><span className="brand-mark"><svg viewBox="0 0 28 28" width="25" height="25" fill="none" aria-hidden="true"><path d="M5 5h11l7 7v11H12l-7-7z" stroke="currentColor" strokeWidth="2" /><path d="M5 16h11V5M16 16l7 7" stroke="currentColor" strokeWidth="2" /></svg></span>DockSlate</div><div className="engine-topline"><span className="topline-owner">DockSlate{engine?.engine ? ` · ${engine.engine}` : ''}</span><StatusBadge tone={tone}>{engineLabel(engine, engineQuery.loading)}</StatusBadge>{runtime.query.data?.state === 'stopped' && <button className="button" disabled={runtime.controlsDisabled} onClick={() => runtime.requestAction('start')}><Icon name="play" size={16}/>{t('엔진 시작')}</button>}<RefreshButton busy={engineQuery.loading || runtime.busy || runtime.preparing || diskBusy || !!engineProps.mutationBlocked} onClick={() => void engineQuery.reload()} /></div></header><aside className="sidebar"><nav aria-label={t("주요 메뉴")}>{menu.map(item => <div key={item.page}>{item.page === 'Settings' && <div className="nav-divider" />}<button className={`nav-item ${page === item.page ? 'active' : ''}`} disabled={busy} data-tooltip={busy ? t("작업이 진행 중입니다") : undefined} onClick={() => setPage(item.page)} aria-current={page === item.page ? 'page' : undefined}><Icon name={item.icon} />{t(item.page)}</button></div>)}</nav></aside><main className="main-content"><div className="page">{startupError && engine?.state !== 'connected' && <ErrorNotice message={startupError} onRetry={showSettings}/>} {events.error && <ErrorNotice message={t("Docker 변경 알림 연결이 끊어졌습니다. 다시 연결하고 있습니다.")} onRetry={events.reconnect} />}{imageBuildBusy && <div className="notice info" role="status"><Icon name="images" /><div><strong>{t("이미지 빌드 중")}</strong><p>{t("다른 메뉴를 확인하는 동안 빌드를 계속합니다.")}</p></div><button className="button small" onClick={() => setPage('Builds')}>{t("빌드 보기")}</button></div>}{closeNotice && <div className="notice warning-notice" role="alert"><Icon name="warning" /><div><strong>{t("앱 종료 상태")}</strong><p>{closeNotice}</p></div><button className="icon-button" onClick={() => setCloseNotice(null)} aria-label={t("종료 알림 닫기")} data-tooltip={t("종료 알림 닫기")}><Icon name="close" size={16} /></button></div>}<div data-page="Overview" hidden={page !== 'Overview'}>{(visited & (1 << menu.findIndex(item => item.page === 'Overview'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><Overview {...engineProps} navigate={navigateOverview} onShowContainer={showContainer} /></Suspense>}</div><div className="list-page" data-page="Containers" hidden={page !== 'Containers'}>{(visited & (1 << menu.findIndex(item => item.page === 'Containers'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><Containers {...engineProps} onEditBusy={setContainerEditBusy} active={page === 'Containers'} streamsPaused={tray.hidden} openRequest={containerRequest} showRequest={containerShow} /></Suspense>}</div><div className="list-page" data-page="Images" hidden={page !== 'Images'}>{(visited & (1 << menu.findIndex(item => item.page === 'Images'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><Images {...engineProps} building={imageBuildBusy} onRunBusy={setImageRunBusy} onPullBusy={setImagePullBusy} onContainerCreated={createContainer} /></Suspense>}</div><div className="list-page" data-page="Resources" hidden={page !== 'Resources'}>{(visited & (1 << menu.findIndex(item => item.page === 'Resources'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><Resources {...engineProps} onBusy={setVolumeBusy} /></Suspense>}</div><div className="list-page" data-page="Builds" hidden={page !== 'Builds'}>{(visited & (1 << menu.findIndex(item => item.page === 'Builds'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><Builds {...engineProps} build={build} compose={compose} onBusy={setBuildTransferBusy} importBlocked={imageRunBusy || volumeBusy || buildTransferBusy || imageBuildBusy} /></Suspense>}</div><div className="list-page" data-page="Disk Manager" hidden={page !== 'Disk Manager'}>{(visited & (1 << menu.findIndex(item => item.page === 'Disk Manager'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><DiskManager {...engineProps} runtime={runtime} dockerTabRequest={dockerTabRequest} openWsl={wslTabRequest} onDiskBusy={setDiskBusy} /></Suspense>}</div><div data-page="Settings" hidden={page !== 'Settings'}>{(visited & (1 << menu.findIndex(item => item.page === 'Settings'))) !== 0 && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}><Settings {...engineProps} runtime={runtime} runtimeRequest={runtimeTabRequest} startup={startup} /></Suspense>}</div></div></main>{runtime.dialog}</div>;
+  const refreshing = engineQuery.loading || runtime.busy || runtime.preparing || diskBusy || !!engineProps.mutationBlocked;
+  const content: Record<Page, () => ReactNode> = {
+    Overview: () => <Overview {...engineProps} navigate={navigateOverview} onShowContainer={showContainer} />,
+    Containers: () => <Containers {...engineProps} onEditBusy={busyFlags.report.edit} active={page === 'Containers'} streamsPaused={tray.hidden} openRequest={containerRequest} showRequest={containerShow} />,
+    Images: () => <Images {...engineProps} active={page === 'Images'} building={imageBuildBusy} onRunBusy={busyFlags.report.run} onPullBusy={busyFlags.report.pull} onContainerCreated={createContainer} />,
+    Resources: () => <Resources {...engineProps} onBusy={busyFlags.report.volume} />,
+    Builds: () => <Builds {...engineProps} build={build} compose={compose} onBusy={busyFlags.report.transfer} importBlocked={busyFlags.has('run', 'volume', 'transfer', 'build')} />,
+    'Disk Manager': () => <DiskManager {...engineProps} runtime={runtime} dockerTabRequest={dockerTabRequest} openWsl={wslTabRequest} onDiskBusy={busyFlags.report.disk} />,
+    Settings: () => <Settings {...engineProps} runtime={runtime} runtimeRequest={runtimeTabRequest} startup={startup} />,
+  };
+
+  return <div className="app-shell">
+    <header className="app-topbar">
+      <div className="app-brand"><span className="brand-mark"><svg viewBox="0 0 28 28" width="22" height="22" fill="none" aria-hidden="true"><path d="M5 5h11l7 7v11H12l-7-7z" stroke="currentColor" strokeWidth="2" /><path d="M5 16h11V5M16 16l7 7" stroke="currentColor" strokeWidth="2" /></svg></span>DockSlate</div>
+      <div className="engine-topline">
+        <StatusBadge tone={tone}>{engineLabel(engine, engineQuery.loading)}</StatusBadge>
+        {runtime.query.data?.state === 'stopped' && <button className="button primary small" disabled={runtime.controlsDisabled} onClick={() => runtime.requestAction('start')}><Icon name="play" size={14} />{t('엔진 시작')}</button>}
+        <button data-refresh className={`icon-button${refreshing ? ' pending' : ''}`} disabled={refreshing} onClick={() => void engineQuery.reload()} data-tooltip={t('전체 새로고침')} aria-label={t('전체 새로고침')}><Icon name="refresh" /></button>
+      </div>
+    </header>
+    <aside className="sidebar"><nav aria-label={t('주요 메뉴')}>{menu.map(item => <button key={item.page} className={`nav-item ${page === item.page ? 'active' : ''}`} disabled={busy} data-tooltip={busy ? t('작업이 진행 중입니다') : undefined} onClick={() => setPage(item.page)} aria-current={page === item.page ? 'page' : undefined}><Icon name={item.icon} />{t(item.page)}</button>)}</nav></aside>
+    <main className="main-content"><div className="page">
+      {startupError && engine?.state !== 'connected' && <ErrorNotice message={startupError} onRetry={showSettings} />}
+      {events.error && <ErrorNotice message={t('Docker 변경 알림 연결이 끊어졌습니다. 다시 연결하고 있습니다.')} onRetry={events.reconnect} />}
+      {imageBuildBusy && page !== 'Builds' && <div className="notice info" role="status"><Icon name="build" /><div><strong>{t('이미지 빌드 중')}</strong></div><button className="button small" onClick={() => setPage('Builds')}>{t('빌드 보기')}</button></div>}
+      {closeNotice && <div className="notice warning-notice" role="alert"><Icon name="warning" /><div><strong>{t('앱 종료 상태')}</strong><p>{closeNotice}</p></div><button className="icon-button" onClick={() => setCloseNotice(null)} aria-label={t('종료 알림 닫기')} data-tooltip={t('종료 알림 닫기')}><Icon name="close" size={16} /></button></div>}
+      {menu.map(item => <div key={item.page} className={listPages.has(item.page) ? 'list-page' : undefined} data-page={item.page} hidden={page !== item.page}>{visited.has(item.page) && <Suspense fallback={<p className="loading-line" role="status">{t('화면을 여는 중…')}</p>}>{content[item.page]()}</Suspense>}</div>)}
+    </div></main>
+    {runtime.dialog}
+  </div>;
 }

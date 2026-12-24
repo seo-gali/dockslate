@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getLocale, t } from "./i18n";
+import { Modal } from './ui/Modal';
+import { stateLabel } from './containers/state';
 
-
-export type IconName = 'overview' | 'containers' | 'images' | 'disk' | 'settings' | 'refresh' | 'search' | 'close' | 'arrow' | 'check' | 'warning' | 'copy' | 'play' | 'stop' | 'trash' | 'more' | 'download';
+export type IconName = 'overview' | 'containers' | 'images' | 'disk' | 'settings' | 'refresh' | 'search' | 'close' | 'arrow' | 'check' | 'warning' | 'copy' | 'play' | 'stop' | 'file' | 'volume' | 'kill' | 'chevron' | 'external' | 'trash' | 'more' | 'download' | 'network' | 'build' | 'logs' | 'pause' | 'tag' | 'upload';
 
 const paths: Record<IconName, ReactNode> = {
   overview: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
@@ -18,9 +19,20 @@ const paths: Record<IconName, ReactNode> = {
   warning: <><path d="M10.4 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.6 3.9a1.8 1.8 0 0 0-3.2 0Z" /><path d="M12 9v4M12 17h.01" /></>,
   copy: <><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V3H3v13h5" /></>,
   play: <path d="m8 4 12 8-12 8z" />,
-  stop: <rect x="6" y="6" width="12" height="12" rx="1" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />,
+  file: <path d="M6 3h8l4 4v14H6zM14 3v4h4" />,
+  volume: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3" /></>,
+  kill: <path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9l6 6M15 9l-6 6" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
+  external: <path d="M14 4h6v6M20 4l-9 9M18 13v7H4V6h7" />,
   trash: <><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></>,
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
+  network: <><rect x="9" y="3" width="6" height="6" rx="1" /><rect x="3" y="15" width="6" height="6" rx="1" /><rect x="15" y="15" width="6" height="6" rx="1" /><path d="M12 9v3M6 15v-3h12v3" /></>,
+  build: <path d="M14.5 5.5a4 4 0 0 0-5 5L4 16v4h4l5.5-5.5a4 4 0 0 0 5-5L16 12l-4-4z" />,
+  logs: <path d="M5 6h14M5 10h14M5 14h9M5 18h12" />,
+  pause: <path d="M9 6v12M15 6v12" />,
+  tag: <><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 7.5h.01" /></>,
+  upload: <path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5" />,
   download: <><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></>,
 };
 
@@ -37,7 +49,7 @@ export function StatusBadge({ tone = 'muted', children }: { tone?: 'success' | '
 }
 
 export function ContainerReferences({ containers }: { containers: { id: string; name: string; state: string }[] }) {
-  return <div className="container-references">{containers.map(container => <span key={container.id}><strong>{container.name || container.id}</strong><span className="muted"> · {t(({ running: '실행 중', paused: '일시정지됨', restarting: '재시작 중', created: '생성됨', exited: '중지됨', dead: '오류 종료' } as Record<string, string>)[container.state] ?? '미확인')}</span></span>)}</div>;
+  return <div className="container-references">{containers.map(container => <span key={container.id}><strong>{container.name || container.id}</strong><span className="muted"> · {stateLabel(container.state, '미확인')}</span></span>)}</div>;
 }
 
 export function StatePanel({ icon = 'containers', title, description, children, busy = false }: { icon?: IconName; title: string; description?: string; children?: ReactNode; busy?: boolean }) {
@@ -52,10 +64,6 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
   return <label className="search-input"><Icon name="search" /><input type="search" value={value} onChange={event => onChange(event.target.value)} placeholder={placeholder} aria-label={placeholder} />{value && <button type="button" className="icon-button" onClick={() => onChange('')} data-tooltip={t("검색 지우기")} aria-label={t("검색 지우기")}><Icon name="close" size={15} /></button>}</label>;
 }
 
-export function RefreshButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
-  return <button className="button" disabled={busy} onClick={onClick} data-tooltip={t("모든 화면의 데이터를 함께 새로고침합니다")}><Icon name="refresh" />{busy ? t("전체 조회 중…") : t("전체 새로고침")}</button>;
-}
-
 export function Pagination({ page, count, size = 50, onPage }: { page: number; count: number; size?: number; onPage: (page: number) => void }) {
   const pages = Math.max(1, Math.ceil(count / size));
   const current = Math.min(page, pages - 1);
@@ -66,7 +74,7 @@ export function DetailPanel({ title, onClose, children }: { title: string; onClo
   return <aside className="detail-panel" aria-label={title}><header><h2 >{title}</h2><button className="icon-button" onClick={onClose} data-tooltip={t("상세 패널 닫기")} aria-label={t("상세 패널 닫기")}><Icon name="close" /></button></header>{children}</aside>;
 }
 
-export interface TaskStatus { label: string; completed?: number; total?: number; detail?: string }
+interface TaskStatus { label: string; completed?: number; total?: number; detail?: string }
 export function TaskProgress({ label, completed, total, detail }: TaskStatus) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => { const start = Date.now(); const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000); return () => window.clearInterval(timer); }, []);
@@ -75,29 +83,7 @@ export function TaskProgress({ label, completed, total, detail }: TaskStatus) {
 }
 
 export function ConfirmDialog({ title, children, label, busy, progress, ready = true, error, acknowledged, onAcknowledge, onCancel, onConfirm }: { title: string; children: ReactNode; label: string; busy: boolean; progress?: TaskStatus; ready?: boolean; error: string | null; acknowledged: boolean; onAcknowledge: (value: boolean) => void; onCancel: () => void; onConfirm: () => void }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
-    return () => previousFocus.current?.focus();
-  }, []);
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
-      if (event.key === 'Tab') {
-        const elements = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href], [tabindex="0"]') ?? []);
-        const first = elements[0];
-        const last = elements[elements.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }
-    };
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, [busy, onCancel]);
-  return <div className="modal-backdrop"><div className="confirm-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirm-title"><div className="dialog-heading"><span className="danger"><Icon name="warning" size={22} /></span><h2 id="confirm-title">{title}</h2></div><div className="dialog-content">{children}</div>{busy && <TaskProgress {...progress ?? { label: t('{action} 처리 중…', { action: t(label) }) }} />}<label className="acknowledgement"><input type="checkbox" checked={acknowledged} disabled={busy || !ready} onChange={event => onAcknowledge(event.target.checked)} /><span>{t("대상과 영향을 확인했으며 이 작업을 승인합니다.")}</span></label>{error && <div className="dialog-error" role="alert">{error}</div>}<footer><button ref={cancelRef} className="button" disabled={busy} onClick={onCancel}>{t("취소")}</button><button className="button danger-button" disabled={busy || !ready || !acknowledged} onClick={onConfirm}>{busy ? t("처리 중…") : !ready ? t("검사 대기") : t(label)}</button></footer></div></div>;
+  return <Modal labelledBy="confirm-title" onDismiss={() => { if (!busy) onCancel(); }}><div className="confirm-dialog"><div className="dialog-heading"><span className="danger"><Icon name="warning" size={22} /></span><h2 id="confirm-title">{title}</h2></div><div className="dialog-content">{children}</div>{busy && <TaskProgress {...progress ?? { label: t('{action} 처리 중…', { action: t(label) }) }} />}<label className="acknowledgement"><input type="checkbox" checked={acknowledged} disabled={busy || !ready} onChange={event => onAcknowledge(event.target.checked)} /><span>{t("대상과 영향을 확인했으며 이 작업을 승인합니다.")}</span></label>{error && <div className="dialog-error" role="alert">{error}</div>}<footer><button data-autofocus className="button" disabled={busy} onClick={onCancel}>{t("취소")}</button><button className="button danger-button" disabled={busy || !ready || !acknowledged} onClick={onConfirm}>{busy ? t("처리 중…") : !ready ? t("검사 대기") : t(label)}</button></footer></div></Modal>;
 }
 
 export function formatComposeProject(project: string): string {

@@ -1,3 +1,4 @@
+import { Tabs } from '../ui/Tabs';
 import { useEffect,useRef,useState } from 'react';
 import { OperationNotice,type Operation } from '../actions';
 import { backend,refreshDashboardAfterMutation,useBackendQuery } from '../api';
@@ -174,7 +175,7 @@ export default function Builds(props: EngineProps & { build: ReturnType<typeof u
 
   return <><PageHeader title={t("Builds")}><button className="button" disabled={busy} onClick={() => setShowImport(value => !value)}>{t("기록 가져오기")}</button></PageHeader>
     <OperationNotice operation={operation} onDismiss={() => setOperation(null)} />
-        <div className="page-tabs" role="tablist" aria-label={t("빌드 보기")}>{([['source', t('파일에서 빌드')], ['active', t("진행 중인 빌드")], ['history', t("빌드 기록")], ['builders', t("빌더 관리")], ['imported', t("가져온 기록")]] as const).map(([value, label]) => <button key={value} role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => { setTab(value); setSelected(null); setDetail(null); generation.current += 1; }}>{label}</button>)}</div>
+        <Tabs label={t('빌드 보기')} value={tab} onChange={value => { setTab(value); setSelected(null); setDetail(null); generation.current += 1; }} items={[['source', t('파일에서 빌드')], ['active', t('진행 중인 빌드')], ['history', t('빌드 기록')], ['builders', t('빌더 관리')], ['imported', t('가져온 기록')]]} />
     {transferBusy && <div className="operation-banner accent" role="status"><Icon name="refresh" /><span>{transfer?.message} · {transfer?.path}</span></div>}
     <div data-build-source hidden={tab !== 'source'}><ComposeImportPanel compose={props.compose} connected={props.engine?.state === 'connected'} blocked={working || transferBusy || props.importBlocked}>
     {!props.compose.selection && (props.build.contextPath || props.build.busy) && <ImageBuildPanel build={props.build} connected={props.engine?.state === 'connected'} blocked={working || transferBusy || props.compose.busy} onClose={props.build.discard} />}</ComposeImportPanel></div>

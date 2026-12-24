@@ -1,3 +1,4 @@
+import { Tabs } from '../ui/Tabs';
 import { useEffect, useState } from 'react';
 import type { EngineProps } from '../App';
 import { PageHeader } from '../components';
@@ -14,10 +15,7 @@ export default function Resources(props: EngineProps & { onBusy?: (busy: boolean
   useEffect(() => { props.onBusy?.(volumeBusy || networkBusy); }, [volumeBusy, networkBusy, props.onBusy]);
   return <>
     <PageHeader title={t("리소스")}></PageHeader>
-    <div className="page-tabs" role="tablist" aria-label={t("리소스 관리")}>
-      <button role="tab" aria-selected={tab === 'volumes'} className={tab === 'volumes' ? 'active' : ''} onClick={() => setTab('volumes')}>{t("볼륨")}</button>
-      <button role="tab" aria-selected={tab === 'networks'} className={tab === 'networks' ? 'active' : ''} onClick={() => { setVisited(value => value | 2); setTab('networks'); }}>{t("네트워크")}</button>
-    </div>
+    <Tabs label={t('리소스 관리')} value={tab} onChange={value => { if (value === 'networks') setVisited(previous => previous | 2); setTab(value); }} items={[['volumes', t('볼륨')], ['networks', t('네트워크')]]} />
     <div className="list-pane" hidden={tab !== 'volumes'}><Volumes {...props} noPageHeader onBusy={setVolumeBusy} /></div>
     <div className="list-pane" hidden={tab !== 'networks'}>{(visited & 2) !== 0 && <Networks {...props} noPageHeader onBusy={setNetworkBusy} />}</div>
   </>;

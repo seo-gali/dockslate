@@ -129,7 +129,7 @@ export interface WslPreview {
   token: string | null;
   expiresAt: number | null;
 }
-export interface CompactResult {
+interface CompactResult {
   status: 'completed';
   diskId: string;
   path: string;

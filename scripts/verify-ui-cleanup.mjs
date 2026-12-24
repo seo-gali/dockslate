@@ -15,8 +15,8 @@ const fixture = path.resolve('.analysis/file-import-fixture-manual-20261029');
 const captures = path.resolve('.analysis/ui-cleanup'); fs.mkdirSync(captures, { recursive: true });
 const check = (name, evidence) => { report.checks.push({ name, passed: true, evidence }); console.log(JSON.stringify({ name, passed: true })); };
 const click = async (selector, text) => {
-  await waitFor(text, () => c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(b=>b.getClientRects().length&&!b.disabled&&b.textContent.trim()===${JSON.stringify(text)})`));
-  await c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.getClientRects().length&&b.textContent.trim()===${JSON.stringify(text)}).click()`);
+  await waitFor(text, () => c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(b=>b.getClientRects().length&&!b.disabled&&(b.textContent.trim()||b.getAttribute('aria-label'))===${JSON.stringify(text)})`));
+  await c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.getClientRects().length&&(b.textContent.trim()||b.getAttribute('aria-label'))===${JSON.stringify(text)}).click()`);
 };
 const shot = async name => { const value = await c.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(captures, name + '.png'), Buffer.from(value.data, 'base64')); };
 const table = async (page, sorters, filters) => {

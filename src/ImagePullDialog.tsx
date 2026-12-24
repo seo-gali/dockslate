@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { Icon, formatBytes } from './components';
 import { t } from './i18n';
 import './image-pull.css';
+import { Modal } from './ui/Modal';
 
 export interface PullProgress {
   requestId: string;
@@ -17,31 +17,13 @@ export interface PullProgress {
 
 export default function ImagePullDialog({ progress, active, onClose }: { progress: PullProgress; active: boolean; onClose: () => void }) {
   const titleId = useId();
-  const dialog = useRef<HTMLDivElement>(null), closeButton = useRef<HTMLButtonElement>(null);
-  const callback = useRef(onClose); callback.current = onClose;
+  const closeButton = useRef<HTMLButtonElement>(null);
   const done = progress.phase === 'completed' || progress.phase === 'failed';
-  const doneRef = useRef(done); doneRef.current = done;
-  useEffect(() => {
-    if (!active) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.current?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); if (doneRef.current) callback.current(); }
-      if (event.key !== 'Tab') return;
-      const controls = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')];
-      if (!controls.length) { event.preventDefault(); return; }
-      const first = controls[0], last = controls.at(-1);
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last?.focus(); }
-      if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('keydown', key); if (previous?.isConnected && !previous.closest('[hidden]')) previous.focus(); };
-  }, [active]);
   useEffect(() => { if (done && active) closeButton.current?.focus(); }, [done, active]);
   if (!active) return null;
   const failed = progress.phase === 'failed';
   const title = failed ? t('이미지 받기에 실패했습니다.') : done ? t('이미지 받기가 완료되었습니다.') : t('이미지 받는 중');
-  return createPortal(<div className="modal-backdrop"><div className="confirm-dialog image-pull-dialog" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+  return <Modal labelledBy={titleId} onDismiss={() => { if (done) onClose(); }}><div className="confirm-dialog image-pull-dialog">
     <div className="dialog-heading"><span className={failed ? 'danger' : done ? 'success' : 'accent'}><Icon name={failed ? 'warning' : done ? 'check' : 'download'} size={22} /></span><h2 id={titleId}>{title}</h2></div>
     <div className="dialog-content">
       <div className="dialog-target">{progress.reference}</div>
@@ -54,5 +36,5 @@ export default function ImagePullDialog({ progress, active, onClose }: { progres
       </div>)}</div>}
     </div>
     <footer><button ref={closeButton} type="button" className="button primary" disabled={!done} onClick={onClose}>{done ? t('닫기') : t('이미지 받는 중…')}</button></footer>
-  </div></div>, document.body);
+  </div></Modal>;
 }

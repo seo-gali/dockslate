@@ -1,0 +1,37 @@
+:root {
+  font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', 'Malgun Gothic', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-size: var(--ui-font-size, 12px);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+  --bg: #101012; --sidebar: #161618; --surface: #1c1c1f; --surface-hover: #27272b;
+  --border: #ffffff17; --soft-border: #ffffff0f; --strong-border: #ffffff2e;
+  --text: #f5f5f7; --muted: #a1a1a8; --dim: #8a8a92;
+  --accent: #4c9dff; --accent-hover: #70b1ff; --on-accent: #06121f; --accent-tint: #4c9dff1a; --accent-border: #4c9dff33;
+  --success: #4cd08c; --success-bg: #4cd08c14; --success-border: #4cd08c33;
+  --warning: #ffc457; --warning-bg: #ffc45714; --warning-border: #ffc45733;
+  --danger: #ff7b80; --danger-bg: #ff7b8014; --danger-border: #ff7b8038; --danger-hover: #ff7b8026;
+  --selected-bg: #4c9dff24; --active-bg: #ffffff14; --subtle-bg: #ffffff07; --row-hover: #ffffff09;
+  --raised-bg: #28282c; --input-bg: #ffffff0a; --code-bg: #0b0b0d; --code-text: #c9ccd4;
+  --shadow: #00000066; --overlay: #00000073;
+  --radius-s: 6px; --radius: 9px; --radius-l: 14px; --radius-xl: 20px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --fast: 120ms; --medium: 200ms; --exit: 150ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f5f7; --sidebar: #ececf0; --surface: #ffffff; --surface-hover: #ededf1;
+  --border: #00000017; --soft-border: #0000000f; --strong-border: #00000030;
+  --text: #1d1d1f; --muted: #5c5c63; --dim: #6b6b72;
+  --accent: #0061d5; --accent-hover: #0052b4; --on-accent: #ffffff; --accent-tint: #0061d512; --accent-border: #0061d52e;
+  --success: #12703f; --success-bg: #12703f12; --success-border: #12703f33;
+  --warning: #855400; --warning-bg: #85540012; --warning-border: #85540033;
+  --danger: #c0283d; --danger-bg: #c0283d0f; --danger-border: #c0283d33; --danger-hover: #c0283d1f;
+  --selected-bg: #0061d51a; --active-bg: #0000000f; --subtle-bg: #00000006; --row-hover: #00000008;
+  --raised-bg: #ffffff; --input-bg: #00000008; --code-bg: #f4f4f7; --code-text: #2f3441;
+  --shadow: #0000001f;
+}

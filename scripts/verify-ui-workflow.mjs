@@ -20,8 +20,8 @@ const report={observedAt:new Date().toISOString(),appVersion:'0.1.4',sha256:sess
 if(fixture.createdContainers.length){const prior=read('docs/results/ui-workflow-0.1.4.json');assert.equal(prior.sha256,session.sha256);assert.equal(prior.fixtureMarker,fixture.marker);report.checks=prior.checks;report.resumedAfter='Corrected CDP Enter text; source-panel checks already passed on the same binary and fixture';}
 const check=(name,evidence)=>{report.checks=report.checks.filter(item=>item.name!==name);report.checks.push({name,passed:true,evidence});console.log(name);};
 const click=async(selector,text)=>{
-  await waitFor('Enabled '+text,()=>c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(e=>e.getClientRects().length&&!e.disabled&&e.textContent.trim()===${JSON.stringify(text)})`),20000);
-  await c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.getClientRects().length&&e.textContent.trim()===${JSON.stringify(text)}).click()`);
+  await waitFor('Enabled '+text,()=>c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(e=>e.getClientRects().length&&!e.disabled&&(e.textContent.trim()||e.getAttribute('aria-label'))===${JSON.stringify(text)})`),20000);
+  await c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.getClientRects().length&&(e.textContent.trim()||e.getAttribute('aria-label'))===${JSON.stringify(text)}).click()`);
 };
 const present=selector=>c.evaluate(`!!document.querySelector(${JSON.stringify(selector)})`);
 const selectFile=async(kind,file)=>{

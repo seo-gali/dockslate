@@ -12,11 +12,6 @@
   overflow: visible;
 }
 
-.resizable-table th:not(:last-child),
-.resizable-table td:not(:last-child) {
-  border-right: 1px solid var(--border);
-}
-
 .column-resize-handle {
   position: absolute;
   top: 0;
@@ -39,8 +34,11 @@
   left: 5px;
   width: 2px;
   border-radius: 2px;
-  background: var(--strong-border);
+  background: transparent;
+  transition: background-color var(--fast) var(--ease);
 }
+
+.resizable-table th:hover .column-resize-handle::after { background: var(--strong-border); }
 
 .resizable-table th:last-child .column-resize-handle {
   right: 0;

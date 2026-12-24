@@ -58,7 +58,7 @@ try {
   await evaluate(`(()=>{const b=[...document.querySelectorAll('main [data-page]:not([hidden]) .page-header button')].find(b=>b.textContent.includes('전체 새로고침'));if(!b||b.disabled)throw Error('Refresh unavailable');b.click()})()`);
   await waitFor('pulled image shared cache',()=>evaluate(`!![...document.querySelectorAll('[data-page="Images"] table tbody tr')].find(r=>r.innerText.includes('busybox:1.37.0'))`));
   await nav('Images');
-  await evaluate(`(()=>{const row=[...document.querySelectorAll('[data-page="Images"] table tbody tr')].find(r=>r.innerText.includes('busybox:1.37.0'));const b=[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='실행');if(!b||b.disabled)throw Error('Run unavailable');b.click()})()`);
+  await evaluate(`(()=>{const row=[...document.querySelectorAll('[data-page="Images"] table tbody tr')].find(r=>r.innerText.includes('busybox:1.37.0'));const b=[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='실행'||b.dataset.tooltip==='실행');if(!b||b.disabled)throw Error('Run unavailable');b.click()})()`);
   await waitFor('run image details',()=>evaluate(`!!document.querySelector('#run-name') && !document.querySelector('#run-name').disabled`));
   await setInput('#run-name',fixture.name);
   await evaluate(`document.querySelector('section[aria-label="컨테이너 실행"] details').open=true`);

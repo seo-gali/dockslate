@@ -12,8 +12,8 @@ const root = path.resolve('.analysis/ui-release-0.1.1');
 fs.mkdirSync(root, { recursive: true });
 const check = (name, evidence) => { report.checks.push({ name, passed: true, evidence }); console.log(JSON.stringify({ name, passed: true })); };
 const click = async (selector, text) => {
-  await waitFor(`button ${text}`,()=>c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(b=>b.getClientRects().length&&!b.disabled&&b.textContent.trim()===${JSON.stringify(text)})`));
-  return c.evaluate(`(()=>{const button=[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.getClientRects().length&&b.textContent.trim()===${JSON.stringify(text)});button.click();})()`);
+  await waitFor(`button ${text}`,()=>c.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(b=>b.getClientRects().length&&!b.disabled&&(b.textContent.trim()||b.getAttribute('aria-label'))===${JSON.stringify(text)})`));
+  return c.evaluate(`(()=>{const button=[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.getClientRects().length&&(b.textContent.trim()||b.getAttribute('aria-label'))===${JSON.stringify(text)});button.click();})()`);
 };
 const select = async (selector, value) => { await waitFor(`select ${selector}`,()=>c.evaluate(`!!document.querySelector(${JSON.stringify(selector)}) && !document.querySelector(${JSON.stringify(selector)}).disabled`)); await c.setSelect(selector,value); };
 const screenshot = async name => { const result = await c.send('Page.captureScreenshot', { format: 'png' }); const file = path.join(root, `${name}.png`); fs.writeFileSync(file, Buffer.from(result.data, 'base64')); report.screenshots.push(file); };

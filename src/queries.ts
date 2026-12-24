@@ -12,7 +12,7 @@ const definitions = [
 ] as const;
 const dashboardCommands = definitions.map(([command]) => command);
 const queryCommands = [...dashboardCommands, 'builds_snapshot'] as const;
-export type QueryCommand = typeof queryCommands[number];
+type QueryCommand = typeof queryCommands[number];
 const buildsIndex = dashboardCommands.length;
 const engineIndex = queryCommands.indexOf('engine_status');
 const overviewIndex = queryCommands.indexOf('overview');
@@ -94,13 +94,17 @@ async function measureContainers(containers: Container[], connected: boolean, ge
         continue;
       }
       const samples: ContainerMetric[] = [];
+      let publishedAt = 0;
       try {
         for (let offset = 0; offset < ids.length; offset += 16) {
           if (job.generation !== metricsGeneration || !metricListeners.length) break;
           const part = await backend('containers_metrics', { ids: ids.slice(offset, offset + 16) });
           if (job.generation !== metricsGeneration || !metricListeners.length) break;
           samples.push(...part.samples);
-          publishMetrics({ data: { ...part, samples: [...samples] }, loading: offset + 16 < ids.length, error: null });
+          const loading = offset + 16 < ids.length;
+          if (loading && publishedAt && Date.now() - publishedAt < 250) continue;
+          publishedAt = Date.now();
+          publishMetrics({ data: { ...part, samples: [...samples] }, loading, error: null });
         }
       } catch (failure) {
         if (job.generation === metricsGeneration) publishMetrics({ ...metricState, loading: false, error: errorMessage(failure) });

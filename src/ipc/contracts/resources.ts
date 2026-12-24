@@ -4,7 +4,7 @@ export interface Network {
   containers: NetworkContainer[]; deletable: boolean; deleteBlockedReason: string | null;
 }
 
-export interface NetworkContainer { id: string; name: string; state: string }
+interface NetworkContainer { id: string; name: string; state: string }
 
 export interface NetworkPreview { token: string; expiresAt: number; network: Network }
 
@@ -15,7 +15,7 @@ export interface DockerVolume {
   sizeBytes: number | null; fileSupported: boolean;
 }
 
-export interface VolumeReference { id: string; name: string; state: string }
+interface VolumeReference { id: string; name: string; state: string }
 
 export interface VolumeJob { id: string; kind: string; name: string; destination?: string; state: 'running' | 'completed' | 'failed'; entries: number; bytes: number; error?: string; result?: { message?: string; path?: string; bytes?: number; entries?: number } }
 
