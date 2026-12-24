@@ -2,7 +2,7 @@
 
 [다운로드](https://seo-gali.github.io/dockslate/) · [사용 가이드 영상](https://youtu.be/EbL7LkbNrPY) · [지원·검증 현황](REQUEST_STATUS.md)
 
-[0.1.36 릴리스 노트](releases/v0.1.36.md)
+[0.1.37 릴리스 노트](releases/v0.1.37.md)
 
 ## 트레이
 
