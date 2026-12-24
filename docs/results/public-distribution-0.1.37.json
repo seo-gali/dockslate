@@ -1,0 +1,125 @@
+{
+  "version": "0.1.37",
+  "published": true,
+  "files": [
+    {
+      "file": "DockSlate_0.1.37_x64-setup.exe",
+      "bytes": 41412249,
+      "sha256": "0C331E8F893345B2C1A5129D4F8BA156E5D7D891F7DDE8FED7CEF55D0DB8C399"
+    },
+    {
+      "file": "DockSlate-0.1.37-windows-x64.zip",
+      "bytes": 56517301,
+      "sha256": "72E3B5B972D3492C40B69BD11424AF8FAC2F0A2EF57BEAA112DAB3E1CBE36C26"
+    },
+    {
+      "file": "DockSlate-0.1.37-third-party-licenses.zip",
+      "bytes": 5281111,
+      "sha256": "1BB7384E9A29F79FBB83E86985A9182E01AB4A968289EEF5B3B40C6DBEE511A6"
+    }
+  ],
+  "virusTotal": {
+    "version": "0.1.37",
+    "status": "blocked",
+    "reason": "Public prerelease requested with incomplete antivirus analysis.",
+    "files": [
+      {
+        "file": "DockSlate_0.1.37_x64-setup.exe",
+        "bytes": 41412249,
+        "sha256": "0C331E8F893345B2C1A5129D4F8BA156E5D7D891F7DDE8FED7CEF55D0DB8C399",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      },
+      {
+        "file": "DockSlate-0.1.37-windows-x64.zip",
+        "bytes": 56517301,
+        "sha256": "72E3B5B972D3492C40B69BD11424AF8FAC2F0A2EF57BEAA112DAB3E1CBE36C26",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5977600,
+        "sha256": "C9C56836FCBC1A2CF2658BCADEF5FE95FCB52C4EAD8B57607AB42C2E9669AF00",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 361472,
+        "sha256": "C75CDE33B9BC4576DE766FEA7DE0456FF107D6EB078D91D045E47658D31159BF",
+        "completed": false,
+        "detections": null,
+        "totalEngines": null
+      }
+    ],
+    "unverifiedPublicationApproval": {
+      "mechanism": "release-automation-v1",
+      "userApproved": true,
+      "version": "0.1.37",
+      "sourceCommit": "61e50baeae0b2eb78621eea27063cf254502c482",
+      "candidateSha256": "BD71D2220CACB8E0BC061787D4822A4B89EACE9A162E9E3C793634D380A1F0D7",
+      "files": [
+        {
+          "file": "DockSlate_0.1.37_x64-setup.exe",
+          "bytes": 41412249,
+          "sha256": "0C331E8F893345B2C1A5129D4F8BA156E5D7D891F7DDE8FED7CEF55D0DB8C399"
+        },
+        {
+          "file": "DockSlate-0.1.37-windows-x64.zip",
+          "bytes": 56517301,
+          "sha256": "72E3B5B972D3492C40B69BD11424AF8FAC2F0A2EF57BEAA112DAB3E1CBE36C26"
+        },
+        {
+          "file": "DockSlate.exe",
+          "bytes": 5977600,
+          "sha256": "C9C56836FCBC1A2CF2658BCADEF5FE95FCB52C4EAD8B57607AB42C2E9669AF00"
+        },
+        {
+          "file": "bin/docker.exe",
+          "bytes": 361472,
+          "sha256": "C75CDE33B9BC4576DE766FEA7DE0456FF107D6EB078D91D045E47658D31159BF"
+        }
+      ]
+    }
+  },
+  "github": {
+    "tag": "v0.1.37",
+    "sourceCommit": "61e50baeae0b2eb78621eea27063cf254502c482",
+    "binaryBuildSourceCommit": "61e50baeae0b2eb78621eea27063cf254502c482",
+    "prerelease": true,
+    "draft": false,
+    "checksumSourcePath": "release-asset",
+    "assets": [
+      {
+        "name": "DockSlate_0.1.37_x64-setup.exe",
+        "bytes": 41412249,
+        "sha256": "0C331E8F893345B2C1A5129D4F8BA156E5D7D891F7DDE8FED7CEF55D0DB8C399"
+      },
+      {
+        "name": "DockSlate-0.1.37-windows-x64.zip",
+        "bytes": 56517301,
+        "sha256": "72E3B5B972D3492C40B69BD11424AF8FAC2F0A2EF57BEAA112DAB3E1CBE36C26"
+      },
+      {
+        "name": "DockSlate-0.1.37-third-party-licenses.zip",
+        "bytes": 5281111,
+        "sha256": "1BB7384E9A29F79FBB83E86985A9182E01AB4A968289EEF5B3B40C6DBEE511A6"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 307,
+        "sha256": "F03F56E7F5ED0248F41EB9BBCD5712A8E787974E1FE2930129A2BFFD0F23396B"
+      }
+    ],
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.37",
+    "releaseId": 495788422
+  },
+  "checks": {
+    "publishedBytesVerified": true,
+    "tagVerified": true
+  }
+}
