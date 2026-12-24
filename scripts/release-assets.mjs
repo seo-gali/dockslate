@@ -36,7 +36,7 @@ export function validatePublishedRelease(release, receipt) {
   requireFact(receipt.published === true && receipt.version === release.version && receipt.github?.tag === `v${release.version}`, 'Only an already published release may be used by the website.');
   const unverifiedAntivirus = approvedUnverifiedPublication(release.version, receipt.virusTotal, receipt.github.prerelease, receipt.github.binaryBuildSourceCommit);
   const approvals = [...(receipt.virusTotal?.publicationApprovals ?? []), ...(receipt.virusTotal?.publicationApproval ? [receipt.virusTotal.publicationApproval] : [])];
-  const approvedDetection = scan => scan && (scan.file === 'DockSlate.exe' || (scan.file === release.zip.file && scan.sha256 === release.zip.sha256)) &&
+  const approvedDetection = scan => scan && (scan.file === 'DockSlate.exe' || scan.file === 'bin/docker.exe' || (scan.file === release.zip.file && scan.sha256 === release.zip.sha256)) &&
     scan.completed === true && scan.totalEngines > 0 && receipt.github.prerelease === true &&
     approvals.some(approval => approval?.userApproved === true && /^[A-F0-9]{64}$/.test(approval.sha256) &&
       approval.sha256 === scan.sha256?.toUpperCase() && approval.detections === scan.detections &&

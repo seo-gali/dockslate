@@ -15,7 +15,7 @@ const flagged = published.receipt.virusTotal.files.filter(scan => scan.detection
 values.SECURITY_BANNER = '';
 if (flagged.length) {
   const escape = value => value.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  values.SECURITY_BANNER = '<p class="security-note has-detection">미서명 개발 버전 · ' + flagged.map(scan => `${escape(scan.detectionVendors[0])}: ${scan.file === release.zip.file ? '포터블 ZIP' : '앱 EXE'} 탐지 ${scan.detections}건 · <a href="https://www.virustotal.com/gui/file/${scan.sha256.toLowerCase()}/detection">검사 결과</a>`).join(' · ') + ' · 오탐 여부 미확인.</p>';
+  values.SECURITY_BANNER = '<p class="security-note has-detection">미서명 개발 버전 · ' + flagged.map(scan => `${escape(scan.detectionVendors[0])}: ${scan.file === release.zip.file ? '포터블 ZIP' : scan.file === 'bin/docker.exe' ? 'docker.exe' : '앱 EXE'} 탐지 ${scan.detections}건 · <a href="https://www.virustotal.com/gui/file/${scan.sha256.toLowerCase()}/detection">검사 결과</a>`).join(' · ') + ' · 오탐 여부 미확인.</p>';
 }
 let verifiedDownloads = 0;
 for (const key of ['installer', 'zip', 'licenses']) {

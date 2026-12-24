@@ -179,7 +179,8 @@ async function publishAssets(gh, state, candidate, scans) {
   }
   assert(reference.object.type === 'commit' && reference.object.sha === state.sourceCommit, 'The release tag already points to a different object');
   const security = scans.status === 'blocked' ? '미서명 개발판 · 백신 검사 미완료' : '미서명 개발판 · 백신 검사 기록 공개';
-  const body = candidate.notes + '\n\n' + security + '\n\n[검증 기록](' + githubRoot + '/blob/main/' + recordFor(state.version) + ')\n';
+  const flagged = scans.files.filter(scan => scan.detections > 0).map(scan => '\n- `' + scan.file + '`: ' + scan.detectionVendors[0] + ' 탐지 ' + scan.detections + '/' + scan.totalEngines).join('');
+  const body = candidate.notes + '\n\n' + security + (flagged && ' (오탐 여부 미확인)\n' + flagged) + '\n\n[검증 기록](' + githubRoot + '/blob/main/' + recordFor(state.version) + ')\n';
   let release = await findRelease(gh, tag);
   if (!release) release = await gh.api('/releases', {
     method: 'POST', body: { tag_name: tag, target_commitish: state.sourceCommit, name: 'DockSlate ' + state.version, draft: true, prerelease: true, make_latest: 'false', body },
