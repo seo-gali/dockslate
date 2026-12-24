@@ -1,0 +1,116 @@
+{
+  "version": "0.1.38",
+  "sourceCommit": "084d3adc65b9c40ff0f5995d515cb966727dd3c5",
+  "candidateSha256": "B5FB28E8E7354290A2A32FEA4D019AA97AA9FDFBD40241A6293A94B49E040548",
+  "scans": {
+    "version": "0.1.38",
+    "status": "completed",
+    "observedAt": "2026-12-24T22:34:11.455Z",
+    "files": [
+      {
+        "file": "DockSlate_0.1.38_x64-setup.exe",
+        "bytes": 41418242,
+        "sha256": "4099FB1CBCA503F363620FF881B162D23C7489DAB250FE79FD65F8385993F79E",
+        "completed": true,
+        "detections": 0,
+        "totalEngines": 67,
+        "detectionVendors": [],
+        "findings": [],
+        "reportUrl": "https://www.virustotal.com/gui/file/4099fb1cbca503f363620ff881b162d23c7489dab250fe79fd65f8385993f79e/detection",
+        "source": "VirusTotal result screen provided by the user"
+      },
+      {
+        "file": "DockSlate-0.1.38-windows-x64.zip",
+        "bytes": 56512412,
+        "sha256": "42C824D5C2D014822FCA30A8C97F6E85B466C7FD5C0735691F2AA54CFB1A1359",
+        "completed": true,
+        "detections": 1,
+        "totalEngines": 61,
+        "detectionVendors": [
+          "Bkav Pro"
+        ],
+        "findings": [
+          {
+            "engine": "Bkav Pro",
+            "category": "malicious",
+            "result": "W32.Malware.91BC6D62"
+          }
+        ],
+        "reportUrl": "https://www.virustotal.com/gui/file/42c824d5c2d014822fca30a8c97f6e85b466c7fd5c0735691f2aa54cfb1a1359/detection",
+        "source": "VirusTotal result screen provided by the user"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 5974528,
+        "sha256": "FA4216469EC8D3D00DFFBB4A10BC6D024B213CC6856AF8C0B8EC4B393119F5B4",
+        "completed": true,
+        "detections": 1,
+        "totalEngines": 68,
+        "detectionVendors": [
+          "Microsoft"
+        ],
+        "findings": [
+          {
+            "engine": "Microsoft",
+            "category": "malicious",
+            "result": "Trojan:Win32/Wacatac.B!ml"
+          }
+        ],
+        "reportUrl": "https://www.virustotal.com/gui/file/fa4216469ec8d3d00dffbb4a10bc6d024b213cc6856af8c0b8ec4b393119f5b4/detection",
+        "source": "VirusTotal result screen provided by the user"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 361472,
+        "sha256": "CCB9FDF99EC796FCD747D4A44148183BFA023E988C8DE6B8E6A494257C8B4A26",
+        "completed": true,
+        "detections": 1,
+        "totalEngines": 69,
+        "detectionVendors": [
+          "Bkav Pro"
+        ],
+        "findings": [
+          {
+            "engine": "Bkav Pro",
+            "category": "malicious",
+            "result": "W32.Malware.91BC6D62"
+          }
+        ],
+        "reportUrl": "https://www.virustotal.com/gui/file/ccb9fdf99ec796fcd747d4a44148183bfa023e988c8de6b8e6a494257c8b4a26/detection",
+        "source": "VirusTotal result screen provided by the user"
+      }
+    ],
+    "publicationApprovals": [
+      {
+        "userApproved": true,
+        "file": "DockSlate-0.1.38-windows-x64.zip",
+        "sha256": "42C824D5C2D014822FCA30A8C97F6E85B466C7FD5C0735691F2AA54CFB1A1359",
+        "detections": 1,
+        "vendor": "Bkav Pro",
+        "falsePositiveConfirmed": false,
+        "approvedAt": "2026-12-24T22:34:11.455Z",
+        "scope": "Only this exact 0.1.38 file; disclosed unsigned development prerelease."
+      },
+      {
+        "userApproved": true,
+        "file": "DockSlate.exe",
+        "sha256": "FA4216469EC8D3D00DFFBB4A10BC6D024B213CC6856AF8C0B8EC4B393119F5B4",
+        "detections": 1,
+        "vendor": "Microsoft",
+        "falsePositiveConfirmed": false,
+        "approvedAt": "2026-12-24T22:34:11.455Z",
+        "scope": "Only this exact 0.1.38 file; disclosed unsigned development prerelease."
+      },
+      {
+        "userApproved": true,
+        "file": "bin/docker.exe",
+        "sha256": "CCB9FDF99EC796FCD747D4A44148183BFA023E988C8DE6B8E6A494257C8B4A26",
+        "detections": 1,
+        "vendor": "Bkav Pro",
+        "falsePositiveConfirmed": false,
+        "approvedAt": "2026-12-24T22:34:11.455Z",
+        "scope": "Only this exact 0.1.38 file; disclosed unsigned development prerelease."
+      }
+    ]
+  }
+}
