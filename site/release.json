@@ -1,24 +1,24 @@
 {
-  "version": "0.1.37",
+  "version": "0.1.38",
   "notices": {
     "file": "THIRD_PARTY_NOTICES.md",
     "bytes": 4458,
-    "sha256": "EB53274B2FDD40890DD67E55D4ACAD00FFEBC1C635F8FC6DC284A045269D613D",
-    "sourceCommit": "61e50baeae0b2eb78621eea27063cf254502c482"
+    "sha256": "F97C7168DF37C922E54D01CAFE1AF7876F1737073D82238711ED50189C77183A",
+    "sourceCommit": "084d3adc65b9c40ff0f5995d515cb966727dd3c5"
   },
   "installer": {
-    "file": "DockSlate_0.1.37_x64-setup.exe",
-    "bytes": 41412249,
-    "sha256": "0C331E8F893345B2C1A5129D4F8BA156E5D7D891F7DDE8FED7CEF55D0DB8C399"
+    "file": "DockSlate_0.1.38_x64-setup.exe",
+    "bytes": 41418242,
+    "sha256": "4099FB1CBCA503F363620FF881B162D23C7489DAB250FE79FD65F8385993F79E"
   },
   "zip": {
-    "file": "DockSlate-0.1.37-windows-x64.zip",
-    "bytes": 56517301,
-    "sha256": "72E3B5B972D3492C40B69BD11424AF8FAC2F0A2EF57BEAA112DAB3E1CBE36C26"
+    "file": "DockSlate-0.1.38-windows-x64.zip",
+    "bytes": 56512412,
+    "sha256": "42C824D5C2D014822FCA30A8C97F6E85B466C7FD5C0735691F2AA54CFB1A1359"
   },
   "licenses": {
-    "file": "DockSlate-0.1.37-third-party-licenses.zip",
-    "bytes": 5281111,
-    "sha256": "1BB7384E9A29F79FBB83E86985A9182E01AB4A968289EEF5B3B40C6DBEE511A6"
+    "file": "DockSlate-0.1.38-third-party-licenses.zip",
+    "bytes": 5281107,
+    "sha256": "271BDEDC8A1944C3DC9AF6CACDD592A37FEAB33A4908D6457DED6F8C5BA544CF"
   }
 }

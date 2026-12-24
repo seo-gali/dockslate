@@ -1,8 +1,24 @@
 {
   "version": "0.1.38",
-  "sourceCommit": "084d3adc65b9c40ff0f5995d515cb966727dd3c5",
-  "candidateSha256": "B5FB28E8E7354290A2A32FEA4D019AA97AA9FDFBD40241A6293A94B49E040548",
-  "scans": {
+  "published": true,
+  "files": [
+    {
+      "file": "DockSlate_0.1.38_x64-setup.exe",
+      "bytes": 41418242,
+      "sha256": "4099FB1CBCA503F363620FF881B162D23C7489DAB250FE79FD65F8385993F79E"
+    },
+    {
+      "file": "DockSlate-0.1.38-windows-x64.zip",
+      "bytes": 56512412,
+      "sha256": "42C824D5C2D014822FCA30A8C97F6E85B466C7FD5C0735691F2AA54CFB1A1359"
+    },
+    {
+      "file": "DockSlate-0.1.38-third-party-licenses.zip",
+      "bytes": 5281107,
+      "sha256": "271BDEDC8A1944C3DC9AF6CACDD592A37FEAB33A4908D6457DED6F8C5BA544CF"
+    }
+  ],
+  "virusTotal": {
     "version": "0.1.38",
     "status": "completed",
     "observedAt": "2026-12-24T22:34:11.455Z",
@@ -112,5 +128,41 @@
         "scope": "Only this exact 0.1.38 file; disclosed unsigned development prerelease."
       }
     ]
+  },
+  "github": {
+    "tag": "v0.1.38",
+    "sourceCommit": "084d3adc65b9c40ff0f5995d515cb966727dd3c5",
+    "binaryBuildSourceCommit": "084d3adc65b9c40ff0f5995d515cb966727dd3c5",
+    "prerelease": true,
+    "draft": false,
+    "checksumSourcePath": "release-asset",
+    "assets": [
+      {
+        "name": "DockSlate_0.1.38_x64-setup.exe",
+        "bytes": 41418242,
+        "sha256": "4099FB1CBCA503F363620FF881B162D23C7489DAB250FE79FD65F8385993F79E"
+      },
+      {
+        "name": "DockSlate-0.1.38-windows-x64.zip",
+        "bytes": 56512412,
+        "sha256": "42C824D5C2D014822FCA30A8C97F6E85B466C7FD5C0735691F2AA54CFB1A1359"
+      },
+      {
+        "name": "DockSlate-0.1.38-third-party-licenses.zip",
+        "bytes": 5281107,
+        "sha256": "271BDEDC8A1944C3DC9AF6CACDD592A37FEAB33A4908D6457DED6F8C5BA544CF"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 307,
+        "sha256": "AA15EE3CE6FC86BCF00E19E372F7E79E438FC2A0E4C48BBB83855C06C5C0601D"
+      }
+    ],
+    "url": "https://github.com/seo-gali/dockslate/releases/tag/v0.1.38",
+    "releaseId": 496678977
+  },
+  "checks": {
+    "publishedBytesVerified": true,
+    "tagVerified": true
   }
 }

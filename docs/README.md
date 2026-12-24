@@ -21,10 +21,11 @@
 
 ## 현재 배포와 검증 상태
 
-현재 공개 배포본은 **0.1.37 미서명 개발판 · 백신 검사 미완료**입니다. [공개 버전 설정](../site/release.json)이 홈페이지의 버전과 다운로드 정보를 결정합니다.
+현재 공개 배포본은 **0.1.38 미서명 개발판 · 백신 검사 기록 공개**입니다. [공개 버전 설정](../site/release.json)이 홈페이지의 버전과 다운로드 정보를 결정합니다.
 
 | 기록 | 확인 범위 |
 | --- | --- |
+| [0.1.38 공개·파일 대조](results/public-distribution-0.1.38.json) · [제작·검사](results/release-0.1.38.json) | Windows 배포 파일 |
 | [0.1.37 공개·파일 대조](results/public-distribution-0.1.37.json) · [제작·검사](results/release-0.1.37.json) | Windows 배포 파일 |
 | [0.1.36 공개·파일 대조](results/public-distribution-0.1.36.json) · [제작·검사](results/release-0.1.36.json) | Windows 배포 파일 |
 | [0.1.35 공개·파일 대조](results/public-distribution-0.1.35.json) · [제작·검사](results/release-0.1.35.json) | Windows 배포 파일 |
