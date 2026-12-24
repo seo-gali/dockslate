@@ -27,6 +27,6 @@
 
 트레이 검사 도구의 비공개 메시지 의존은 구현을 바꾸지 않고 [GitHub 이슈 #2](https://github.com/seo-gali/dockslate/issues/2)로 등록했다. 준비한 본문과 공개 본문의 SHA-256이 일치했고 [일회성 등록 job](https://github.com/seo-gali/dockslate/actions/runs/45403106867)이 성공했다. 임시 workflow·입력·스크립트 3개는 제거했다. 로컬 인증값은 읽지 않았다. `.agents/skills/delete-comment/SKILL.md`의 공식 `quick_validate.py`는 처음에 PyYAML 부재로 실패했으나, 후속 승인으로 공식 PyYAML 6.0.4 wheel의 SHA-256을 확인하고 `.analysis/`에만 격리 설치한 뒤 **Skill is valid! / 종료 0**을 확인했다. 프로젝트 의존성·잠금 파일·전역 Python은 변경하지 않았다.
 
-이번 변경은 소스·문서 정리이며 `c5d8fc8`을 main에 커밋·푸시했다. 앞서 완성한 0.1.14 EXE·ZIP·제작 영수증과 공개 0.1.13 파일은 다시 포장하거나 게시하지 않았다. 기존의 “주석은 짧고 직접적인 명사형” 규칙은 이번 사용자 요청과 충돌해 [코딩 기준](../CODING_STANDARDS.md)·[작업 지침](../../AGENTS.md)을 [주석 정책](../COMMENT_POLICY.md)에 맞췄다.
+이번 변경은 소스·문서 정리이며 `c5d8fc8`을 main에 커밋·푸시했다. 앞서 완성한 0.1.14 EXE·ZIP·제작 영수증과 공개 0.1.13 파일은 다시 포장하거나 게시하지 않았다. 기존의 “주석은 짧고 직접적인 명사형” 규칙은 이번 사용자 요청과 충돌해 코딩 기준·[작업 지침](../../AGENTS.md)을 주석 정책에 맞췄다.
 
 Ponytail 스킬의 이유 주석·shortcut 주석 권고도 이번 사용자의 주석 금지 요청을 우선해 적용하지 않았다. 전역 스킬 파일은 변경하지 않았다.

@@ -31,4 +31,4 @@
 
 사람용 버전 표기는 이 ADR에서 확인한다. 버전 표기를 제거해도 workflow의 실행 SHA·권한·조건은 바꾸지 않는다.
 
-[주석 정책](../COMMENT_POLICY.md) · [ADR 목록](README.md)
+[ADR 목록](README.md)

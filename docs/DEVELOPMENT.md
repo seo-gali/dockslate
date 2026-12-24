@@ -1,4 +1,4 @@
-# 개발·빌드와 저장소 구성
+# 개발·빌드
 
 현재 실행 경로는 `package.json`·`scripts/`·`src-tauri/`의 코드가 기준입니다. Windows 11 x64에서 Node.js 24와 Corepack·pnpm, Rust MSVC, Microsoft C++ Build Tools와 Windows SDK를 사용합니다. 의존성 버전은 루트 `package.json`·잠금 파일과 `src-tauri/Cargo.toml`·`Cargo.lock`에서 확인합니다.
 
@@ -71,49 +71,3 @@ node scripts/release-windows.mjs publish $releaseVersion --approve '<approvalSha
 버전별 릴리스 요청 파일로 고정 workflow를 시작하며, 사이트 전환 커밋에서 요청 파일을 제거합니다. 다운로드나 업로드가 중단되면 같은 명령을 다시 실행합니다. Actions 실행 환경의 일시적 오류는 해당 실행을 다시 시작한 뒤 `build`를 재실행합니다. 후보를 확정하기 전에 코드 수정이 필요하면 수정 사항을 커밋한 뒤 같은 버전의 `build`를 실행합니다. 이미 올라간 일치 파일은 재사용합니다.
 
 격리된 로컬 Git 원격과 GitHub 응답으로 흐름을 확인하려면 `node scripts/verify-release-automation.mjs`를 실행합니다. 결과는 `.analysis/release-automation-e2e.json`에 저장합니다.
-
-## 디렉터리
-
-| 위치 | 역할 |
-| --- | --- |
-| `src/` · `src-tauri/` | 데스크톱 UI와 Windows·Docker 백엔드 |
-| `scripts/` | 빌드·검증 도구. 수동 실행 도구도 있으므로 import가 없다는 이유만으로 삭제하지 않음 |
-| `site/` | 공개 사이트의 HTML 템플릿·스타일·스크립트 |
-| `docs/` | 개발·검증·조사 문서와 보존할 고지 ZIP. 사이트 사본은 생성하지 않음 |
-| `downloads/` | 배포 파일. 이전 패키지가 참조하는 고지 ZIP은 앱 구버전 삭제와 구분 |
-| `licenses/` | 배포에 필요한 고지·소스와 구성 요소 목록 |
-| `.analysis/` | 로컬 조사·검증 자료. 원본·진행 중 자료를 확인한 뒤 임시 사본을 정리 |
-| `media/` | 로컬 영상·원고·자막. Git 제외 대상이며 README에는 공개 영상 링크만 사용 |
-| `dist/` · `site-dist/` | 각각 앱·사이트 빌드 결과. 원본이 아니며 다시 생성 가능 |
-
-`src/`는 앱 화면, `src-tauri/`는 Windows 백엔드, `site/`는 공개 웹사이트이므로 서로 중복이 아니다. `src-tauri/target/`에는 네이티브 빌드 결과와 검증한 도구 캐시가 있으며 소스와 구분한다.
-
-## 루트와 문서 배치
-
-`package.json`·`pnpm-lock.yaml`·`tsconfig.json`·`vite.config.ts`는 현재 도구 설정의 진입점입니다. `AGENTS.md`는 작업 지침 탐색, `README.md`는 저장소 첫 화면에 사용합니다.
-
-루트에는 위 진입점과 `.gitattributes`·`.gitignore`만 둡니다. 사이트 원본은 `site/`, 사용 안내는 `docs/USER_GUIDE.md`, 타사 고지는 `licenses/THIRD_PARTY_NOTICES.md`에 둡니다. `corepack pnpm run build:site`는 `site-dist/`만 갱신하고, GitHub Pages는 Actions에서 이 결과를 게시합니다. [게시 설정](PAGES.md).
-
-앱·포터블 빌드는 `site/guide.html`을 패키지의 `guide.html`로 복사합니다. EXE와 ZIP의 Markdown 동봉 목록은 `scripts/package-docs.json` 하나로 관리합니다. 동봉하지 않은 문서의 상대 링크는 온라인 저장소로 연결합니다. 과거 검증·조사 폴더 전체를 복사하지 않으며 예제와 `licenses/`의 법적 원본은 그대로 포함합니다. 소스를 옮길 때는 이 패키징 경로도 함께 수정합니다. 배포 파일의 실제 검사 범위는 [배포 기록](results/installer-engine-integration.json)에서 확인합니다.
-
-개발·코딩·디자인 문서는 `docs/`, 실제 실행 결과와 과거 버전 기록은 `docs/results/`에 둡니다. 과거 실행 파일 경로나 미검증 표시는 당시 기록이며 현재 상태는 [요청 현황](REQUEST_STATUS.md)과 최신 결과를 확인합니다.
-
-지원 범위는 `README.md`·`docs/USER_GUIDE.md`에서 관리합니다. 중복된 `.project/plan.md`는 제거했으며 과거 검증 JSON에 적힌 파일명은 당시 조사 기록으로 남깁니다. 구조·테스트 점검과 후속 적용은 [설계 검토](ARCHITECTURE_REVIEW.md)에 모았습니다.
-
-`.analysis`를 정리할 때는 사용 중인 프로필·파일 잠금·Git 작업 사본·조사 원본을 먼저 확인합니다. 비활성 테스트 브라우저와 압축 해제 사본은 정리할 수 있지만 라이선스 소스·보안 조사 원본·실제 WSL VHDX·소유권 메타데이터는 임시 캐시로 취급하지 않습니다. `media/`의 완성 영상은 정리 대상과 구분합니다.
-
-공개 EXE·ZIP의 동봉 문서와 `guide.html`은 제작 시점의 사본입니다. 공개 파일과 SHA-256은 [버전별 배포 기록](README.md#현재-배포와-검증-상태)에서 확인합니다.
-
-[작업 지침](../AGENTS.md) · [코딩 기준](CODING_STANDARDS.md) · [UI 기준](DESIGN.md)
-
-## 검사 경계
-
-`corepack pnpm run check`는 주석 ratchet, workflow SHA, 프로젝트 계약, IPC 명령 등록, 값 비노출 시크릿 패턴 검사, 문서 링크, 엄격한 TypeScript와 Node 내장 검사를 실행합니다. `corepack pnpm run check:windows -Offline`는 잠긴 Rust check·전체 단위 검사, 격리 레지스트리의 PATH 검사, 실제 Windows 입출력·시간 제한 검사를 실행합니다. 사용자·시스템 PATH나 엔진을 변경하지 않습니다. 소스 CI는 pnpm 검사·Git 이력 패턴 검사·`corepack pnpm audit --audit-level high`·프런트엔드 빌드·Windows 검사를 실행합니다. 추가 Rust·Go 의존성 권고 조회는 주간·수동 job입니다. 소스 CI는 엔진 설치·시작·변경·설치 파일 제작·공개 Release 게시를 수행하지 않으며, Pages 게시 workflow는 별개입니다. 네이티브 GUI 검사는 실제 WebView 포트 파일이 필요하고, 변경을 수행하는 E2E는 지정한 fixture 승인을 별도로 받습니다.
-
-실제 Compose 재빌드는 전용 엔진에 연결한 격리된 Windows 앱 세션에서 `node scripts/verify-compose-rebuild.mjs '<세션.json>' --isolated-fixture`로 확인합니다. 세션에는 `.analysis/compose-rebuild-webview-*`의 전용 WebView 프로필·로컬 디버깅 포트 파일·앱 경로와 SHA-256·PID가 필요합니다. 스크립트는 기존 WSL 파일로 테스트 이미지를 빌드하고 환경 파일 적용, 기존 볼륨의 내용과 네트워크 ID 유지, 다른 프로젝트의 이름 충돌 차단을 확인합니다. 결과는 `.analysis/compose-rebuild-e2e.json`에 저장합니다.
-
-Windows 포트의 방화벽 판정 회귀는 `powershell -NoProfile -File scripts/verify-host-port-firewall.ps1`로 확인합니다. 격리된 방화벽 조회 응답을 실제 PowerShell 수집과 Rust 판정에 넣어 프로필·프로그램 경로·주소·포트와 차단 우선순위를 검사합니다. 결과는 `.analysis/host-port-firewall-e2e.json`에 기록합니다.
-
-검증한 NSIS 3.11 캐시가 있으면 `node scripts/verify-installer-removal.mjs`로 설치기 자식 실행·독립 제거·무인 거절·취소·실패의 8개 경로를 별도로 검사합니다. 도구 442개 파일의 해시 목록을 하나의 SHA-256으로 대조한 뒤 격리된 실행 파일만 사용하며 실제 WSL 등록·사용자 데이터·PATH는 변경하지 않습니다. 캐시가 다르면 다운로드하거나 해시를 자동 갱신하지 않고 중단합니다. 결과는 `.analysis/installer-removal-verification.json`에 기록합니다.
-
-`src/api.ts`는 호환 진입점이며 명령별 타입은 `src/ipc/`, 공유 조회 수명은 `src/queries.ts`에 있습니다. Rust `runtime.rs`는 소유권과 수명, `transport.rs`는 기존 연결의 전송을 담당합니다. 전송 분리 후에도 소유권 lease·승인 토큰·작업 잠금을 유지합니다.

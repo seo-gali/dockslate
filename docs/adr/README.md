@@ -18,4 +18,4 @@
 | [0012](0012-registry-transfer-and-session-lifetimes.md) | 레지스트리 로그인·전송·프로젝트 삭제·터미널 종료 |
 | [0013](0013-window-placement.md) | 창 위치와 크기 저장·복원 |
 
-[주석 정책](../COMMENT_POLICY.md) · [원문별 분류](../results/comment-review.json) · [열린 구현 이슈](../issues/tray-probe-private-messages.md)
+[원문별 분류](../results/comment-review.json) · [열린 구현 이슈](../issues/tray-probe-private-messages.md)

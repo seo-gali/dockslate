@@ -14,10 +14,9 @@
 
 | 찾는 내용 | 문서 |
 | --- | --- |
-| 소스 구성·검사·로컬 패키징·GitHub 릴리스 자동화 | [개발·빌드](DEVELOPMENT.md) |
+| 검사·로컬 패키징·GitHub 릴리스 자동화 | [개발·빌드](DEVELOPMENT.md) |
 | 사이트 생성·다운로드 링크·이전 고지 주소 | [GitHub Pages](PAGES.md) |
-| 화면·상호작용, 코드와 검증 기준 | [UI 설계](DESIGN.md) · [코딩 기준](CODING_STANDARDS.md) · [작업 지침](../AGENTS.md) |
-| 구조 감사, 구현의 결정 이유, 주석 관리 | [구조 점검](ARCHITECTURE_REVIEW.md) · [ADR](adr/README.md) · [주석 정책](COMMENT_POLICY.md) |
+| 구현의 결정 이유 | [ADR](adr/README.md) |
 | 배포 파일의 서명·백신 검사와 타사 고지 | [서명 상태](results/code-signing.md) · [라이선스 자료](../licenses/README.md) |
 
 ## 현재 배포와 검증 상태
@@ -38,4 +37,4 @@
 - [릴리스 노트](releases/)와 [공개 배포 이력](https://github.com/seo-gali/dockslate/releases)에서 버전별 변경과 배포 파일을 확인합니다.
 - [검증 결과](results/)의 `release-*`는 제작·검사, `public-distribution-*`는 공개 파일 대조, `virustotal-*`는 파일별 검사 상태를 기록합니다. 공용 제작 영수증은 새 빌드 때 갱신되므로 과거 검증을 확인할 때는 버전과 SHA-256이 고정된 기록을 사용하세요.
 - [보안 검토](results/security-review-20261119.md) · [설치·업데이트·제거 검증](results/install-update-removal.json) · [엔진 복구·리소스 검사](results/runtime-recovery-and-resource-ui.json)에서 해당 시점의 조사와 범위를 확인합니다.
-- [외부 제품 조사](research/)와 [구조 점검](ARCHITECTURE_REVIEW.md)은 기준 날짜와 버전을 함께 읽습니다. [이전 고지 파일](downloads/)은 예전 패키지의 공개 주소를 유지하기 위해 보존합니다.
+- [외부 제품 조사](research/)는 기준 날짜와 버전을 함께 읽습니다. [이전 고지 파일](downloads/)은 예전 패키지의 공개 주소를 유지하기 위해 보존합니다.
