@@ -1,0 +1,68 @@
+{
+  "version": "0.1.39",
+  "status": "blocked",
+  "reason": "Public prerelease requested with incomplete antivirus analysis.",
+  "files": [
+    {
+      "file": "DockSlate_0.1.39_x64-setup.exe",
+      "bytes": 41152889,
+      "sha256": "A5FA29BBD64CD299B4D906633CB454F2C12805969B3DA049694F02F0E9CCA329",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    },
+    {
+      "file": "DockSlate-0.1.39-windows-x64.zip",
+      "bytes": 56136091,
+      "sha256": "92DF8159FA64BF9F19C7791C6F7EF46723B08F46EC426BCF93EFD90BA9BD9DB8",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    },
+    {
+      "file": "DockSlate.exe",
+      "bytes": 4994048,
+      "sha256": "3DCD42E6D7D4FCED8446FC8903DD51F2FD384B14978B405F95B6A3524C83B04D",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    },
+    {
+      "file": "bin/docker.exe",
+      "bytes": 354304,
+      "sha256": "F307FC3BF87ABA95C814F0AC47C5F9192CDBFF76D291AD40F56368E97C82D0F9",
+      "completed": false,
+      "detections": null,
+      "totalEngines": null
+    }
+  ],
+  "unverifiedPublicationApproval": {
+    "mechanism": "release-automation-v1",
+    "userApproved": true,
+    "version": "0.1.39",
+    "sourceCommit": "2d74c2242c3e79f721e1e7973f780168ecf8f529",
+    "candidateSha256": "3AE97A0ECA5EE432569D78F401C98914379B279C01E208C5A43AB48923481C14",
+    "files": [
+      {
+        "file": "DockSlate_0.1.39_x64-setup.exe",
+        "bytes": 41152889,
+        "sha256": "A5FA29BBD64CD299B4D906633CB454F2C12805969B3DA049694F02F0E9CCA329"
+      },
+      {
+        "file": "DockSlate-0.1.39-windows-x64.zip",
+        "bytes": 56136091,
+        "sha256": "92DF8159FA64BF9F19C7791C6F7EF46723B08F46EC426BCF93EFD90BA9BD9DB8"
+      },
+      {
+        "file": "DockSlate.exe",
+        "bytes": 4994048,
+        "sha256": "3DCD42E6D7D4FCED8446FC8903DD51F2FD384B14978B405F95B6A3524C83B04D"
+      },
+      {
+        "file": "bin/docker.exe",
+        "bytes": 354304,
+        "sha256": "F307FC3BF87ABA95C814F0AC47C5F9192CDBFF76D291AD40F56368E97C82D0F9"
+      }
+    ]
+  }
+}
