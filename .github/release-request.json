@@ -1,4 +1,5 @@
 {
   "version": "0.1.39",
-  "previousVersion": "0.1.38"
+  "previousVersion": "0.1.38",
+  "retryFrom": "300e8a7c5df9235d361ad76ee11530f161cb4058"
 }
