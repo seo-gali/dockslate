@@ -30,7 +30,7 @@
           <h2>Windows 설치판</h2>
           <p class="install-method">앱 설치 및 Docker CLI 경로 등록</p>
           <p class="file-meta">{{INSTALLER_SIZE}}</p>
-          <p class="file-meta"><a href="{{INSTALLER_VIRUSTOTAL_URL}}" aria-label="설치 EXE {{INSTALLER_SCAN_LABEL}}">{{INSTALLER_SCAN_LABEL}}</a></p>
+          {{INSTALLER_SCAN}}
           <a class="button primary download-button" data-download="installer" href="{{INSTALLER_URL}}" download>EXE 다운로드</a>
           <details class="checksum"><summary>SHA-256</summary><code id="installer-hash">{{INSTALLER_SHA256}}</code><button type="button" data-copy-target="installer-hash" aria-label="설치 EXE SHA-256 복사">복사</button></details>
         </article>
@@ -39,7 +39,7 @@
           <h2>포터블 ZIP</h2>
           <p class="install-method">압축을 풀고 <code>DockSlate.exe</code> 실행</p>
           <p class="file-meta">{{ZIP_SIZE}}</p>
-          <p class="file-meta"><a href="{{ZIP_VIRUSTOTAL_URL}}" aria-label="포터블 ZIP {{ZIP_SCAN_LABEL}}">{{ZIP_SCAN_LABEL}}</a></p>
+          {{ZIP_SCAN}}
           <a class="button secondary download-button" data-download="zip" href="{{ZIP_URL}}" download>ZIP 다운로드</a>
           <details class="checksum"><summary>SHA-256</summary><code id="zip-hash">{{ZIP_SHA256}}</code><button type="button" data-copy-target="zip-hash" aria-label="포터블 ZIP SHA-256 복사">복사</button></details>
         </article>
