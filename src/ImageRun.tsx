@@ -64,7 +64,7 @@ export function ImageRun({ image, blocked, onClose, onCreated, onBusy }: { image
         </div>)}
         <button type="button" className="button small" disabled={ports.length >= 8} onClick={() => setPorts(current => [...current, { ...emptyPort }])}>{t('포트 추가')}</button>
         {ports.length === 0 && !!details?.exposedPorts.length && <p className="usage-note">{t('이미지가 {ports} 포트를 사용합니다. 내 PC에서 접속하려면 포트를 추가해 주세요.', { ports: details.exposedPorts.join(', ') })}</p>}
-        {ports.some(port => port.hostIp === '0.0.0.0') && <p className="usage-note warning">{t('다른 기기에서 접속하려면 설정의 Windows 포트에서 다른 기기 접속을 켜 주세요.')}</p>}
+        {ports.some(port => port.hostIp === '0.0.0.0') && <p className="usage-note warning">{t('다른 기기에서 접속하려면 설정의 Windows 포트에서 이 포트를 허용해 주세요.')}</p>}
       </fieldset>
       {loading && <p className="usage-note" role="status">{t("이미지 실행 정보를 확인하고 있습니다.")}</p>}
       {error && <div className="dialog-error" role="alert">{error}{!details && <button type="button" className="button small" disabled={loading || running} onClick={() => void read()}>{t("다시 확인")}</button>}</div>}

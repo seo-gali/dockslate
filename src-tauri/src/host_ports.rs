@@ -115,7 +115,7 @@ fn update_settings(state: &mut State, preference: Preferences, error: Option<Str
     if state.preference == preference && state.preference_error == error {
         return false;
     }
-    state.relays.retain(|address, _| preference.enabled && !preference.exceptions.contains_key(&address.port()));
+    state.relays.retain(|address, _| preference.enabled && preference.allows(address.port()));
     state.preference = preference;
     state.preference_error = error;
     state.revision += 1;
@@ -376,7 +376,7 @@ fn reconcile(state: &mut State, windows: &Windows, guest: Result<Guest, String>)
     let mut candidates: BTreeMap<SocketAddrV4, BTreeSet<Target>> = BTreeMap::new();
     for port in &guest.ports {
         if guest.mode != "nat" || port.protocol != "tcp" || port.port == 0 { continue; }
-        if state.preference.exceptions.contains_key(&port.port) { continue; }
+        if !state.preference.allows(port.port) { continue; }
         let IpAddr::V4(binding) = port.guest_address else { continue };
         let Some(upstream) = guest_ip else { continue };
         if binding != Ipv4Addr::UNSPECIFIED { continue; }
@@ -422,6 +422,7 @@ fn reconcile(state: &mut State, windows: &Windows, guest: Result<Guest, String>)
             else if guest.mode != "nat" || guest_ip.is_none() { "unverified" }
             else if !port.guest_address.is_unspecified() { "guestOnly" }
             else if interfaces.is_empty() { "noInterface" }
+            else if !state.preference.allows(port.port) { "notAllowed" }
             else { "candidate" };
         let bindings: Vec<_> = interfaces.iter().filter_map(|entry| {
             let (result, pid) = local_states.get(&SocketAddrV4::new(entry.address, port.port))?;

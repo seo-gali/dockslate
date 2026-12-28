@@ -32,7 +32,7 @@ export interface StartupSettings {
   engineFromLogin: boolean;
 }
 
-export type HostPortException = 'exclude' | 'requireOriginalIp';
+export type HostPortException = 'allow' | 'exclude' | 'requireOriginalIp';
 
 interface HostFirewallRuleMatch {
   conditional: boolean;
@@ -73,7 +73,7 @@ export interface HostPortsStatus {
     port: number;
     containerPort: number;
     protocol: string;
-    state: 'local' | 'mirrored' | 'unsupported' | 'unverified' | 'guestOnly' | 'noInterface' | 'candidate' | 'excluded' | 'directRequired';
+    state: 'local' | 'mirrored' | 'unsupported' | 'unverified' | 'guestOnly' | 'noInterface' | 'candidate' | 'notAllowed' | 'excluded' | 'directRequired';
     loopbackListening: boolean;
     bindings: {
       address: string;

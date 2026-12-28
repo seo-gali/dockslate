@@ -9,6 +9,7 @@ use std::{
 #[derive(Clone, Copy, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Exception {
+    Allow,
     Exclude,
     RequireOriginalIp,
 }
@@ -33,6 +34,12 @@ struct OwnershipDefaults {
     distribution: String,
     #[serde(default)]
     host_port_publishing_default: bool,
+}
+
+impl Preferences {
+    pub fn allows(&self, port: u16) -> bool {
+        self.exceptions.get(&port) == Some(&Exception::Allow)
+    }
 }
 
 #[cfg(windows)]

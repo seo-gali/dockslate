@@ -3,6 +3,7 @@
   const state = {
     calls: [], unknown: [], streams: new Set(), terminals: new Set(), events: new Set(),
     tokens: new Set(), fail: new Set(), delay: {}, containers: [], images: [], volumes: [], networks: [],
+    hostPorts: { enabled: true, exceptions: [], ports: [] },
   };
   let sequence = 0;
   const id = (prefix, index) => prefix + index.toString(16).padStart(63, '0');
@@ -76,7 +77,17 @@
     image_pull: async args => { for (let i = 1; i <= 200; i++) emit('image-pull-progress', { requestId: args.requestId, reference: args.reference, phase: 'downloading', status: '', layers: [{ id: 'layer', status: 'Downloading', current: i, total: 200 }], receivedBytes: i * 1000, totalBytes: 200000 }); await new Promise(resolve => setTimeout(resolve, config.pullMs)); return { message: 'ok' }; },
     registry_list: () => [],
     startup_settings: () => ({ startEngine: false, startApp: false, conflict: false, executable: 'C:\\DockSlate\\DockSlate.exe', autoStartAllowed: true, engineFromLogin: false }),
-    host_ports_status: () => ({ enabled: true, checked: true, engineAvailable: true, elevated: false, mode: 'nat', exceptions: [], rules: [], firewallChecking: false, firewallFailed: false, connectionLimitReached: false, ports: [] }),
+    host_ports_status: () => ({ ...structuredClone(state.hostPorts), checked: true, engineAvailable: true, elevated: false, mode: 'nat', rules: [], firewallChecking: false, firewallFailed: false, connectionLimitReached: false }),
+    host_ports_set_exception: args => {
+      const hosts = state.hostPorts;
+      hosts.exceptions = hosts.exceptions.filter(item => item.port !== args.port);
+      if (args.exception) hosts.exceptions.push({ port: args.port, mode: args.exception });
+      for (const item of hosts.ports.filter(item => item.port === args.port)) {
+        item.state = args.exception === 'allow' ? 'candidate' : 'notAllowed';
+        item.bindings = args.exception === 'allow' ? [{ address: '192.168.0.10', interface: 'Ethernet', state: 'forwarding', pid: null, firewall: 'defaultAllow', firewallProfile: 'Private', firewallRules: [] }] : [];
+      }
+      return commands.host_ports_status();
+    },
     desktop_tray_language: () => {}, desktop_edit_menu: () => {},
     volume_browse: args => ({ path: args.path, entries: [{ name: 'file.txt', kind: 'file', size: 12, modified: 1700000000 }] }),
   };

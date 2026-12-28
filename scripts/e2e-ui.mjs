@@ -224,6 +224,29 @@ try {
     await page.wait('pull dialog closed', `!document.querySelector('.image-pull-dialog')`);
   });
 
+  await scenario('a published port reaches other devices only after it is allowed', async () => {
+    await page.open();
+    await page.evaluate(`(()=>{const s=window.__e2e.state;const c=s.containers[0];c.publishedPorts=[{privatePort:80,publicPort:8080,protocol:'tcp',ip:'0.0.0.0'}];s.hostPorts.ports=[{container:c.name,containerId:c.id,guestAddress:'0.0.0.0',port:8080,containerPort:80,protocol:'tcp',state:'notAllowed',bindings:[],loopbackListening:true}];})()`);
+    await page.go(6, 'Settings');
+    await page.evaluate(`[...document.querySelectorAll('[data-page="Settings"] [role="tab"]')].find(b=>b.textContent.trim()==='Windows 포트').click()`);
+    const table = `document.querySelector('.host-port-table')`;
+    const button = label => `[...(${table}?.querySelectorAll('button')??[])].find(b=>b.textContent.trim()===${JSON.stringify(label)})`;
+    const confirm = async () => {
+      await page.wait('confirm', `!!document.querySelector('.acknowledgement input')`);
+      await page.click('.acknowledgement input');
+      await page.evaluate(`[...document.querySelector('[aria-labelledby="confirm-title"]').querySelectorAll('button')].pop().click()`);
+      await page.wait('closed', `!document.querySelector('[aria-labelledby="confirm-title"]')`);
+    };
+    await page.wait('allow button', `!!${button('다른 기기 허용')}`, 5000);
+    assert.equal(await page.evaluate(`${table}.textContent.includes('192.168.0.10')`), false);
+    await page.evaluate(`${button('다른 기기 허용')}.click()`);
+    await confirm();
+    await page.wait('remote address', `${table}.textContent.includes('192.168.0.10:8080')`);
+    await page.evaluate(`${button('허용 해제')}.click()`);
+    await confirm();
+    await page.wait('blocked again', `!!${button('다른 기기 허용')}&&!${table}.textContent.includes('192.168.0.10')`);
+  });
+
   await scenario('layout has no horizontal overflow at the minimum window', async () => {
     const overflow = [];
     for (const language of ['ko', 'en']) {

@@ -9,7 +9,7 @@ export function portAddress(port: Port): string {
   const host = anyAddress(port.ip) || port.ip === '::1' ? '127.0.0.1' : port.ip;
   return `${host.includes(':') ? `[${host}]` : host}:${port.publicPort}`;
 }
-export const portScope = (port: Port) => loopback(port.ip) ? '이 PC에서만 접속' : anyAddress(port.ip) ? '다른 기기 접속 허용 설정' : '지정한 주소로만 접속';
+export const portScope = (port: Port) => loopback(port.ip) ? '이 PC에서만 접속' : anyAddress(port.ip) ? '모든 주소에 게시' : '지정한 주소로만 접속';
 export const unpublishedPorts = (container: Container) => [...new Set(container.ports.split(', ').filter(port => port && !port.includes('→') && /^\d/.test(port)))]
   .filter(port => !container.publishedPorts?.some(value => `${value.privatePort}/${value.protocol}` === port));
 export function connectionAddress(port: Port): string {
