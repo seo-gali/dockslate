@@ -30,3 +30,5 @@ src-tauri/gen/
 !/downloads/DockSlate_0.1.14_x64-setup.exe
 !/downloads/DockSlate-0.1.14-windows-x64.zip
 !/downloads/DockSlate-0.1.14-third-party-licenses.zip
+/docs/PROMPT_LOG.md
+/docs/PLAN_CHANGES.md
