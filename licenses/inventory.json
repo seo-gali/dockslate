@@ -15,7 +15,7 @@
     {
       "file": "src-tauri/Cargo.toml",
       "normalization": "LF",
-      "sha256": "246473fdc656ecce9ff938b53dd531ad9a0729b15477206d94fd3ef0ba703d8f"
+      "sha256": "7450d4d5a3dd622a4ac8021e0845aaecfc831b0a820df97804110752600e4396"
     },
     {
       "file": "scripts/windows-docker.manifest.json",
